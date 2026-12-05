@@ -14,7 +14,6 @@ import com.example.game.LudoBoardGeometry
 import com.example.game.LudoGameState
 import com.example.game.LudoRulesEngine
 import com.example.game.PlayerColor
-import com.example.game.TokenState
 import com.example.game.TurnPhase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -80,7 +80,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private val _matchUiState = MutableStateFlow(MatchUiState())
     val matchUiState: StateFlow<MatchUiState> = _matchUiState.asStateFlow()
 
-    private var turnPipelineJob: Job? = null
+    private var humanActionJob: Job? = null
+    private var aiLoopJob: Job? = null
     private var bannerClearJob: Job? = null
     private var isProcessingAction = false
 
@@ -92,7 +93,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
-            val initialSettings = dataStore.settingsFlow.stateIn(viewModelScope).value
+            val initialSettings = dataStore.settingsFlow.first()
             _setupConfig.value = SetupConfig(
                 playerCount = initialSettings.defaultPlayerCount,
                 difficulty = initialSettings.defaultDifficulty,
@@ -109,6 +110,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSetupDifficulty(difficulty: AiDifficulty) {
         soundPlayer.playButtonClick()
         _setupConfig.update { it.copy(difficulty = difficulty) }
+    }
+
+    fun updateDefaultDifficulty(difficulty: AiDifficulty) {
+        soundPlayer.playButtonClick()
+        _setupConfig.update { it.copy(difficulty = difficulty) }
+        viewModelScope.launch {
+            val cfg = _setupConfig.value
+            dataStore.saveSetupDefaults(cfg.playerCount, difficulty, cfg.humanColor)
+        }
     }
 
     fun updateSetupHumanColor(color: PlayerColor) {
@@ -178,6 +188,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pauseGame() {
         soundPlayer.playButtonClick()
+        aiLoopJob?.cancel()
+        aiLoopJob = null
         _matchUiState.update { ui ->
             ui.copy(gameState = ui.gameState?.copy(isPaused = true))
         }
@@ -192,11 +204,23 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         scheduleAiTurnIfNeeded()
     }
 
+    fun onAppBackgrounded() {
+        val current = _matchUiState.value.gameState
+        if (current != null && current.winner == null && !current.isPaused) {
+            aiLoopJob?.cancel()
+            aiLoopJob = null
+            _matchUiState.update { ui ->
+                ui.copy(gameState = ui.gameState?.copy(isPaused = true))
+            }
+        }
+        persistCurrentState()
+    }
+
     fun exitMatchToHome() {
         cancelRunningJobs()
         isProcessingAction = false
         persistCurrentState()
-        _matchUiState.update { it.copy(animatedToken = null, isDiceRolling = false) }
+        _matchUiState.update { it.copy(gameState = null, animatedToken = null, isDiceRolling = false) }
     }
 
     fun persistCurrentState() {
@@ -210,9 +234,11 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val current = _matchUiState.value.gameState ?: return
         if (isProcessingAction || current.isPaused || current.winner != null) return
         if (!current.currentPlayer.isHuman || current.turnPhase != TurnPhase.AWAITING_ROLL) return
+        if (humanActionJob?.isActive == true) return
 
-        turnPipelineJob = viewModelScope.launch {
+        humanActionJob = viewModelScope.launch {
             performDiceRollAndAdvance()
+            scheduleAiTurnIfNeeded()
         }
     }
 
@@ -221,19 +247,20 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         if (isProcessingAction || current.isPaused || current.winner != null) return
         if (!current.currentPlayer.isHuman || current.turnPhase != TurnPhase.AWAITING_TOKEN_SELECTION) return
         if (tokenId !in current.validTokenIds) return
+        if (humanActionJob?.isActive == true) return
 
-        turnPipelineJob = viewModelScope.launch {
+        humanActionJob = viewModelScope.launch {
             performTokenMove(tokenId)
+            scheduleAiTurnIfNeeded()
         }
     }
 
     private fun scheduleAiTurnIfNeeded() {
         val current = _matchUiState.value.gameState ?: return
         if (current.isPaused || current.winner != null || current.currentPlayer.isHuman) return
-        if (isProcessingAction) return
+        if (isProcessingAction || aiLoopJob?.isActive == true) return
 
-        turnPipelineJob?.cancel()
-        turnPipelineJob = viewModelScope.launch {
+        aiLoopJob = viewModelScope.launch {
             while (true) {
                 val state = _matchUiState.value.gameState ?: break
                 if (state.isPaused || state.winner != null || state.currentPlayer.isHuman) break
@@ -241,13 +268,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 when (state.turnPhase) {
                     TurnPhase.AWAITING_ROLL -> {
                         delay(420L)
-                        if (_matchUiState.value.gameState?.isPaused == true) break
+                        val latest = _matchUiState.value.gameState ?: break
+                        if (latest.isPaused || latest.winner != null || latest.currentPlayer.isHuman) break
                         performDiceRollAndAdvance()
                     }
                     TurnPhase.AWAITING_TOKEN_SELECTION -> {
                         delay(360L)
                         val latest = _matchUiState.value.gameState ?: break
-                        if (latest.isPaused || latest.currentPlayer.isHuman) break
+                        if (latest.isPaused || latest.winner != null || latest.currentPlayer.isHuman) break
                         val chosenId = LudoAiEngine.chooseToken(latest)
                         performTokenMove(chosenId)
                     }
@@ -284,11 +312,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 is DiceEvaluation.ValidMovesAvailable -> {
                     _matchUiState.update { it.copy(gameState = eval.nextState) }
                     dataStore.saveGameState(eval.nextState)
-                    // If human has only 1 valid move or all valid tokens are in home base, still let user tap or feel crisp;
-                    // For AI, the calling loop handles token selection next.
-                    if (eval.nextState.currentPlayer.isHuman) {
-                        isProcessingAction = false
-                    }
                 }
                 is DiceEvaluation.TurnForfeitedTripleSix -> {
                     showEventBanner(eval.message)
@@ -305,16 +328,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             }
         } finally {
             isProcessingAction = false
-        }
-
-        // Trigger AI if next player is AI
-        val postState = _matchUiState.value.gameState
-        if (postState != null && !postState.currentPlayer.isHuman && postState.winner == null && !postState.isPaused) {
-            if (postState.turnPhase == TurnPhase.AWAITING_ROLL || postState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION) {
-                if (turnPipelineJob?.isActive != true) {
-                    scheduleAiTurnIfNeeded()
-                }
-            }
         }
     }
 
@@ -393,13 +406,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         } finally {
             isProcessingAction = false
         }
-
-        val postState = _matchUiState.value.gameState
-        if (postState != null && !postState.currentPlayer.isHuman && postState.winner == null && !postState.isPaused) {
-            if (turnPipelineJob?.isActive != true) {
-                scheduleAiTurnIfNeeded()
-            }
-        }
     }
 
     private suspend fun animateHopSegment(
@@ -443,8 +449,10 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun cancelRunningJobs() {
-        turnPipelineJob?.cancel()
-        turnPipelineJob = null
+        humanActionJob?.cancel()
+        humanActionJob = null
+        aiLoopJob?.cancel()
+        aiLoopJob = null
         bannerClearJob?.cancel()
         bannerClearJob = null
     }

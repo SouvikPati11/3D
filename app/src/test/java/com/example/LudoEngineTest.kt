@@ -269,4 +269,42 @@ class LudoEngineTest {
         val finished = state.copy(winner = PlayerColor.BLUE, turnPhase = TurnPhase.GAME_OVER)
         assertNull(GameStateJsonCodec.decode(GameStateJsonCodec.encode(finished)))
     }
+
+    @Test
+    fun `full simulated matches complete cleanly across all player counts and AI difficulties`() {
+        val configs = listOf(
+            Triple(2, PlayerColor.RED, AiDifficulty.EASY),
+            Triple(3, PlayerColor.GREEN, AiDifficulty.MEDIUM),
+            Triple(4, PlayerColor.BLUE, AiDifficulty.HARD)
+        )
+
+        configs.forEachIndexed { idx, (count, humanColor, diff) ->
+            var state = LudoRulesEngine.createNewGame(count, humanColor, diff)
+            val rng = Random(1000 + idx)
+            var steps = 0
+
+            while (state.winner == null && steps < 5000) {
+                steps++
+                val dice = rng.nextInt(1, 7)
+                when (val eval = LudoRulesEngine.evaluateDiceRoll(state, dice)) {
+                    is DiceEvaluation.NoValidMoves -> state = eval.nextState
+                    is DiceEvaluation.TurnForfeitedTripleSix -> state = eval.nextState
+                    is DiceEvaluation.ValidMovesAvailable -> {
+                        val ready = eval.nextState
+                        val chosenId = if (ready.currentPlayer.isHuman) {
+                            ready.validTokenIds.first()
+                        } else {
+                            LudoAiEngine.chooseToken(ready, rng)
+                        }
+                        assertTrue(chosenId in ready.validTokenIds)
+                        state = LudoRulesEngine.executeMove(ready, chosenId).nextState
+                    }
+                }
+            }
+
+            assertNotNull("Match ($count players, $diff) should finish within 5000 steps", state.winner)
+            assertEquals(TurnPhase.GAME_OVER, state.turnPhase)
+            assertTrue(state.players.any { it.color == state.winner && it.hasWon })
+        }
+    }
 }

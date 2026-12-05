@@ -98,7 +98,7 @@ fun GameScreen(
     val gameState = uiState.gameState ?: return
     var showRestartConfirm by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = gameState.winner == null) {
         if (gameState.isPaused) {
             onResumeFromPause()
         } else {
@@ -151,6 +151,7 @@ fun GameScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onPauseClick,
+                        enabled = gameState.winner == null,
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
@@ -166,6 +167,7 @@ fun GameScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     IconButton(
                         onClick = { showRestartConfirm = true },
+                        enabled = gameState.winner == null,
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)

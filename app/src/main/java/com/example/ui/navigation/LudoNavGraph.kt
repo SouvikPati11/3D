@@ -84,7 +84,7 @@ fun LudoNavGraph(
                 },
                 onToggleSound = { viewModel.toggleSound() },
                 onToggleVibration = { viewModel.toggleVibration() },
-                onQuickDifficultyChange = { viewModel.updateSetupDifficulty(it) },
+                onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
                 onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
             )
         }
