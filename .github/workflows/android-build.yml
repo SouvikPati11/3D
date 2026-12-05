@@ -61,6 +61,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Robolectric Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle.kts', 'app/src/test/**/*.kt') }}
+          restore-keys: |
+            ${{ runner.os }}-robolectric-
+
       - name: Make Gradle Wrapper executable
         run: chmod +x gradlew
 

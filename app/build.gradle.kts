@@ -60,7 +60,20 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        it.systemProperty("robolectric.dependency.repo.id", "central")
+        it.systemProperty(
+            "robolectric.dependency.repo.url",
+            "https://maven-central.storage-download.googleapis.com/maven2",
+        )
+        it.systemProperty("sun.net.client.defaultConnectTimeout", "30000")
+        it.systemProperty("sun.net.client.defaultReadTimeout", "120000")
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
