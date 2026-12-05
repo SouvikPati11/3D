@@ -132,12 +132,12 @@ fun HomeScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(190.dp)
+                            .height(156.dp)
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(190.dp)
+                            .height(156.dp)
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
@@ -177,7 +177,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Resume Saved Match Banner (if unfinished match exists)
             if (savedGame != null) {
@@ -246,13 +246,13 @@ fun HomeScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
+                    .height(54.dp)
                     .testTag("play_game_button")
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -261,7 +261,7 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Select Players Quick Card
             HomeMenuRowCard(
@@ -276,7 +276,7 @@ fun HomeScreen(
                 modifier = Modifier.testTag("select_players_button")
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // 2x2 Utility Menu Grid
             Row(
@@ -311,7 +311,7 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -587,20 +587,20 @@ private fun HomeMenuGridTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 104.dp)
-                .padding(16.dp),
+                .defaultMinSize(minHeight = 88.dp)
+                .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(accentColor.copy(alpha = 0.18f))
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = accentColor)
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(text = title, style = MaterialTheme.typography.titleMedium, color = IvoryText)
             Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = MutedSlateText)
         }

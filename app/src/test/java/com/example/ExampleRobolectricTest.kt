@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.game.AiDifficulty
 import com.example.game.GameSettings
@@ -53,12 +54,39 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("play_game_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("select_players_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("game_settings_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("sound_settings_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("how_to_play_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("about_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("select_players_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("game_settings_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sound_settings_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("how_to_play_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("about_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `home screen renders resume match card when saved game exists`() {
+        val saved = LudoRulesEngine.createNewGame(
+            playerCount = 2,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.HARD
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                HomeScreen(
+                    settings = GameSettings(),
+                    savedGame = saved,
+                    onPlayGameClick = {},
+                    onSelectPlayersClick = {},
+                    onResumeMatchClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onQuickDifficultyChange = {},
+                    onButtonTapSound = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("resume_match_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
     }
 
     @Test
