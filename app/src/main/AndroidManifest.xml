@@ -15,6 +15,7 @@
         android:theme="@style/Theme.LudoMaster3D">
         <activity
             android:name=".MainActivity"
+            android:enabled="true"
             android:exported="true"
             android:label="@string/app_name"
             android:screenOrientation="portrait"
@@ -23,7 +24,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
-                <category android:name="android.intent.action.LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>

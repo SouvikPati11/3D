@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +17,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.LudoMaster3DTheme
 import com.example.viewmodel.MatchUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +36,23 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
         assertEquals("Ludo Master 3D", appName)
+    }
+
+    @Test
+    fun `main activity is declared as exported enabled launcher activity`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("com.souvikpatil.ludomaster3d", context.packageName)
+
+        val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setPackage(context.packageName)
+        }
+        val resolved = context.packageManager.queryIntentActivities(launcherIntent, 0)
+        assertEquals(1, resolved.size)
+        val activityInfo = resolved.single().activityInfo
+        assertEquals("com.example.MainActivity", activityInfo.name)
+        assertTrue("MainActivity must be exported", activityInfo.exported)
+        assertTrue("MainActivity must be enabled", activityInfo.enabled)
     }
 
     @Test
