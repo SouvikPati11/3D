@@ -1,0 +1,237 @@
+package com.example.game
+
+sealed interface DiceEvaluation {
+    data class ValidMovesAvailable(
+        val nextState: LudoGameState
+    ) : DiceEvaluation
+
+    data class TurnForfeitedTripleSix(
+        val nextState: LudoGameState,
+        val message: String
+    ) : DiceEvaluation
+
+    data class NoValidMoves(
+        val nextState: LudoGameState,
+        val message: String
+    ) : DiceEvaluation
+}
+
+data class MoveExecutionResult(
+    val nextState: LudoGameState,
+    val outcome: MoveOutcome
+)
+
+object LudoRulesEngine {
+
+    fun createNewGame(
+        playerCount: Int,
+        humanColor: PlayerColor,
+        difficulty: AiDifficulty
+    ): LudoGameState {
+        val sanitizedCount = playerCount.coerceIn(2, 4)
+        val activeColors = LudoBoardGeometry.buildActiveColors(sanitizedCount, humanColor)
+        var aiNumber = 1
+        val players = activeColors.map { color ->
+            val isHuman = color == humanColor
+            val name = if (isHuman) "You (${color.displayName})" else "Bot $aiNumber (${color.displayName})".also {
+                aiNumber++
+            }
+            PlayerState(
+                color = color,
+                name = name,
+                isHuman = isHuman
+            )
+        }
+        return LudoGameState(
+            players = players,
+            currentPlayerIndex = 0,
+            turnPhase = TurnPhase.AWAITING_ROLL,
+            diceValue = 6,
+            consecutiveSixes = 0,
+            validTokenIds = emptyList(),
+            difficulty = difficulty,
+            winner = null,
+            statusMessage = "${players.first().name}'s turn — Roll the dice!",
+            turnCount = 1,
+            captureCount = 0,
+            isPaused = false
+        )
+    }
+
+    fun getValidTokenIds(player: PlayerState, diceValue: Int): List<Int> {
+        if (diceValue !in 1..6) return emptyList()
+        return player.tokens.filter { token ->
+            canTokenMove(token, diceValue)
+        }.map { it.id }
+    }
+
+    fun canTokenMove(token: TokenState, diceValue: Int): Boolean {
+        if (diceValue !in 1..6) return false
+        return when {
+            token.isFinished -> false
+            token.isInBase -> diceValue == 6
+            else -> token.progress + diceValue <= LudoBoardGeometry.FINISH_PROGRESS
+        }
+    }
+
+    fun evaluateDiceRoll(state: LudoGameState, rolledValue: Int): DiceEvaluation {
+        require(rolledValue in 1..6) { "Dice value must be between 1 and 6" }
+        val activePlayer = state.currentPlayer
+
+        // Rule 15: Three consecutive 6s forfeits the turn
+        if (rolledValue == 6 && state.consecutiveSixes >= 2) {
+            val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+            val nextPlayer = state.players[nextIdx]
+            val msg = "Three 6s in a row! ${activePlayer.name}'s turn forfeited."
+            return DiceEvaluation.TurnForfeitedTripleSix(
+                nextState = state.copy(
+                    currentPlayerIndex = nextIdx,
+                    turnPhase = TurnPhase.AWAITING_ROLL,
+                    diceValue = rolledValue,
+                    consecutiveSixes = 0,
+                    validTokenIds = emptyList(),
+                    statusMessage = "$msg ${nextPlayer.name}'s turn.",
+                    turnCount = state.turnCount + 1
+                ),
+                message = msg
+            )
+        }
+
+        val validIds = getValidTokenIds(activePlayer, rolledValue)
+        if (validIds.isEmpty()) {
+            val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+            val nextPlayer = state.players[nextIdx]
+            val msg = "${activePlayer.name} rolled $rolledValue — no valid moves."
+            return DiceEvaluation.NoValidMoves(
+                nextState = state.copy(
+                    currentPlayerIndex = nextIdx,
+                    turnPhase = TurnPhase.AWAITING_ROLL,
+                    diceValue = rolledValue,
+                    consecutiveSixes = 0,
+                    validTokenIds = emptyList(),
+                    statusMessage = "$msg ${nextPlayer.name}'s turn.",
+                    turnCount = state.turnCount + 1
+                ),
+                message = msg
+            )
+        }
+
+        val newSixCount = if (rolledValue == 6) state.consecutiveSixes + 1 else 0
+        val prompt = if (activePlayer.isHuman) {
+            "Rolled $rolledValue! Tap a highlighted token."
+        } else {
+            "${activePlayer.name} rolled $rolledValue..."
+        }
+        return DiceEvaluation.ValidMovesAvailable(
+            nextState = state.copy(
+                turnPhase = TurnPhase.AWAITING_TOKEN_SELECTION,
+                diceValue = rolledValue,
+                consecutiveSixes = newSixCount,
+                validTokenIds = validIds,
+                statusMessage = prompt
+            )
+        )
+    }
+
+    fun executeMove(state: LudoGameState, tokenId: Int): MoveExecutionResult {
+        require(tokenId in state.validTokenIds) {
+            "Illegal move: token $tokenId is not in validTokenIds=${state.validTokenIds}"
+        }
+        val activePlayer = state.currentPlayer
+        val movingToken = activePlayer.tokens.first { it.id == tokenId }
+        val fromProgress = movingToken.progress
+        val toProgress = if (fromProgress < 0) 0 else fromProgress + state.diceValue
+
+        require(toProgress <= LudoBoardGeometry.FINISH_PROGRESS) {
+            "Illegal move: exact dice required to finish"
+        }
+
+        // Check captures if landing on outer shared non-safe track square
+        val landingTrackIndex = LudoBoardGeometry.getTrackIndex(activePlayer.color, toProgress)
+        val canCaptureHere = landingTrackIndex != null && landingTrackIndex !in LudoBoardGeometry.SAFE_TRACK_INDICES
+
+        val capturedTokens = mutableListOf<TokenState>()
+        val updatedPlayers = state.players.mapIndexed { playerIdx, player ->
+            if (playerIdx == state.currentPlayerIndex) {
+                val updatedTokens = player.tokens.map { token ->
+                    if (token.id == tokenId) token.copy(progress = toProgress) else token
+                }
+                player.copy(tokens = updatedTokens)
+            } else if (canCaptureHere) {
+                val updatedTokens = player.tokens.map { oppToken ->
+                    val oppTrack = LudoBoardGeometry.getTrackIndex(oppToken.color, oppToken.progress)
+                    if (oppTrack != null && oppTrack == landingTrackIndex) {
+                        capturedTokens.add(oppToken)
+                        oppToken.copy(progress = -1)
+                    } else {
+                        oppToken
+                    }
+                }
+                player.copy(tokens = updatedTokens)
+            } else {
+                player
+            }
+        }
+
+        val updatedActivePlayer = updatedPlayers[state.currentPlayerIndex]
+        val wonMatch = updatedActivePlayer.hasWon
+        val reachedHome = toProgress == LudoBoardGeometry.FINISH_PROGRESS
+        val rolledSix = state.diceValue == 6
+        val capturedAny = capturedTokens.isNotEmpty()
+        val grantsExtraTurn = !wonMatch && (rolledSix || capturedAny)
+
+        val nextPlayerIndex = if (grantsExtraTurn || wonMatch) {
+            state.currentPlayerIndex
+        } else {
+            (state.currentPlayerIndex + 1) % updatedPlayers.size
+        }
+
+        val nextConsecutiveSixes = if (rolledSix && grantsExtraTurn) state.consecutiveSixes else 0
+
+        val bannerMessage = when {
+            wonMatch -> "${activePlayer.name} wins the match!"
+            capturedAny && rolledSix ->
+                "${activePlayer.color.displayName} captured ${capturedTokens.first().color.displayName}! Bonus roll!"
+            capturedAny ->
+                "${activePlayer.color.displayName} captured ${capturedTokens.first().color.displayName}! Extra turn!"
+            reachedHome && rolledSix ->
+                "${activePlayer.color.displayName} token reached Home! Bonus roll!"
+            reachedHome ->
+                "${activePlayer.color.displayName} token reached Home!"
+            fromProgress < 0 ->
+                "${activePlayer.color.displayName} deployed a token! Roll again!"
+            rolledSix ->
+                "${activePlayer.name} rolled 6 — Extra turn!"
+            else ->
+                "${updatedPlayers[nextPlayerIndex].name}'s turn — Roll the dice!"
+        }
+
+        val nextPhase = if (wonMatch) TurnPhase.GAME_OVER else TurnPhase.AWAITING_ROLL
+        val nextState = state.copy(
+            players = updatedPlayers,
+            currentPlayerIndex = nextPlayerIndex,
+            turnPhase = nextPhase,
+            consecutiveSixes = nextConsecutiveSixes,
+            validTokenIds = emptyList(),
+            winner = if (wonMatch) activePlayer.color else null,
+            statusMessage = bannerMessage,
+            turnCount = if (wonMatch) state.turnCount else state.turnCount + 1,
+            captureCount = state.captureCount + capturedTokens.size
+        )
+
+        return MoveExecutionResult(
+            nextState = nextState,
+            outcome = MoveOutcome(
+                playerColor = activePlayer.color,
+                tokenId = tokenId,
+                fromProgress = fromProgress,
+                toProgress = toProgress,
+                capturedTokens = capturedTokens,
+                reachedHome = reachedHome,
+                wonMatch = wonMatch,
+                grantsExtraTurn = grantsExtraTurn,
+                bannerMessage = bannerMessage
+            )
+        )
+    }
+}

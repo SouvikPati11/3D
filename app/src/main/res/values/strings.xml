@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ludo Master 3D</string>
+    <string name="tagline">Classic Tabletop Strategy, Reimagined</string>
+    <string name="play_game">Play Game</string>
+    <string name="resume_game">Resume Match</string>
+    <string name="select_players">Select Players</string>
+    <string name="game_settings">Game Settings</string>
+    <string name="sound_settings">Sound &amp; Haptics</string>
+    <string name="how_to_play">How to Play</string>
+    <string name="about">About</string>
+    <string name="start_game">Start Match</string>
+    <string name="play_again">Play Again</string>
+    <string name="back_to_home">Back to Home</string>
+    <string name="pause">Pause</string>
+    <string name="restart">Restart</string>
+    <string name="roll_dice">Roll Dice</string>
+    <string name="sound_effects">Sound Effects</string>
+    <string name="vibration_feedback">Vibration Feedback</string>
+    <string name="offline_badge">100% Offline • Single Player</string>
+</resources>

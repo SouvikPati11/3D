@@ -1,0 +1,272 @@
+package com.example
+
+import com.example.data.GameStateJsonCodec
+import com.example.game.AiDifficulty
+import com.example.game.DiceEvaluation
+import com.example.game.LudoAiEngine
+import com.example.game.LudoBoardGeometry
+import com.example.game.LudoRulesEngine
+import com.example.game.PlayerColor
+import com.example.game.PlayerState
+import com.example.game.TokenState
+import com.example.game.TurnPhase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class LudoEngineTest {
+
+    @Test
+    fun `two player mode assigns opposite corners`() {
+        val state = LudoRulesEngine.createNewGame(
+            playerCount = 2,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.MEDIUM
+        )
+        assertEquals(2, state.players.size)
+        assertEquals(PlayerColor.RED, state.players[0].color)
+        assertEquals(PlayerColor.YELLOW, state.players[1].color)
+        assertTrue(state.players[0].isHuman)
+        assertFalse(state.players[1].isHuman)
+
+        val blueVsGreen = LudoRulesEngine.createNewGame(2, PlayerColor.BLUE, AiDifficulty.EASY)
+        assertEquals(listOf(PlayerColor.BLUE, PlayerColor.GREEN), blueVsGreen.players.map { it.color })
+    }
+
+    @Test
+    fun `three and four player modes create distinct active players`() {
+        val three = LudoRulesEngine.createNewGame(3, PlayerColor.GREEN, AiDifficulty.HARD)
+        assertEquals(3, three.players.size)
+        assertEquals(listOf(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE), three.players.map { it.color })
+
+        val four = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.HARD)
+        assertEquals(4, four.players.size)
+        assertEquals(
+            listOf(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE),
+            four.players.map { it.color }
+        )
+    }
+
+    @Test
+    fun `token in base requires six to deploy`() {
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.EASY)
+        val rollFive = LudoRulesEngine.evaluateDiceRoll(state, 5)
+        assertTrue(rollFive is DiceEvaluation.NoValidMoves)
+
+        val rollSix = LudoRulesEngine.evaluateDiceRoll(state, 6)
+        assertTrue(rollSix is DiceEvaluation.ValidMovesAvailable)
+        val next = (rollSix as DiceEvaluation.ValidMovesAvailable).nextState
+        assertEquals(listOf(0, 1, 2, 3), next.validTokenIds)
+
+        val moved = LudoRulesEngine.executeMove(next, 0)
+        assertEquals(0, moved.nextState.players[0].tokens[0].progress)
+        // Rolling 6 gives extra turn
+        assertEquals(0, moved.nextState.currentPlayerIndex)
+    }
+
+    @Test
+    fun `three consecutive sixes forfeits turn`() {
+        val base = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.EASY)
+            .copy(
+                players = listOf(
+                    PlayerState(
+                        color = PlayerColor.RED,
+                        name = "You (Red)",
+                        isHuman = true,
+                        tokens = listOf(TokenState(0, PlayerColor.RED, 5), TokenState(1, PlayerColor.RED, -1), TokenState(2, PlayerColor.RED, -1), TokenState(3, PlayerColor.RED, -1))
+                    ),
+                    PlayerState(color = PlayerColor.YELLOW, name = "Bot 1 (Yellow)", isHuman = false)
+                ),
+                consecutiveSixes = 2
+            )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(base, 6)
+        assertTrue(eval is DiceEvaluation.TurnForfeitedTripleSix)
+        val next = (eval as DiceEvaluation.TurnForfeitedTripleSix).nextState
+        assertEquals(1, next.currentPlayerIndex)
+        assertEquals(0, next.consecutiveSixes)
+        assertEquals(TurnPhase.AWAITING_ROLL, next.turnPhase)
+    }
+
+    @Test
+    fun `landing on opponent on non-safe cell captures and grants extra turn`() {
+        // Red at progress 4 (track 4), Green at progress 47 (track (13+47)%52 = 8 -> safe),
+        // wait let's put Green at track 7 (Green progress = (7-13+52)%52 = 46), Red rolls 3 -> progress 7 (track 7, non-safe)
+        val state = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.HARD).copy(
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(TokenState(0, PlayerColor.RED, 4), TokenState(1, PlayerColor.RED, -1), TokenState(2, PlayerColor.RED, -1), TokenState(3, PlayerColor.RED, -1))
+                ),
+                PlayerState(
+                    PlayerColor.GREEN, "Bot 1 (Green)", false,
+                    listOf(TokenState(0, PlayerColor.GREEN, 46), TokenState(1, PlayerColor.GREEN, -1), TokenState(2, PlayerColor.GREEN, -1), TokenState(3, PlayerColor.GREEN, -1))
+                ),
+                PlayerState(PlayerColor.YELLOW, "Bot 2 (Yellow)", false),
+                PlayerState(PlayerColor.BLUE, "Bot 3 (Blue)", false)
+            )
+        )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(state, 3) as DiceEvaluation.ValidMovesAvailable
+        val result = LudoRulesEngine.executeMove(eval.nextState, 0)
+
+        assertEquals(1, result.outcome.capturedTokens.size)
+        assertEquals(PlayerColor.GREEN, result.outcome.capturedTokens.first().color)
+        assertEquals(-1, result.nextState.players[1].tokens[0].progress) // Returned to home base
+        assertTrue(result.outcome.grantsExtraTurn)
+        assertEquals(0, result.nextState.currentPlayerIndex) // Still Red's turn
+    }
+
+    @Test
+    fun `safe cells protect opponent tokens from capture`() {
+        // Track index 8 is Star Safe. Red progress 8 is track 8.
+        // Green progress 47 is (13 + 47) % 52 = 8 (same safe square!).
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.MEDIUM).copy(
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(TokenState(0, PlayerColor.RED, 5), TokenState(1, PlayerColor.RED, -1), TokenState(2, PlayerColor.RED, -1), TokenState(3, PlayerColor.RED, -1))
+                ),
+                PlayerState(
+                    PlayerColor.YELLOW, "Bot 1 (Yellow)", false,
+                    // Yellow track 8 = (8 - 26 + 52) % 52 = 34
+                    listOf(TokenState(0, PlayerColor.YELLOW, 34), TokenState(1, PlayerColor.YELLOW, -1), TokenState(2, PlayerColor.YELLOW, -1), TokenState(3, PlayerColor.YELLOW, -1))
+                )
+            )
+        )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(state, 3) as DiceEvaluation.ValidMovesAvailable
+        val result = LudoRulesEngine.executeMove(eval.nextState, 0)
+
+        assertTrue(result.outcome.capturedTokens.isEmpty())
+        assertEquals(34, result.nextState.players[1].tokens[0].progress) // Yellow remains safe
+        assertEquals(1, result.nextState.currentPlayerIndex) // Turn passes to Yellow
+    }
+
+    @Test
+    fun `exact dice required to finish and fourth token triggers win`() {
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.MEDIUM).copy(
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(
+                        TokenState(0, PlayerColor.RED, 56),
+                        TokenState(1, PlayerColor.RED, 56),
+                        TokenState(2, PlayerColor.RED, 56),
+                        TokenState(3, PlayerColor.RED, 54) // Needs exactly 2 to reach 56
+                    )
+                ),
+                PlayerState(PlayerColor.YELLOW, "Bot 1 (Yellow)", false)
+            )
+        )
+
+        val rollThree = LudoRulesEngine.evaluateDiceRoll(state, 3)
+        assertTrue(rollThree is DiceEvaluation.NoValidMoves)
+
+        val rollTwo = LudoRulesEngine.evaluateDiceRoll(state, 2) as DiceEvaluation.ValidMovesAvailable
+        assertEquals(listOf(3), rollTwo.nextState.validTokenIds)
+
+        val winResult = LudoRulesEngine.executeMove(rollTwo.nextState, 3)
+        assertTrue(winResult.outcome.reachedHome)
+        assertTrue(winResult.outcome.wonMatch)
+        assertEquals(PlayerColor.RED, winResult.nextState.winner)
+        assertEquals(TurnPhase.GAME_OVER, winResult.nextState.turnPhase)
+    }
+
+    @Test
+    fun `hard AI prioritizes capturing opponent over random forward move`() {
+        // Bot is Green at index 1.
+        // Token 0 at progress 10 -> +4 = 14 -> track (13+14)%52 = 27 (non-safe).
+        // Red opponent at progress 27 -> track 27!
+        // Token 1 at progress 20 -> +4 = 24 -> track 37 (no capture).
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.HARD).copy(
+            currentPlayerIndex = 1,
+            turnPhase = TurnPhase.AWAITING_TOKEN_SELECTION,
+            diceValue = 4,
+            validTokenIds = listOf(0, 1),
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(TokenState(0, PlayerColor.RED, 27), TokenState(1, PlayerColor.RED, -1), TokenState(2, PlayerColor.RED, -1), TokenState(3, PlayerColor.RED, -1))
+                ),
+                PlayerState(
+                    PlayerColor.YELLOW, "Bot 1 (Yellow)", false,
+                    // Wait: Yellow start is 26, so Yellow progress 1 -> track 27; Yellow progress 48 -> +4=52
+                    // Let's set Yellow token 0 at progress 49 (track (26+49)%52 = 23) + 4 = 53 (home stretch),
+                    // wait: Red track 27 -> Yellow progress = 1. So Yellow token 0 at progress 0? Wait, 0+4=4 -> track 30.
+                    // Let's put Red at track 30 (Red progress 30), Yellow token 0 at progress 0 (track 26) -> +4 = 4 (track 30!).
+                    listOf(
+                        TokenState(0, PlayerColor.YELLOW, 0),
+                        TokenState(1, PlayerColor.YELLOW, 15),
+                        TokenState(2, PlayerColor.YELLOW, -1),
+                        TokenState(3, PlayerColor.YELLOW, -1)
+                    )
+                )
+            )
+        )
+        // Put Red at progress 30 (track 30, non-safe)
+        val stateWithTarget = state.copy(
+            players = listOf(
+                state.players[0].copy(
+                    tokens = listOf(TokenState(0, PlayerColor.RED, 30), TokenState(1, PlayerColor.RED, -1), TokenState(2, PlayerColor.RED, -1), TokenState(3, PlayerColor.RED, -1))
+                ),
+                state.players[1]
+            )
+        )
+
+        val chosen = LudoAiEngine.chooseToken(stateWithTarget, Random(42))
+        assertEquals(0, chosen)
+    }
+
+    @Test
+    fun `easy and medium AI always return a valid token id`() {
+        AiDifficulty.entries.forEach { diff ->
+            val state = LudoRulesEngine.createNewGame(4, PlayerColor.RED, diff).copy(
+                currentPlayerIndex = 1,
+                turnPhase = TurnPhase.AWAITING_TOKEN_SELECTION,
+                diceValue = 6,
+                validTokenIds = listOf(0, 2, 3)
+            )
+            val chosen = LudoAiEngine.chooseToken(state, Random(7))
+            assertTrue(chosen in state.validTokenIds)
+        }
+    }
+
+    @Test
+    fun `board geometry covers 52 unique outer track cells and home stretches`() {
+        assertEquals(52, LudoBoardGeometry.OUTER_TRACK.size)
+        assertEquals(52, LudoBoardGeometry.OUTER_TRACK.toSet().size)
+        PlayerColor.entries.forEach { color ->
+            assertEquals(5, LudoBoardGeometry.HOME_STRETCH_COORDS.getValue(color).size)
+            assertEquals(4, LudoBoardGeometry.HOME_BASE_SLOTS.getValue(color).size)
+            assertEquals(4, LudoBoardGeometry.FINISH_SLOTS.getValue(color).size)
+        }
+    }
+
+    @Test
+    fun `json codec round-trips unfinished game state and recovers mid-animation`() {
+        val state = LudoRulesEngine.createNewGame(3, PlayerColor.BLUE, AiDifficulty.HARD).copy(
+            currentPlayerIndex = 2,
+            turnPhase = TurnPhase.ANIMATING_MOVE,
+            diceValue = 6,
+            validTokenIds = listOf(1, 3),
+            turnCount = 14,
+            captureCount = 2
+        )
+        val encoded = GameStateJsonCodec.encode(state)
+        val decoded = GameStateJsonCodec.decode(encoded)
+        assertNotNull(decoded)
+        assertEquals(3, decoded!!.players.size)
+        assertEquals(TurnPhase.AWAITING_TOKEN_SELECTION, decoded.turnPhase)
+        assertEquals(listOf(1, 3), decoded.validTokenIds)
+        assertEquals(14, decoded.turnCount)
+        assertEquals(2, decoded.captureCount)
+
+        val finished = state.copy(winner = PlayerColor.BLUE, turnPhase = TurnPhase.GAME_OVER)
+        assertNull(GameStateJsonCodec.decode(GameStateJsonCodec.encode(finished)))
+    }
+}

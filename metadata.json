@@ -1,0 +1,6 @@
+{
+  "name": "Ludo Master 3D",
+  "description": "Offline 3D-style single-player Ludo board game with smart AI opponents, smooth animations, sound effects, and local save/resume.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

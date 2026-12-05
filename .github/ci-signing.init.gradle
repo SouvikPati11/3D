@@ -1,0 +1,32 @@
+allprojects {
+    plugins.withId("com.android.application") {
+        def keystorePath = System.getenv("KEYSTORE_PATH")
+        def storePassword = System.getenv("STORE_PASSWORD")
+        def keyAlias = System.getenv("KEY_ALIAS")
+        def keyPassword = System.getenv("KEY_PASSWORD")
+
+        def hasSigningConfig = keystorePath != null &&
+            !keystorePath.trim().isEmpty() &&
+            new File(keystorePath).exists() &&
+            storePassword != null &&
+            !storePassword.trim().isEmpty() &&
+            keyPassword != null &&
+            !keyPassword.trim().isEmpty()
+
+        androidComponents {
+            finalizeDsl { extension ->
+                if (hasSigningConfig) {
+                    if (keyAlias != null && !keyAlias.trim().isEmpty()) {
+                        extension.signingConfigs.named("release") {
+                            it.keyAlias = keyAlias
+                        }
+                    }
+                } else {
+                    extension.buildTypes.named("release") {
+                        it.signingConfig = null
+                    }
+                }
+            }
+        }
+    }
+}

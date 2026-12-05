@@ -1,0 +1,90 @@
+name: Android Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build, Test & Package APK/AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle Wrapper executable
+        run: chmod +x gradlew
+
+      - name: Configure release signing if secrets are present
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release-keystore.jks"
+            echo "KEYSTORE_PATH=${{ github.workspace }}/release-keystore.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+            if [ -n "$ANDROID_KEY_ALIAS" ]; then
+              echo "KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            fi
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured from repository secrets."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets not configured; proceeding with unsigned release APK and AAB."
+          fi
+
+      - name: Run Clean, Unit Tests, Debug APK, Release APK & Release AAB
+        run: ./gradlew --init-script .github/ci-signing.init.gradle clean testDebugUnitTest assembleDebug assembleRelease bundleRelease
+
+      - name: Collect Build Outputs
+        run: |
+          mkdir -p "${{ github.workspace }}/build-artifacts"
+          cp app/build/outputs/apk/debug/app-debug.apk "${{ github.workspace }}/build-artifacts/app-debug.apk"
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "${{ github.workspace }}/build-artifacts/app-release.apk"
+          elif [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "${{ github.workspace }}/build-artifacts/app-release.apk"
+          else
+            echo "ERROR: Release APK not found!"
+            exit 1
+          fi
+          cp app/build/outputs/bundle/release/app-release.aab "${{ github.workspace }}/build-artifacts/app-release.aab"
+          ls -lh "${{ github.workspace }}/build-artifacts"
+
+      - name: Upload Debug APK, Release APK & Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: ludo-master-3d-builds
+          path: |
+            build-artifacts/app-debug.apk
+            build-artifacts/app-release.apk
+            build-artifacts/app-release.aab
+          retention-days: 30
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ github.workspace }}/release-keystore.jks"
