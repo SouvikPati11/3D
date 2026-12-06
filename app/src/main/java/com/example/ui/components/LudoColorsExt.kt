@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
@@ -31,6 +32,7 @@ import com.example.ui.theme.BoardWoodDark
 import com.example.ui.theme.BoardWoodLight
 import com.example.ui.theme.BoardWoodMid
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.LightInkPrimary
 import com.example.ui.theme.LudoBlue
 import com.example.ui.theme.LudoBlueDark
 import com.example.ui.theme.LudoBlueLight
@@ -48,14 +50,53 @@ import com.example.ui.theme.LudoYellowLight
 data class PlayerPalette(
     val base: Color,
     val light: Color,
-    val dark: Color
-)
+    val dark: Color,
+    val onBase: Color,
+    val uiTextLight: Color,
+    val uiTintLight: Color,
+    val uiTintDark: Color
+) {
+    fun uiAccent(isDark: Boolean): Color = if (isDark) light else uiTextLight
+    fun selectedTint(isDark: Boolean): Color = if (isDark) uiTintDark else uiTintLight
+}
 
 fun PlayerColor.palette(): PlayerPalette = when (this) {
-    PlayerColor.RED -> PlayerPalette(LudoRed, LudoRedLight, LudoRedDark)
-    PlayerColor.GREEN -> PlayerPalette(LudoGreen, LudoGreenLight, LudoGreenDark)
-    PlayerColor.YELLOW -> PlayerPalette(LudoYellow, LudoYellowLight, LudoYellowDark)
-    PlayerColor.BLUE -> PlayerPalette(LudoBlue, LudoBlueLight, LudoBlueDark)
+    PlayerColor.RED -> PlayerPalette(
+        base = LudoRed,
+        light = LudoRedLight,
+        dark = LudoRedDark,
+        onBase = Color.White,
+        uiTextLight = Color(0xFFB71C1C),
+        uiTintLight = Color(0xFFFFEBEE),
+        uiTintDark = Color(0xFF3A1C24)
+    )
+    PlayerColor.GREEN -> PlayerPalette(
+        base = LudoGreen,
+        light = LudoGreenLight,
+        dark = LudoGreenDark,
+        onBase = Color.White,
+        uiTextLight = Color(0xFF13682B),
+        uiTintLight = Color(0xFFE7F6EC),
+        uiTintDark = Color(0xFF163326)
+    )
+    PlayerColor.YELLOW -> PlayerPalette(
+        base = LudoYellow,
+        light = LudoYellowLight,
+        dark = LudoYellowDark,
+        onBase = LightInkPrimary,
+        uiTextLight = Color(0xFF855200),
+        uiTintLight = Color(0xFFFFF4D1),
+        uiTintDark = Color(0xFF382D16)
+    )
+    PlayerColor.BLUE -> PlayerPalette(
+        base = LudoBlue,
+        light = LudoBlueLight,
+        dark = LudoBlueDark,
+        onBase = Color.White,
+        uiTextLight = Color(0xFF1252B0),
+        uiTintLight = Color(0xFFE7F0FF),
+        uiTintDark = Color(0xFF172C4C)
+    )
 }
 
 @Composable
@@ -65,33 +106,49 @@ fun LudoGameButton(
     enabled: Boolean = true,
     containerColor: Color = LudoTheme.colors.accent,
     contentColor: Color = LudoTheme.colors.onAccent,
-    borderColor: Color = Color.White.copy(alpha = 0.24f),
+    borderColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     content: @Composable () -> Unit
 ) {
+    val themeColors = LudoTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        targetValue = when {
+            !enabled -> 1f
+            isPressed -> 0.96f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "button_press_scale"
     )
+
+    val effectiveBorderColor = when {
+        !enabled -> themeColors.cardBorder.copy(alpha = 0.55f)
+        isFocused -> themeColors.textPrimary
+        borderColor != null -> borderColor
+        containerColor == themeColors.accent -> themeColors.accentBorder
+        else -> themeColors.cardBorder
+    }
 
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(18.dp),
-        border = if (enabled) BorderStroke(1.dp, borderColor) else null,
+        border = BorderStroke(if (isFocused) 2.dp else 1.2.dp, effectiveBorderColor),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = 0.36f),
-            disabledContentColor = contentColor.copy(alpha = 0.55f)
+            disabledContainerColor = themeColors.disabledBg,
+            disabledContentColor = themeColors.disabledText
         ),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 6.dp,
+            defaultElevation = 5.dp,
             pressedElevation = 1.dp,
+            focusedElevation = 7.dp,
+            hoveredElevation = 7.dp,
             disabledElevation = 0.dp
         ),
         contentPadding = contentPadding,
@@ -122,7 +179,6 @@ fun MiniBoardPreview(
         val left = (size.width - boardSize) / 2f
         val top = (size.height - boardSize) / 2f
 
-        // 3D drop shadow
         drawRoundRect(
             color = themeColors.boardRimShadow,
             topLeft = Offset(left + boardSize * 0.02f, top + boardSize * 0.04f),
@@ -130,7 +186,6 @@ fun MiniBoardPreview(
             cornerRadius = CornerRadius(boardSize * 0.09f)
         )
 
-        // Beveled wood frame
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(BoardWoodLight, BoardWoodMid, BoardWoodDark),
@@ -195,7 +250,6 @@ fun MiniBoardPreview(
             }
         }
 
-        // Center 4 colored finishing triangles
         val cLeft = iLeft + 6f * iCell
         val cTop = iTop + 6f * iCell
         val cRight = iLeft + 9f * iCell

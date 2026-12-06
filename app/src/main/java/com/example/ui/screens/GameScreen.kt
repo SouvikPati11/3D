@@ -130,6 +130,7 @@ fun GameScreen(
 
     val activePlayer = gameState.currentPlayer
     val activePalette = activePlayer.color.palette()
+    val activeUiAccent = activePalette.uiAccent(themeColors.isDark)
     val canHumanRoll = activePlayer.isHuman &&
         gameState.turnPhase == TurnPhase.AWAITING_ROLL &&
         !uiState.isDiceRolling &&
@@ -170,7 +171,7 @@ fun GameScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = themeColors.cardElevated,
+                        color = themeColors.cardSurface,
                         shadowElevation = 2.dp,
                         border = BorderStroke(1.dp, themeColors.cardBorder)
                     ) {
@@ -191,7 +192,7 @@ fun GameScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = themeColors.cardElevated,
+                        color = themeColors.cardSurface,
                         shadowElevation = 2.dp,
                         border = BorderStroke(1.dp, themeColors.cardBorder)
                     ) {
@@ -213,15 +214,15 @@ fun GameScreen(
 
                 // Active Player Turn Pill
                 val turnPillBorder by animateColorAsState(
-                    targetValue = activePalette.base,
+                    targetValue = activeUiAccent,
                     animationSpec = tween(250),
                     label = "turn_pill_border"
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = themeColors.cardElevated,
+                    color = themeColors.cardSurface,
                     shadowElevation = 3.dp,
-                    border = BorderStroke(1.5.dp, turnPillBorder),
+                    border = BorderStroke(1.8.dp, turnPillBorder),
                     modifier = Modifier
                         .padding(horizontal = 8.dp)
                         .testTag("active_turn_badge")
@@ -235,11 +236,12 @@ fun GameScreen(
                                 .size(11.dp)
                                 .clip(CircleShape)
                                 .background(activePalette.base)
+                                .border(1.dp, activePalette.dark.copy(alpha = 0.5f), CircleShape)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = activePlayer.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = themeColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -249,7 +251,7 @@ fun GameScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = themeColors.cardElevated,
+                    color = themeColors.cardSurface,
                     shadowElevation = 2.dp,
                     border = BorderStroke(1.dp, themeColors.cardBorder)
                 ) {
@@ -262,7 +264,7 @@ fun GameScreen(
                         Icon(
                             imageVector = if (settings.soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = if (settings.soundEnabled) "Mute sound" else "Unmute sound",
-                            tint = if (settings.soundEnabled) themeColors.accent else themeColors.textSecondary
+                            tint = if (settings.soundEnabled) themeColors.accentText else themeColors.textSecondary
                         )
                     }
                 }
@@ -270,7 +272,7 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 2. Active Players Token Status Strip
+            // 2. Active Players Token Status Strip ("You" & "Bot" Cards with high-contrast Light & Dark states)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -279,7 +281,9 @@ fun GameScreen(
                     PlayerTokenHudCard(
                         player = player,
                         isActiveTurn = idx == gameState.currentPlayerIndex,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("player_hud_${player.color.name.lowercase()}")
                     )
                 }
             }
@@ -315,6 +319,7 @@ fun GameScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(themeColors.accent)
+                                .border(1.dp, themeColors.accentBorder, RoundedCornerShape(50))
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -330,7 +335,8 @@ fun GameScreen(
 
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = themeColors.cardElevated,
+                    color = themeColors.cardSurface,
+                    shadowElevation = 2.dp,
                     border = BorderStroke(1.dp, themeColors.cardBorder),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -344,13 +350,13 @@ fun GameScreen(
                         Icon(
                             imageVector = Icons.Filled.History,
                             contentDescription = stringResource(id = R.string.turn_history),
-                            tint = themeColors.accent,
-                            modifier = Modifier.size(16.dp)
+                            tint = themeColors.accentText,
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "${uiState.turnHistory.size}",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = themeColors.textPrimary
                         )
                     }
@@ -383,8 +389,8 @@ fun GameScreen(
             Card(
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = BorderStroke(1.5.dp, activePalette.base.copy(alpha = 0.72f)),
-                colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+                border = BorderStroke(1.6.dp, activeUiAccent.copy(alpha = 0.85f)),
+                colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -415,7 +421,7 @@ fun GameScreen(
                                 gameState.consecutiveSixes > 0 -> "Bonus Roll Ready!"
                                 else -> "Your Turn!"
                             },
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = themeColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -455,7 +461,8 @@ fun GameScreen(
                         onClick = onRollDice,
                         enabled = canHumanRoll,
                         containerColor = activePalette.base,
-                        contentColor = Color.White,
+                        contentColor = activePalette.onBase,
+                        borderColor = activePalette.dark.copy(alpha = 0.7f),
                         modifier = Modifier.testTag("roll_dice_button")
                     ) {
                         Icon(
@@ -474,7 +481,7 @@ fun GameScreen(
         }
     }
 
-    // Pause Overlay Dialog (includes Theme switcher, Audio, Resume, Restart, Exit)
+    // Pause Overlay Dialog
     if (gameState.isPaused) {
         AlertDialog(
             onDismissRequest = onResumeFromPause,
@@ -509,7 +516,7 @@ fun GameScreen(
                     Text(
                         text = stringResource(id = R.string.theme_appearance),
                         style = MaterialTheme.typography.titleMedium,
-                        color = themeColors.accent
+                        color = themeColors.accentText
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -530,8 +537,8 @@ fun GameScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) themeColors.accentMutedBg else themeColors.cardSurface)
                                     .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) themeColors.accent else themeColors.cardBorder,
+                                        width = if (selected) 1.6.dp else 1.dp,
+                                        color = if (selected) themeColors.accentBorder else themeColors.cardBorder,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .clickable { onThemeModeChange(mode) }
@@ -539,8 +546,10 @@ fun GameScreen(
                             ) {
                                 Text(
                                     text = shortLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) themeColors.accent else themeColors.textPrimary
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (selected) themeColors.accentText else themeColors.textPrimary
                                 )
                             }
                         }
@@ -574,7 +583,11 @@ fun GameScreen(
                             .fillMaxWidth()
                             .testTag("save_exit_home_button")
                     ) {
-                        Text("Save & Exit to Home", color = themeColors.accent)
+                        Text(
+                            text = "Save & Exit to Home",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = themeColors.accentText
+                        )
                     }
                 }
             },
@@ -616,7 +629,11 @@ fun GameScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTurnHistory = false }) {
-                    Text("Close", color = themeColors.accent)
+                    Text(
+                        text = "Close",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = themeColors.accentText
+                    )
                 }
             }
         )
@@ -648,12 +665,20 @@ fun GameScreen(
                         onRestartClick()
                     }
                 ) {
-                    Text("Restart", color = LudoRed)
+                    Text(
+                        text = "Restart",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = LudoRed
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestartConfirm = false }) {
-                    Text("Cancel", color = themeColors.accent)
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = themeColors.accentText
+                    )
                 }
             }
         )
@@ -683,7 +708,7 @@ private fun TurnHistoryRow(entry: TurnHistoryEntry) {
             Text(
                 text = entry.diceValue.toString(),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = Color.White
+                color = palette.onBase
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
@@ -698,7 +723,7 @@ private fun TurnHistoryRow(entry: TurnHistoryEntry) {
             Text(
                 text = entry.summary,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (entry.isExtraTurn || entry.isCapture) themeColors.accent else themeColors.textSecondary
+                color = if (entry.isExtraTurn || entry.isCapture) themeColors.accentText else themeColors.textSecondary
             )
         }
     }
@@ -712,18 +737,20 @@ private fun PlayerTokenHudCard(
 ) {
     val themeColors = LudoTheme.colors
     val palette = player.color.palette()
+    val uiAccent = palette.uiAccent(themeColors.isDark)
+
     Card(
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 4.dp else 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 5.dp else 2.dp),
         border = BorderStroke(
-            width = if (isActiveTurn) 2.dp else 1.dp,
-            color = if (isActiveTurn) themeColors.accent else themeColors.cardBorder
+            width = if (isActiveTurn) 2.2.dp else 1.dp,
+            color = if (isActiveTurn) uiAccent else themeColors.cardBorder
         ),
         colors = CardDefaults.cardColors(
             containerColor = if (isActiveTurn) {
-                palette.base.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f)
+                palette.selectedTint(themeColors.isDark)
             } else {
-                themeColors.cardElevated
+                themeColors.cardSurface
             }
         ),
         modifier = modifier
@@ -732,30 +759,42 @@ private fun PlayerTokenHudCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 7.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = if (player.isHuman) Icons.Filled.Person else Icons.Filled.SmartToy,
-                    contentDescription = if (player.isHuman) "Human" else "Bot",
-                    tint = palette.base,
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(palette.base)
+                        .border(1.dp, palette.dark.copy(alpha = 0.55f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (player.isHuman) Icons.Filled.Person else Icons.Filled.SmartToy,
+                        contentDescription = if (player.isHuman) "Human" else "Bot",
+                        tint = palette.onBase,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = if (player.isHuman) "You" else player.color.displayName,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (isActiveTurn) themeColors.accent else themeColors.textPrimary,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
+                    ),
+                    color = if (isActiveTurn) uiAccent else themeColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
+            // 4 Token Status Pips: Hollow = Base, Solid = Active, Gold = Finished
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 player.tokens.forEach { token ->
                     val bgColor = when {
@@ -764,15 +803,15 @@ private fun PlayerTokenHudCard(
                         else -> Color.Transparent
                     }
                     val borderColor = when {
-                        token.isFinished -> GoldAccent
-                        else -> palette.base.copy(alpha = 0.85f)
+                        token.isFinished -> themeColors.accentBorder
+                        else -> uiAccent
                     }
                     Box(
                         modifier = Modifier
                             .size(9.dp)
                             .clip(CircleShape)
                             .background(bgColor)
-                            .border(1.5.dp, borderColor, CircleShape)
+                            .border(1.6.dp, borderColor, CircleShape)
                     )
                 }
             }

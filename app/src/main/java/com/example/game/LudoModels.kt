@@ -79,7 +79,7 @@ data class GameSettings(
     val defaultPlayerCount: Int = 4,
     val defaultDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
     val defaultHumanColor: PlayerColor = PlayerColor.RED,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT
 )
 
 data class LudoGameState(

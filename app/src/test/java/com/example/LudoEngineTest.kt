@@ -430,4 +430,10 @@ class LudoEngineTest {
             )
         }
     }
+
+    @Test
+    fun `default GameSettings uses Light Mode on first launch`() {
+        val defaults = com.example.game.GameSettings()
+        assertEquals(com.example.game.AppThemeMode.LIGHT, defaults.themeMode)
+    }
 }

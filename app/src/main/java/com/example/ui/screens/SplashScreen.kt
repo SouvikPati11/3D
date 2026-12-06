@@ -108,11 +108,11 @@ fun SplashScreen(
             Surface(
                 shape = CircleShape,
                 shadowElevation = 14.dp,
-                color = themeColors.cardElevated,
+                color = themeColors.cardSurface,
                 modifier = Modifier
                     .size(168.dp)
                     .scale(logoScale.value)
-                    .border(3.dp, themeColors.accent, CircleShape)
+                    .border(3.dp, themeColors.accentBorder, CircleShape)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_ludo_hero),
@@ -144,7 +144,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(id = R.string.app_name).uppercase(),
                 style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = themeColors.accent,
+                color = themeColors.accentText,
                 textAlign = TextAlign.Center
             )
 
@@ -162,14 +162,14 @@ fun SplashScreen(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(themeColors.cardElevated)
-                    .border(1.dp, themeColors.accent.copy(alpha = 0.42f), RoundedCornerShape(50))
+                    .background(themeColors.cardSurface)
+                    .border(1.dp, themeColors.accentBorder.copy(alpha = 0.55f), RoundedCornerShape(50))
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = stringResource(id = R.string.offline_badge),
                     style = MaterialTheme.typography.labelMedium,
-                    color = themeColors.accent
+                    color = themeColors.accentText
                 )
             }
         }

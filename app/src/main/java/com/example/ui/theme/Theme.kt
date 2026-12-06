@@ -26,13 +26,19 @@ data class LudoExtendedColors(
     val cardBorder: Color,
     val accent: Color,
     val onAccent: Color,
+    val accentText: Color,
+    val accentBorder: Color,
     val accentMutedBg: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val heroScrimBottom: Color,
     val boardRimShadow: Color,
     val inactiveBaseFill: Color,
-    val inactiveBaseInner: Color
+    val inactiveBaseInner: Color,
+    val resumeCardBg: Color,
+    val resumeCardBorder: Color,
+    val disabledBg: Color,
+    val disabledText: Color
 )
 
 private val DarkExtendedColors = LudoExtendedColors(
@@ -45,13 +51,19 @@ private val DarkExtendedColors = LudoExtendedColors(
     cardBorder = TabletopCardBorder,
     accent = GoldAccent,
     onAccent = TabletopMidnight,
-    accentMutedBg = GoldAccent.copy(alpha = 0.16f),
+    accentText = GoldAccent,
+    accentBorder = GoldAccent,
+    accentMutedBg = GoldAccent.copy(alpha = 0.18f),
     textPrimary = IvoryText,
     textSecondary = MutedSlateText,
     heroScrimBottom = TabletopMidnight.copy(alpha = 0.90f),
     boardRimShadow = Color.Black.copy(alpha = 0.52f),
     inactiveBaseFill = InactiveBaseFillDark,
-    inactiveBaseInner = InactiveBaseInnerDark
+    inactiveBaseInner = InactiveBaseInnerDark,
+    resumeCardBg = DarkResumeCardBg,
+    resumeCardBorder = LudoGreenLight.copy(alpha = 0.72f),
+    disabledBg = DarkDisabledSurface,
+    disabledText = DarkDisabledText
 )
 
 private val LightExtendedColors = LudoExtendedColors(
@@ -62,18 +74,24 @@ private val LightExtendedColors = LudoExtendedColors(
     cardSurface = LightSurface,
     cardElevated = LightSurfaceElevated,
     cardBorder = LightCardBorder,
-    accent = LightGoldAccent,
-    onAccent = Color.White,
+    accent = LightPrimaryGold,
+    onAccent = LightInkPrimary,
+    accentText = LightAccentText,
+    accentBorder = LightPrimaryGoldBorder,
     accentMutedBg = LightGoldContainer,
     textPrimary = LightInkPrimary,
     textSecondary = LightInkSecondary,
-    heroScrimBottom = Color(0xFF172033).copy(alpha = 0.78f),
-    boardRimShadow = Color(0xFF3D2A19).copy(alpha = 0.28f),
+    heroScrimBottom = Color(0xFF172033).copy(alpha = 0.80f),
+    boardRimShadow = Color(0xFF3D2A19).copy(alpha = 0.30f),
     inactiveBaseFill = InactiveBaseFill,
-    inactiveBaseInner = InactiveBaseInner
+    inactiveBaseInner = InactiveBaseInner,
+    resumeCardBg = LightResumeCardBg,
+    resumeCardBorder = LightResumeCardBorder,
+    disabledBg = LightDisabledSurface,
+    disabledText = LightDisabledText
 )
 
-private val LocalLudoColors = staticCompositionLocalOf { DarkExtendedColors }
+private val LocalLudoColors = staticCompositionLocalOf { LightExtendedColors }
 
 object LudoTheme {
     val colors: LudoExtendedColors
@@ -105,8 +123,8 @@ private val LudoDarkColorScheme = darkColorScheme(
 )
 
 private val LudoLightColorScheme = lightColorScheme(
-    primary = LightGoldAccent,
-    onPrimary = Color.White,
+    primary = LightPrimaryGold,
+    onPrimary = LightInkPrimary,
     primaryContainer = LightGoldContainer,
     onPrimaryContainer = LightInkPrimary,
     secondary = LudoBlue,
@@ -135,7 +153,7 @@ val LudoShapes = Shapes(
 
 @Composable
 fun LudoMaster3DTheme(
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT,
+    themeMode: AppThemeMode = AppThemeMode.LIGHT,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {

@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
@@ -83,6 +85,7 @@ fun GameResultScreen(
 ) {
     val themeColors = LudoTheme.colors
     val palette = winnerColor.palette()
+    val uiAccent = palette.uiAccent(themeColors.isDark)
     val infiniteTransition = rememberInfiniteTransition(label = "victory_celebration")
 
     val trophyScale by infiniteTransition.animateFloat(
@@ -154,6 +157,7 @@ fun GameResultScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp)
         ) {
             Box(
@@ -167,12 +171,12 @@ fun GameResultScreen(
                             colors = listOf(palette.light, palette.base, palette.dark)
                         )
                     )
-                    .border(4.dp, themeColors.accent, CircleShape)
+                    .border(4.dp, themeColors.accentBorder, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Filled.EmojiEvents,
                     contentDescription = "Winner Trophy",
-                    tint = Color.White,
+                    tint = palette.onBase,
                     modifier = Modifier.size(64.dp)
                 )
             }
@@ -182,7 +186,7 @@ fun GameResultScreen(
             Text(
                 text = "VICTORY!",
                 style = MaterialTheme.typography.displayLarge,
-                color = themeColors.accent,
+                color = themeColors.accentText,
                 textAlign = TextAlign.Center
             )
 
@@ -201,7 +205,7 @@ fun GameResultScreen(
                 shape = RoundedCornerShape(22.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                 border = BorderStroke(1.dp, themeColors.cardBorder),
-                colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+                colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -210,8 +214,8 @@ fun GameResultScreen(
                         .fillMaxWidth()
                         .padding(vertical = 18.dp, horizontal = 12.dp)
                 ) {
-                    ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = palette.base)
-                    ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = themeColors.accent)
+                    ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = uiAccent)
+                    ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = themeColors.accentText)
                     ResultStatItem(label = "Captures", value = capturesMade.toString(), valueColor = themeColors.textPrimary)
                 }
             }
@@ -237,7 +241,7 @@ fun GameResultScreen(
 
             LudoGameButton(
                 onClick = onBackToHome,
-                containerColor = themeColors.cardElevated,
+                containerColor = themeColors.cardSurface,
                 contentColor = themeColors.textPrimary,
                 borderColor = themeColors.cardBorder,
                 modifier = Modifier

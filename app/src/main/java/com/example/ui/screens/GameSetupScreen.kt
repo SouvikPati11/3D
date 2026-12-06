@@ -33,13 +33,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,18 +93,22 @@ fun GameSetupScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(themeColors.cardElevated)
+                Surface(
+                    shape = CircleShape,
+                    color = themeColors.cardSurface,
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, themeColors.cardBorder)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Home",
-                        tint = themeColors.textPrimary
-                    )
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Home",
+                            tint = themeColors.textPrimary
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
@@ -126,7 +130,7 @@ fun GameSetupScreen(
                     shape = RoundedCornerShape(22.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                     border = BorderStroke(1.dp, themeColors.cardBorder),
-                    colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -147,7 +151,7 @@ fun GameSetupScreen(
                                     else -> "4-Player Full Board"
                                 },
                                 style = MaterialTheme.typography.titleLarge,
-                                color = themeColors.accent
+                                color = themeColors.accentText
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -178,13 +182,13 @@ fun GameSetupScreen(
                             val selected = config.playerCount == count
                             Card(
                                 shape = RoundedCornerShape(16.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 1.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 2.dp),
                                 border = BorderStroke(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) themeColors.accent else themeColors.cardBorder
+                                    color = if (selected) themeColors.accentBorder else themeColors.cardBorder
                                 ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardElevated
+                                    containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardSurface
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -201,8 +205,10 @@ fun GameSetupScreen(
                                 ) {
                                     Text(
                                         text = "$count Players",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) themeColors.accent else themeColors.textPrimary
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                        ),
+                                        color = if (selected) themeColors.accentText else themeColors.textPrimary
                                     )
                                     Text(
                                         text = "1 You + ${count - 1} AI",
@@ -215,7 +221,7 @@ fun GameSetupScreen(
                     }
                 }
 
-                // 2. Human Color Selector
+                // 2. Human Color Selector (High-contrast selected & unselected states in Light & Dark mode)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Your Token Color",
@@ -229,23 +235,24 @@ fun GameSetupScreen(
                         PlayerColor.entries.forEach { color ->
                             val selected = config.humanColor == color
                             val palette = color.palette()
+                            val uiAccent = palette.uiAccent(themeColors.isDark)
                             Card(
                                 shape = RoundedCornerShape(16.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 1.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 5.dp else 2.dp),
                                 border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) themeColors.accent else themeColors.cardBorder
+                                    width = if (selected) 2.2.dp else 1.dp,
+                                    color = if (selected) uiAccent else themeColors.cardBorder
                                 ),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (selected) {
-                                        palette.base.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f)
+                                        palette.selectedTint(themeColors.isDark)
                                     } else {
-                                        themeColors.cardElevated
+                                        themeColors.cardSurface
                                     }
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minHeight = 68.dp)
+                                    .defaultMinSize(minHeight = 72.dp)
                                     .testTag("color_option_${color.name.lowercase()}")
                                     .clickable { onHumanColorChange(color) }
                             ) {
@@ -254,34 +261,40 @@ fun GameSetupScreen(
                                     verticalArrangement = Arrangement.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 10.dp)
+                                        .padding(vertical = 10.dp, horizontal = 4.dp)
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(30.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.radialGradient(
                                                     colors = listOf(palette.light, palette.base, palette.dark)
                                                 )
                                             )
-                                            .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                                            .border(
+                                                width = 2.dp,
+                                                color = if (selected) uiAccent else palette.dark.copy(alpha = 0.45f),
+                                                shape = CircleShape
+                                            )
                                     ) {
                                         if (selected) {
                                             Icon(
                                                 imageVector = Icons.Filled.Check,
                                                 contentDescription = "${color.displayName} selected",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(16.dp)
+                                                tint = palette.onBase,
+                                                modifier = Modifier.size(17.dp)
                                             )
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = color.displayName,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) themeColors.accent else themeColors.textPrimary,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                        ),
+                                        color = if (selected) uiAccent else themeColors.textPrimary,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -301,13 +314,13 @@ fun GameSetupScreen(
                         val selected = config.difficulty == diff
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 3.dp else 1.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 2.dp),
                             border = BorderStroke(
                                 width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) themeColors.accent else themeColors.cardBorder
+                                color = if (selected) themeColors.accentBorder else themeColors.cardBorder
                             ),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardElevated
+                                containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardSurface
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -324,8 +337,10 @@ fun GameSetupScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = diff.displayName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) themeColors.accent else themeColors.textPrimary
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                        ),
+                                        color = if (selected) themeColors.accentText else themeColors.textPrimary
                                     )
                                     Text(
                                         text = diff.description,
@@ -340,6 +355,7 @@ fun GameSetupScreen(
                                             .size(26.dp)
                                             .clip(CircleShape)
                                             .background(themeColors.accent)
+                                            .border(1.dp, themeColors.accentBorder, CircleShape)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,

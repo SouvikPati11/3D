@@ -3,20 +3,30 @@ package com.example
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.GameDataStore
 import com.example.game.AiDifficulty
+import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoRulesEngine
 import com.example.game.PlayerColor
+import com.example.ui.screens.GameResultScreen
 import com.example.ui.screens.GameScreen
+import com.example.ui.screens.GameSetupScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.LudoMaster3DTheme
+import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.MatchUiState
+import com.example.viewmodel.SetupConfig
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -263,5 +273,133 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Turn History").assertIsDisplayed()
         composeTestRule.onNodeWithText("Rolled 6 • Left base • Bonus turn!").assertIsDisplayed()
+    }
+
+    @Test
+    fun `default LudoMaster3DTheme uses Light Mode and DataStore defaults to Light then persists updates`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dataStore = GameDataStore(context)
+
+        val initialSettings = dataStore.settingsFlow.first()
+        assertEquals(AppThemeMode.LIGHT, initialSettings.themeMode)
+
+        dataStore.updateThemeMode(AppThemeMode.DARK)
+        assertEquals(AppThemeMode.DARK, dataStore.settingsFlow.first().themeMode)
+
+        dataStore.updateThemeMode(AppThemeMode.LIGHT)
+        assertEquals(AppThemeMode.LIGHT, dataStore.settingsFlow.first().themeMode)
+    }
+
+    @Test
+    fun `game setup screen renders token color buttons in Light Mode and supports selection`() {
+        var chosenColor: PlayerColor? = null
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                GameSetupScreen(
+                    config = SetupConfig(humanColor = PlayerColor.RED),
+                    onPlayerCountChange = {},
+                    onDifficultyChange = {},
+                    onHumanColorChange = { chosenColor = it },
+                    onStartGame = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("color_option_red").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("color_option_green").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("color_option_yellow").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("color_option_blue").performScrollTo().assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("color_option_yellow").performScrollTo().performClick()
+        assertEquals(PlayerColor.YELLOW, chosenColor)
+        composeTestRule.onNodeWithTag("start_game_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun `game screen shows You and Bot HUD cards and locks roll button while dice animation runs`() {
+        val state = LudoRulesEngine.createNewGame(
+            playerCount = 4,
+            humanColor = PlayerColor.YELLOW,
+            difficulty = AiDifficulty.MEDIUM
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                GameScreen(
+                    uiState = MatchUiState(
+                        gameState = state,
+                        isDiceRolling = true
+                    ),
+                    settings = GameSettings(themeMode = AppThemeMode.LIGHT),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("player_hud_yellow").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_blue").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_green").assertIsDisplayed()
+        composeTestRule.onNodeWithText("You").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `game screen enables roll button when idle on human turn`() {
+        val state = LudoRulesEngine.createNewGame(
+            playerCount = 2,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.EASY
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                GameScreen(
+                    uiState = MatchUiState(
+                        gameState = state,
+                        isDiceRolling = false
+                    ),
+                    settings = GameSettings(themeMode = AppThemeMode.LIGHT),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+    }
+
+    @Test
+    fun `game result screen displays victory actions in Light Mode`() {
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                GameResultScreen(
+                    winnerColor = PlayerColor.YELLOW,
+                    winnerName = "You (Yellow)",
+                    turnsPlayed = 28,
+                    capturesMade = 3,
+                    onPlayAgain = {},
+                    onBackToHome = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("game_result_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("back_to_home_button").performScrollTo().assertIsDisplayed()
     }
 }

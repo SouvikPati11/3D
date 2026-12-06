@@ -44,6 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -77,7 +78,7 @@ import com.example.ui.theme.LudoBlue
 import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellow
+import com.example.ui.theme.LudoYellowDark
 
 private enum class HomeModal {
     NONE,
@@ -130,8 +131,8 @@ fun HomeScreen(
             Card(
                 shape = RoundedCornerShape(26.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = BorderStroke(1.2.dp, themeColors.accent.copy(alpha = 0.45f)),
-                colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+                border = BorderStroke(1.2.dp, themeColors.accentBorder.copy(alpha = 0.55f)),
+                colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -162,9 +163,9 @@ fun HomeScreen(
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.48f))
-                            .border(1.dp, GoldAccent.copy(alpha = 0.55f), RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .background(Color.Black.copy(alpha = 0.56f))
+                            .border(1.dp, GoldAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Icon(
                             imageVector = when (settings.themeMode) {
@@ -190,7 +191,7 @@ fun HomeScreen(
                             .padding(18.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(LudoRed, LudoGreen, LudoYellow, LudoBlue).forEach { color ->
+                            listOf(LudoRed, LudoGreen, Color(0xFFF0B400), LudoBlue).forEach { color ->
                                 Box(
                                     modifier = Modifier
                                         .size(10.dp)
@@ -216,15 +217,13 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Resume Saved Match Banner (if unfinished match exists)
+            // Resume Saved Match Button Card (high-contrast in both Light & Dark Mode)
             if (savedGame != null) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    border = BorderStroke(1.2.dp, LudoGreen.copy(alpha = 0.65f)),
-                    colors = CardDefaults.cardColors(
-                        containerColor = LudoGreen.copy(alpha = if (themeColors.isDark) 0.16f else 0.11f)
-                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    border = BorderStroke(1.6.dp, themeColors.resumeCardBorder),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.resumeCardBg),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("resume_match_card")
@@ -237,13 +236,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 64.dp)
+                            .defaultMinSize(minHeight = 68.dp)
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(LudoGreen)
                         ) {
@@ -257,7 +256,7 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(id = R.string.resume_game),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = themeColors.textPrimary
                             )
                             Text(
@@ -266,11 +265,30 @@ fun HomeScreen(
                                 color = themeColors.textSecondary
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = "Continue",
-                            tint = themeColors.accent
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = LudoGreen,
+                            shadowElevation = 2.dp
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = "Continue",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Resume",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -331,7 +349,7 @@ fun HomeScreen(
                         }
                     }",
                     icon = Icons.Filled.Settings,
-                    accentColor = themeColors.accent,
+                    accentColor = themeColors.accentText,
                     onClick = {
                         onButtonTapSound()
                         activeModal = HomeModal.GAME_SETTINGS
@@ -365,7 +383,7 @@ fun HomeScreen(
                     title = stringResource(id = R.string.how_to_play),
                     subtitle = "Ludo Rules",
                     icon = Icons.AutoMirrored.Filled.HelpOutline,
-                    accentColor = LudoYellow,
+                    accentColor = if (themeColors.isDark) GoldAccent else LudoYellowDark,
                     onClick = {
                         onButtonTapSound()
                         activeModal = HomeModal.HOW_TO_PLAY
@@ -413,7 +431,7 @@ fun HomeScreen(
                         Text(
                             text = stringResource(id = R.string.theme_appearance),
                             style = MaterialTheme.typography.titleMedium,
-                            color = themeColors.accent
+                            color = themeColors.accentText
                         )
                         AppThemeMode.entries.forEach { mode ->
                             val selected = settings.themeMode == mode
@@ -427,8 +445,8 @@ fun HomeScreen(
                                         if (selected) themeColors.accentMutedBg else themeColors.cardSurface
                                     )
                                     .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) themeColors.accent else themeColors.cardBorder,
+                                        width = if (selected) 1.6.dp else 1.dp,
+                                        color = if (selected) themeColors.accentBorder else themeColors.cardBorder,
                                         shape = RoundedCornerShape(14.dp)
                                     )
                                     .testTag("theme_option_${mode.name.lowercase()}")
@@ -442,7 +460,7 @@ fun HomeScreen(
                                         AppThemeMode.DARK -> Icons.Filled.DarkMode
                                     },
                                     contentDescription = null,
-                                    tint = if (selected) themeColors.accent else themeColors.textSecondary,
+                                    tint = if (selected) themeColors.accentText else themeColors.textSecondary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -450,7 +468,7 @@ fun HomeScreen(
                                     Text(
                                         text = mode.displayName,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) themeColors.accent else themeColors.textPrimary
+                                        color = if (selected) themeColors.accentText else themeColors.textPrimary
                                     )
                                     Text(
                                         text = mode.description,
@@ -462,7 +480,7 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Filled.Check,
                                         contentDescription = "Selected",
-                                        tint = themeColors.accent,
+                                        tint = themeColors.accentText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -474,7 +492,7 @@ fun HomeScreen(
                         Text(
                             text = "Default AI Difficulty",
                             style = MaterialTheme.typography.titleMedium,
-                            color = themeColors.accent
+                            color = themeColors.accentText
                         )
                         AiDifficulty.entries.forEach { diff ->
                             val selected = settings.defaultDifficulty == diff
@@ -488,8 +506,8 @@ fun HomeScreen(
                                         if (selected) themeColors.accentMutedBg else themeColors.cardSurface
                                     )
                                     .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) themeColors.accent else themeColors.cardBorder,
+                                        width = if (selected) 1.6.dp else 1.dp,
+                                        color = if (selected) themeColors.accentBorder else themeColors.cardBorder,
                                         shape = RoundedCornerShape(14.dp)
                                     )
                                     .clickable {
@@ -502,12 +520,20 @@ fun HomeScreen(
                                     Text(
                                         text = diff.displayName,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) themeColors.accent else themeColors.textPrimary
+                                        color = if (selected) themeColors.accentText else themeColors.textPrimary
                                     )
                                     Text(
                                         text = diff.description,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = themeColors.textSecondary
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = "Selected",
+                                        tint = themeColors.accentText,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -516,7 +542,11 @@ fun HomeScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { activeModal = HomeModal.NONE }) {
-                        Text("Done", color = themeColors.accent)
+                        Text(
+                            text = "Done",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = themeColors.accentText
+                        )
                     }
                 }
             )
@@ -551,7 +581,11 @@ fun HomeScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { activeModal = HomeModal.NONE }) {
-                        Text("Done", color = themeColors.accent)
+                        Text(
+                            text = "Done",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = themeColors.accentText
+                        )
                     }
                 }
             )
@@ -583,7 +617,11 @@ fun HomeScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { activeModal = HomeModal.NONE }) {
-                        Text("Got It", color = themeColors.accent)
+                        Text(
+                            text = "Got It",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = themeColors.accentText
+                        )
                     }
                 }
             )
@@ -611,20 +649,24 @@ fun HomeScreen(
                             color = themeColors.textPrimary
                         )
                         Text(
-                            text = "• 100% Offline single-player vs smart AI\n• Supports 2, 3, and 4 player modes\n• Easy, Medium, and Hard AI opponents\n• System-aware Light & Dark themes\n• Automatic local match save & resume\n• Zero ads, zero tracking, zero accounts",
+                            text = "• 100% Offline single-player vs smart AI\n• Supports 2, 3, and 4 player modes\n• Easy, Medium, and Hard AI opponents\n• Light, Dark, and System themes\n• Automatic local match save & resume\n• Zero ads, zero tracking, zero accounts",
                             style = MaterialTheme.typography.bodyMedium,
                             color = themeColors.textSecondary
                         )
                         Text(
                             text = "Version 1.0.0",
                             style = MaterialTheme.typography.labelMedium,
-                            color = themeColors.accent
+                            color = themeColors.accentText
                         )
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = { activeModal = HomeModal.NONE }) {
-                        Text("Close", color = themeColors.accent)
+                        Text(
+                            text = "Close",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = themeColors.accentText
+                        )
                     }
                 }
             )
@@ -648,7 +690,7 @@ private fun HomeMenuRowCard(
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         border = BorderStroke(1.dp, themeColors.cardBorder),
-        colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+        colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -665,7 +707,7 @@ private fun HomeMenuRowCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(accentColor.copy(alpha = 0.18f))
+                    .background(accentColor.copy(alpha = if (themeColors.isDark) 0.20f else 0.14f))
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = accentColor)
             }
@@ -697,7 +739,7 @@ private fun HomeMenuGridTile(
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         border = BorderStroke(1.dp, themeColors.cardBorder),
-        colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
+        colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(
@@ -712,7 +754,7 @@ private fun HomeMenuGridTile(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(accentColor.copy(alpha = 0.18f))
+                    .background(accentColor.copy(alpha = if (themeColors.isDark) 0.20f else 0.14f))
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = accentColor)
             }
@@ -747,7 +789,11 @@ fun SettingSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = themeColors.onAccent,
-                checkedTrackColor = themeColors.accent
+                checkedTrackColor = themeColors.accent,
+                checkedBorderColor = themeColors.accentBorder,
+                uncheckedThumbColor = themeColors.textSecondary,
+                uncheckedTrackColor = themeColors.cardBorder.copy(alpha = 0.45f),
+                uncheckedBorderColor = themeColors.textSecondary
             )
         )
     }
@@ -757,7 +803,7 @@ fun SettingSwitchRow(
 private fun RuleBullet(title: String, body: String) {
     val themeColors = LudoTheme.colors
     Column {
-        Text(text = title, style = MaterialTheme.typography.titleMedium, color = themeColors.accent)
+        Text(text = title, style = MaterialTheme.typography.titleMedium, color = themeColors.accentText)
         Text(text = body, style = MaterialTheme.typography.bodyMedium, color = themeColors.textPrimary.copy(alpha = 0.90f))
     }
 }

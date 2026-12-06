@@ -267,7 +267,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onHumanRollDice() {
         val current = _matchUiState.value.gameState ?: return
-        if (isProcessingAction || current.isPaused || current.winner != null) return
+        if (isProcessingAction || _matchUiState.value.isDiceRolling || current.isPaused || current.winner != null) return
         if (!current.currentPlayer.isHuman || current.turnPhase != TurnPhase.AWAITING_ROLL) return
         if (humanActionJob?.isActive == true) return
 
@@ -333,13 +333,20 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            // Rapid 3D dice face tumble animation
-            repeat(7) {
-                _matchUiState.update { it.copy(rollingFacePreview = Random.nextInt(1, 7)) }
-                delay(55L)
+            // Generate the authoritative result first, then play decelerating shuffle frames
+            val rolled = Random.nextInt(1, 7)
+            val shuffleDelays = longArrayOf(36L, 42L, 48L, 56L, 66L, 78L, 92L)
+            var lastPreview = _matchUiState.value.rollingFacePreview
+            for (stepDelay in shuffleDelays) {
+                var nextPreview = Random.nextInt(1, 7)
+                if (nextPreview == lastPreview) {
+                    nextPreview = (nextPreview % 6) + 1
+                }
+                lastPreview = nextPreview
+                _matchUiState.update { it.copy(rollingFacePreview = nextPreview) }
+                delay(stepDelay)
             }
 
-            val rolled = Random.nextInt(1, 7)
             _matchUiState.update { it.copy(rollingFacePreview = rolled, isDiceRolling = false) }
 
             val baseState = _matchUiState.value.gameState ?: return
