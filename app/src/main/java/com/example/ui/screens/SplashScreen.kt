@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -42,15 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoBlue
 import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoRed
+import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellow
-import com.example.ui.theme.MutedSlateText
-import com.example.ui.theme.TabletopMidnight
-import com.example.ui.theme.TabletopSurface
-import com.example.ui.theme.TabletopSurfaceElevated
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -58,6 +56,7 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onSplashComplete: () -> Unit
 ) {
+    val themeColors = LudoTheme.colors
     val logoScale = remember { Animatable(0.65f) }
     val contentAlpha = remember { Animatable(0f) }
 
@@ -84,7 +83,11 @@ fun SplashScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(TabletopMidnight, TabletopSurface, TabletopMidnight)
+                    colors = listOf(
+                        themeColors.backgroundTop,
+                        themeColors.backgroundMiddle,
+                        themeColors.backgroundBottom
+                    )
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -102,14 +105,14 @@ fun SplashScreen(
                 .padding(32.dp)
                 .alpha(contentAlpha.value)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Surface(
+                shape = CircleShape,
+                shadowElevation = 14.dp,
+                color = themeColors.cardElevated,
                 modifier = Modifier
-                    .size(164.dp)
+                    .size(168.dp)
                     .scale(logoScale.value)
-                    .clip(CircleShape)
-                    .border(3.dp, GoldAccent, CircleShape)
-                    .background(TabletopSurfaceElevated)
+                    .border(3.dp, themeColors.accent, CircleShape)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_ludo_hero),
@@ -129,6 +132,7 @@ fun SplashScreen(
                     Box(
                         modifier = Modifier
                             .size(12.dp)
+                            .shadow(4.dp, CircleShape)
                             .clip(CircleShape)
                             .background(dotColor)
                     )
@@ -140,7 +144,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(id = R.string.app_name).uppercase(),
                 style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = GoldAccent,
+                color = themeColors.accent,
                 textAlign = TextAlign.Center
             )
 
@@ -149,7 +153,7 @@ fun SplashScreen(
             Text(
                 text = stringResource(id = R.string.tagline),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MutedSlateText,
+                color = themeColors.textSecondary,
                 textAlign = TextAlign.Center
             )
 
@@ -158,14 +162,14 @@ fun SplashScreen(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(TabletopSurfaceElevated)
-                    .border(1.dp, GoldAccent.copy(alpha = 0.35f), RoundedCornerShape(50))
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(themeColors.cardElevated)
+                    .border(1.dp, themeColors.accent.copy(alpha = 0.42f), RoundedCornerShape(50))
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = stringResource(id = R.string.offline_badge),
                     style = MaterialTheme.typography.labelMedium,
-                    color = GoldAccent
+                    color = themeColors.accent
                 )
             }
         }

@@ -2,37 +2,58 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Royal Tabletop Palette
-val TabletopMidnight = Color(0xFF0E1320)
-val TabletopSurface = Color(0xFF171F33)
-val TabletopSurfaceElevated = Color(0xFF212B45)
-val TabletopCardBorder = Color(0xFF323F63)
-val BoardCream = Color(0xFFF6F1E7)
-val BoardTileBorder = Color(0xFFD5CCB8)
-val BoardWoodDark = Color(0xFF3A2416)
-val BoardWoodLight = Color(0xFF6B442A)
+// Core Dark Royal Tabletop Palette
+val TabletopMidnight = Color(0xFF0B101C)
+val TabletopSurface = Color(0xFF141C2E)
+val TabletopSurfaceElevated = Color(0xFF1E2842)
+val TabletopCardBorder = Color(0xFF334268)
 
+// Core Light Sunlit Ivory Tabletop Palette
+val LightTabletopBase = Color(0xFFF6F2E8)
+val LightTabletopMid = Color(0xFFECE5D5)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceElevated = Color(0xFFFCF9F2)
+val LightCardBorder = Color(0xFFD9CFBA)
+val LightInkPrimary = Color(0xFF172033)
+val LightInkSecondary = Color(0xFF56627B)
+
+// Shared Physical Board Surface & Wood Frame Colors
+val BoardCream = Color(0xFFFAF5EA)
+val BoardCreamHighlight = Color(0xFFFFFCF5)
+val BoardTileAlt = Color(0xFFF2EBDC)
+val BoardTileBorder = Color(0xFFCFC4AE)
+val BoardWoodDark = Color(0xFF361F12)
+val BoardWoodMid = Color(0xFF5A3721)
+val BoardWoodLight = Color(0xFF7D5033)
+val BoardStarTint = Color(0xFFEFE6D1)
+val BoardStarIcon = Color(0xFF9E7F47)
+
+// Accent & Ink Tokens
 val GoldAccent = Color(0xFFF5C451)
-val GoldAccentDark = Color(0xFFC89320)
-val IvoryText = Color(0xFFF8F9FC)
-val MutedSlateText = Color(0xFF9BA8C7)
+val GoldAccentDark = Color(0xFFC28812)
+val LightGoldAccent = Color(0xFFD4920A)
+val LightGoldContainer = Color(0xFFFFF1C7)
+val IvoryText = Color(0xFFF8FAFF)
+val MutedSlateText = Color(0xFFA0AECB)
 
 // Traditional 4 Player Colors (with 3D highlight & shadow shades)
 val LudoRed = Color(0xFFE53935)
-val LudoRedLight = Color(0xFFFF6F60)
-val LudoRedDark = Color(0xFF9E1818)
+val LudoRedLight = Color(0xFFFF7568)
+val LudoRedDark = Color(0xFF941414)
 
-val LudoGreen = Color(0xFF2E9E4B)
-val LudoGreenLight = Color(0xFF64D17E)
-val LudoGreenDark = Color(0xFF17662C)
+val LudoGreen = Color(0xFF289C46)
+val LudoGreenLight = Color(0xFF63D480)
+val LudoGreenDark = Color(0xFF125C25)
 
-val LudoYellow = Color(0xFFF2B705)
-val LudoYellowLight = Color(0xFFFFDF6B)
-val LudoYellowDark = Color(0xFFA87800)
+val LudoYellow = Color(0xFFF0B400)
+val LudoYellowLight = Color(0xFFFFE270)
+val LudoYellowDark = Color(0xFF9D6E00)
 
-val LudoBlue = Color(0xFF1E78E8)
-val LudoBlueLight = Color(0xFF63A8FF)
-val LudoBlueDark = Color(0xFF0F4A9C)
+val LudoBlue = Color(0xFF1C76E8)
+val LudoBlueLight = Color(0xFF66ACFF)
+val LudoBlueDark = Color(0xFF0D4696)
 
-val InactiveBaseFill = Color(0xFFD9D4CA)
-val InactiveBaseInner = Color(0xFFECE8E0)
+val InactiveBaseFill = Color(0xFFDAD4C8)
+val InactiveBaseInner = Color(0xFFEEEAE0)
+val InactiveBaseFillDark = Color(0xFF343C50)
+val InactiveBaseInnerDark = Color(0xFF252C3D)

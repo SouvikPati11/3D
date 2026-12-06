@@ -18,4 +18,6 @@
     <string name="sound_effects">Sound Effects</string>
     <string name="vibration_feedback">Vibration Feedback</string>
     <string name="offline_badge">100% Offline • Single Player</string>
+    <string name="theme_appearance">Theme Appearance</string>
+    <string name="turn_history">Turn History</string>
 </resources>

@@ -6,6 +6,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.game.AppThemeMode
 import com.example.ui.navigation.LudoNavGraph
 import com.example.ui.theme.LudoMaster3DTheme
 import com.example.viewmodel.LudoViewModel
@@ -21,7 +26,29 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            LudoMaster3DTheme {
+            val settings by ludoViewModel.settings.collectAsStateWithLifecycle()
+            val isDark = when (settings.themeMode) {
+                AppThemeMode.SYSTEM_DEFAULT -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            LaunchedEffect(isDark) {
+                val barStyle = if (isDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+            }
+
+            LudoMaster3DTheme(themeMode = settings.themeMode) {
                 LudoNavGraph(viewModel = ludoViewModel)
             }
         }

@@ -307,4 +307,127 @@ class LudoEngineTest {
             assertTrue(state.players.any { it.color == state.winner && it.hasWon })
         }
     }
+
+    @Test
+    fun `AI player receives extra turn when rolling 6 and bringing token out of base`() {
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.MEDIUM)
+            .copy(currentPlayerIndex = 1)
+        val rollSix = LudoRulesEngine.evaluateDiceRoll(state, 6) as DiceEvaluation.ValidMovesAvailable
+        val chosen = LudoAiEngine.chooseToken(rollSix.nextState, Random(123))
+        val moved = LudoRulesEngine.executeMove(rollSix.nextState, chosen)
+
+        assertEquals(-1, moved.outcome.fromProgress)
+        assertEquals(0, moved.outcome.toProgress)
+        assertTrue(moved.outcome.grantsExtraTurn)
+        assertEquals(1, moved.nextState.currentPlayerIndex)
+        assertEquals(TurnPhase.AWAITING_ROLL, moved.nextState.turnPhase)
+    }
+
+    @Test
+    fun `AI player receives extra turn when capturing human token on non-6 roll`() {
+        // Human Red token at progress 29 (track 29, non-safe).
+        // AI Yellow starts at 26 -> token at progress 0 + roll 3 = progress 3 -> track 29!
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.HARD).copy(
+            currentPlayerIndex = 1,
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(
+                        TokenState(0, PlayerColor.RED, 29),
+                        TokenState(1, PlayerColor.RED, -1),
+                        TokenState(2, PlayerColor.RED, -1),
+                        TokenState(3, PlayerColor.RED, -1)
+                    )
+                ),
+                PlayerState(
+                    PlayerColor.YELLOW, "Bot 1 (Yellow)", false,
+                    listOf(
+                        TokenState(0, PlayerColor.YELLOW, 0),
+                        TokenState(1, PlayerColor.YELLOW, 12),
+                        TokenState(2, PlayerColor.YELLOW, -1),
+                        TokenState(3, PlayerColor.YELLOW, -1)
+                    )
+                )
+            )
+        )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(state, 3) as DiceEvaluation.ValidMovesAvailable
+        val chosen = LudoAiEngine.chooseToken(eval.nextState, Random(99))
+        assertEquals(0, chosen)
+
+        val result = LudoRulesEngine.executeMove(eval.nextState, chosen)
+        assertEquals(1, result.outcome.capturedTokens.size)
+        assertEquals(-1, result.nextState.players[0].tokens[0].progress)
+        assertTrue(result.outcome.grantsExtraTurn)
+        assertEquals(1, result.nextState.currentPlayerIndex)
+        assertEquals(0, result.nextState.consecutiveSixes)
+    }
+
+    @Test
+    fun `normal non-6 non-capture move passes turn with no extra turn`() {
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.MEDIUM).copy(
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(
+                        TokenState(0, PlayerColor.RED, 1),
+                        TokenState(1, PlayerColor.RED, -1),
+                        TokenState(2, PlayerColor.RED, -1),
+                        TokenState(3, PlayerColor.RED, -1)
+                    )
+                ),
+                PlayerState(PlayerColor.YELLOW, "Bot 1 (Yellow)", false)
+            )
+        )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(state, 4) as DiceEvaluation.ValidMovesAvailable
+        val result = LudoRulesEngine.executeMove(eval.nextState, 0)
+
+        assertFalse(result.outcome.grantsExtraTurn)
+        assertEquals(5, result.nextState.players[0].tokens[0].progress)
+        assertEquals(1, result.nextState.currentPlayerIndex)
+        assertEquals(TurnPhase.AWAITING_ROLL, result.nextState.turnPhase)
+    }
+
+    @Test
+    fun `rolling 6 with no valid forward moves passes turn cleanly`() {
+        val state = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.MEDIUM).copy(
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED, "You (Red)", true,
+                    listOf(
+                        TokenState(0, PlayerColor.RED, 56),
+                        TokenState(1, PlayerColor.RED, 56),
+                        TokenState(2, PlayerColor.RED, 56),
+                        TokenState(3, PlayerColor.RED, 53)
+                    )
+                ),
+                PlayerState(PlayerColor.YELLOW, "Bot 1 (Yellow)", false)
+            )
+        )
+
+        val eval = LudoRulesEngine.evaluateDiceRoll(state, 6)
+        assertTrue(eval is DiceEvaluation.NoValidMoves)
+        val next = (eval as DiceEvaluation.NoValidMoves).nextState
+        assertEquals(1, next.currentPlayerIndex)
+        assertEquals(0, next.consecutiveSixes)
+    }
+
+    @Test
+    fun `token path progression covers outer track, home stretch, and finishing point`() {
+        PlayerColor.entries.forEach { color ->
+            assertEquals(color.startTrackIndex, LudoBoardGeometry.getTrackIndex(color, 0))
+            assertEquals((color.startTrackIndex + 50) % 52, LudoBoardGeometry.getTrackIndex(color, 50))
+            assertNull(LudoBoardGeometry.getTrackIndex(color, 51))
+            assertNull(LudoBoardGeometry.getTrackIndex(color, 56))
+            assertEquals(
+                LudoBoardGeometry.HOME_STRETCH_COORDS.getValue(color).first().centerPoint(),
+                LudoBoardGeometry.getBoardPoint(color, 0, 51)
+            )
+            assertEquals(
+                LudoBoardGeometry.FINISH_SLOTS.getValue(color)[2],
+                LudoBoardGeometry.getBoardPoint(color, 2, 56)
+            )
+        }
+    }
 }

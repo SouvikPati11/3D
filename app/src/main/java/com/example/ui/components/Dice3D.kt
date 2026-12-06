@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.game.PlayerColor
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.LudoTheme
 
 @Composable
 fun Dice3DView(
@@ -46,13 +49,14 @@ fun Dice3DView(
     size: Dp = 74.dp
 ) {
     val palette = activeColor.palette()
+    val themeColors = LudoTheme.colors
     val infiniteTransition = rememberInfiniteTransition(label = "dice_idle_or_roll")
 
     val rollSpin by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 320, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "dice_roll_spin"
@@ -62,24 +66,40 @@ fun Dice3DView(
         initialValue = 1f,
         targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "dice_ready_pulse"
     )
 
-    val scale by animateFloatAsState(
-        targetValue = when {
-            isRolling -> 1.15f
-            canRoll -> readyPulse
-            else -> 0.94f
-        },
+    // Subtle landing bounce whenever a dice roll settles on a face
+    val settleBounce = remember { Animatable(1f) }
+    LaunchedEffect(isRolling, faceValue) {
+        if (!isRolling) {
+            settleBounce.snapTo(1.16f)
+            settleBounce.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f)
+            )
+        }
+    }
+
+    val targetScale = when {
+        isRolling -> 1.14f
+        canRoll -> readyPulse
+        else -> 0.96f
+    }
+
+    val animatedScale by animateFloatAsState(
+        targetValue = targetScale,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 400f),
         label = "dice_scale"
     )
 
+    val finalScale = if (isRolling) animatedScale else animatedScale * settleBounce.value
     val rotZ = if (isRolling) rollSpin else 0f
-    val rotX = if (isRolling) (rollSpin * 0.7f) else 0f
+    val rotX = if (isRolling) (rollSpin * 0.72f) else 0f
+    val rotY = if (isRolling) (rollSpin * 0.35f) else 0f
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -96,10 +116,11 @@ fun Dice3DView(
                 }
             }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = finalScale
+                scaleY = finalScale
                 rotationZ = rotZ
                 rotationX = rotX
+                rotationY = rotY
                 cameraDistance = 12f * density
             }
             .clickable(
@@ -113,64 +134,101 @@ fun Dice3DView(
         Canvas(modifier = Modifier.size(size)) {
             val w = this.size.width
             val h = this.size.height
-            val corner = w * 0.24f
+            val corner = w * 0.25f
 
-            // Glow halo when it's human player's turn to roll
+            // Glow aura when ready for human roll
             if (canRoll && !isRolling) {
                 drawRoundRect(
-                    color = palette.light.copy(alpha = 0.35f),
-                    topLeft = Offset(-w * 0.08f, -h * 0.08f),
-                    size = Size(w * 1.16f, h * 1.16f),
-                    cornerRadius = CornerRadius(corner * 1.2f)
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.light.copy(alpha = 0.42f),
+                            GoldAccent.copy(alpha = 0.22f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w / 2f, h / 2f),
+                        radius = w * 0.74f
+                    ),
+                    topLeft = Offset(-w * 0.12f, -h * 0.12f),
+                    size = Size(w * 1.24f, h * 1.24f),
+                    cornerRadius = CornerRadius(corner * 1.35f)
                 )
             }
 
-            // 3D bottom extrusion shadow
+            // Grounded 3D drop shadow
             drawRoundRect(
-                color = Color.Black.copy(alpha = 0.45f),
-                topLeft = Offset(w * 0.04f, h * 0.10f),
-                size = Size(w * 0.94f, h * 0.92f),
+                color = if (themeColors.isDark) {
+                    Color.Black.copy(alpha = 0.48f)
+                } else {
+                    Color(0xFF2D2218).copy(alpha = 0.28f)
+                },
+                topLeft = Offset(w * 0.04f, h * 0.11f),
+                size = Size(w * 0.94f, h * 0.91f),
                 cornerRadius = CornerRadius(corner)
             )
 
-            // 3D beveled side rim
+            // 3D extruded lower/side block rim
             drawRoundRect(
-                color = Color(0xFFCBBFA8),
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFD5C8AE), Color(0xFFAFA083))
+                ),
                 topLeft = Offset(0f, h * 0.06f),
                 size = Size(w, h * 0.94f),
                 cornerRadius = CornerRadius(corner)
             )
 
-            // Ivory top face with subtle 3D studio gradient
+            // Top ivory face with multi-stop studio shading
             drawRoundRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFFEFA), Color(0xFFF3EBDC), Color(0xFFE5DAC4)),
+                    colors = listOf(
+                        Color(0xFFFFFFFF),
+                        Color(0xFFF7F0E2),
+                        Color(0xFFE7DBC5)
+                    ),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 ),
                 topLeft = Offset(0f, 0f),
-                size = Size(w, h * 0.93f),
+                size = Size(w, h * 0.91f),
                 cornerRadius = CornerRadius(corner)
             )
 
-            // Subtle inner highlight border
+            // Glossy top-left sheen highlight
             drawRoundRect(
-                color = if (canRoll) GoldAccent else Color.White.copy(alpha = 0.75f),
-                topLeft = Offset(w * 0.03f, h * 0.03f),
-                size = Size(w * 0.94f, h * 0.87f),
-                cornerRadius = CornerRadius(corner * 0.88f),
-                style = Stroke(width = if (canRoll) w * 0.045f else w * 0.025f)
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        Color.Transparent
+                    ),
+                    start = Offset(w * 0.05f, h * 0.04f),
+                    end = Offset(w * 0.65f, h * 0.50f)
+                ),
+                topLeft = Offset(w * 0.04f, h * 0.04f),
+                size = Size(w * 0.92f, h * 0.83f),
+                cornerRadius = CornerRadius(corner * 0.85f)
             )
 
-            // Pips (1..6)
-            val pipColor = if (faceValue == 6) palette.dark else Color(0xFF1F2433)
-            val pipRadius = w * 0.088f
+            // Outer chamfer / active border
+            drawRoundRect(
+                color = if (canRoll) themeColors.accent else Color(0xFFBBA989).copy(alpha = 0.65f),
+                topLeft = Offset(w * 0.025f, h * 0.025f),
+                size = Size(w * 0.95f, h * 0.86f),
+                cornerRadius = CornerRadius(corner * 0.90f),
+                style = Stroke(width = if (canRoll) w * 0.046f else w * 0.024f)
+            )
+
+            // Carved 3D Pips (1..6)
+            val pipColor = when (faceValue.coerceIn(1, 6)) {
+                6 -> palette.dark
+                1 -> palette.base
+                else -> Color(0xFF1D2434)
+            }
+            val pipRadius = if (faceValue == 1) w * 0.115f else w * 0.088f
             val leftX = w * 0.27f
             val midX = w * 0.50f
             val rightX = w * 0.73f
-            val topY = h * 0.25f
-            val midY = h * 0.465f
-            val botY = h * 0.68f
+            val topY = h * 0.24f
+            val midY = h * 0.455f
+            val botY = h * 0.67f
 
             val pipCoords = when (faceValue.coerceIn(1, 6)) {
                 1 -> listOf(Offset(midX, midY))
@@ -193,15 +251,23 @@ fun Dice3DView(
             }
 
             pipCoords.forEach { center ->
-                // Pip recess highlight
+                // Bottom inner rim highlight (carved well illusion)
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.8f),
-                    radius = pipRadius,
-                    center = Offset(center.x, center.y + pipRadius * 0.16f)
+                    color = Color.White.copy(alpha = 0.9f),
+                    radius = pipRadius * 1.05f,
+                    center = Offset(center.x + pipRadius * 0.08f, center.y + pipRadius * 0.18f)
                 )
-                // Main pip
+                // Recessed pip body
                 drawCircle(
-                    color = pipColor,
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            pipColor.copy(alpha = 0.85f),
+                            pipColor,
+                            Color.Black.copy(alpha = 0.85f)
+                        ),
+                        center = Offset(center.x + pipRadius * 0.2f, center.y + pipRadius * 0.2f),
+                        radius = pipRadius * 1.3f
+                    ),
                     radius = pipRadius,
                     center = center
                 )

@@ -57,16 +57,11 @@ import com.example.game.PlayerColor
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.palette
 import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.IvoryText
 import com.example.ui.theme.LudoBlueLight
 import com.example.ui.theme.LudoGreenLight
 import com.example.ui.theme.LudoRedLight
+import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellowLight
-import com.example.ui.theme.MutedSlateText
-import com.example.ui.theme.TabletopCardBorder
-import com.example.ui.theme.TabletopMidnight
-import com.example.ui.theme.TabletopSurface
-import com.example.ui.theme.TabletopSurfaceElevated
 import kotlin.random.Random
 
 private data class ConfettiSpec(
@@ -86,6 +81,7 @@ fun GameResultScreen(
     onPlayAgain: () -> Unit,
     onBackToHome: () -> Unit
 ) {
+    val themeColors = LudoTheme.colors
     val palette = winnerColor.palette()
     val infiniteTransition = rememberInfiniteTransition(label = "victory_celebration")
 
@@ -128,13 +124,16 @@ fun GameResultScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(TabletopMidnight, TabletopSurface, TabletopMidnight)
+                    colors = listOf(
+                        themeColors.backgroundTop,
+                        themeColors.backgroundMiddle,
+                        themeColors.backgroundBottom
+                    )
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("game_result_screen")
     ) {
-        // Animated Confetti Overlay
         Canvas(modifier = Modifier.fillMaxSize()) {
             confettiParticles.forEach { particle ->
                 val yNorm = (particle.yOffset + confettiPhase * particle.speed) % 1f
@@ -168,7 +167,7 @@ fun GameResultScreen(
                             colors = listOf(palette.light, palette.base, palette.dark)
                         )
                     )
-                    .border(4.dp, GoldAccent, CircleShape)
+                    .border(4.dp, themeColors.accent, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Filled.EmojiEvents,
@@ -183,7 +182,7 @@ fun GameResultScreen(
             Text(
                 text = "VICTORY!",
                 style = MaterialTheme.typography.displayLarge,
-                color = GoldAccent,
+                color = themeColors.accent,
                 textAlign = TextAlign.Center
             )
 
@@ -192,17 +191,17 @@ fun GameResultScreen(
             Text(
                 text = "$winnerName Wins the Match!",
                 style = MaterialTheme.typography.headlineMedium,
-                color = IvoryText,
+                color = themeColors.textPrimary,
                 textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Match Summary Stats
             Card(
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, TabletopCardBorder),
-                colors = CardDefaults.cardColors(containerColor = TabletopSurfaceElevated),
+                shape = RoundedCornerShape(22.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                border = BorderStroke(1.dp, themeColors.cardBorder),
+                colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -211,9 +210,9 @@ fun GameResultScreen(
                         .fillMaxWidth()
                         .padding(vertical = 18.dp, horizontal = 12.dp)
                 ) {
-                    ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = palette.light)
-                    ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = GoldAccent)
-                    ResultStatItem(label = "Captures", value = capturesMade.toString(), valueColor = IvoryText)
+                    ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = palette.base)
+                    ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = themeColors.accent)
+                    ResultStatItem(label = "Captures", value = capturesMade.toString(), valueColor = themeColors.textPrimary)
                 }
             }
 
@@ -238,8 +237,9 @@ fun GameResultScreen(
 
             LudoGameButton(
                 onClick = onBackToHome,
-                containerColor = TabletopSurfaceElevated,
-                contentColor = IvoryText,
+                containerColor = themeColors.cardElevated,
+                contentColor = themeColors.textPrimary,
+                borderColor = themeColors.cardBorder,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
@@ -262,8 +262,9 @@ private fun ResultStatItem(
     value: String,
     valueColor: Color
 ) {
+    val themeColors = LudoTheme.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = value, style = MaterialTheme.typography.headlineMedium, color = valueColor)
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MutedSlateText)
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = themeColors.textSecondary)
     }
 }

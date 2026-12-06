@@ -84,6 +84,37 @@ class SoundEffectsPlayer(private val context: Context) {
         vibrate(durationMs = 55L, amplitude = 150)
     }
 
+    fun playBaseDeploy() {
+        if (soundEnabled) {
+            scope.launch {
+                playBurstTones(
+                    listOf(
+                        ToneSpec(440.0, 50, 0.28),
+                        ToneSpec(587.33, 60, 0.30),
+                        ToneSpec(783.99, 90, 0.32)
+                    ),
+                    gapMs = 12
+                )
+            }
+        }
+        vibrate(durationMs = 38L, amplitude = 120)
+    }
+
+    fun playExtraTurn() {
+        if (soundEnabled) {
+            scope.launch {
+                playBurstTones(
+                    listOf(
+                        ToneSpec(659.25, 45, 0.24),
+                        ToneSpec(880.0, 75, 0.26)
+                    ),
+                    gapMs = 10
+                )
+            }
+        }
+        vibrate(durationMs = 24L, amplitude = 85)
+    }
+
     fun playVictory() {
         if (soundEnabled) {
             scope.launch {

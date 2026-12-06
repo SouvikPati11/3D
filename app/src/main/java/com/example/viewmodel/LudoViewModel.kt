@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.GameDataStore
 import com.example.game.AiDifficulty
+import com.example.game.AppThemeMode
 import com.example.game.BoardPoint
 import com.example.game.DiceEvaluation
 import com.example.game.GameSettings
@@ -40,6 +41,24 @@ data class CaptureBurstEffect(
     val key: Long
 )
 
+data class BaseDeployEffect(
+    val point: BoardPoint,
+    val color: PlayerColor,
+    val key: Long
+)
+
+data class TurnHistoryEntry(
+    val id: Long,
+    val turnNumber: Int,
+    val playerColor: PlayerColor,
+    val playerName: String,
+    val diceValue: Int,
+    val summary: String,
+    val isExtraTurn: Boolean = false,
+    val isCapture: Boolean = false,
+    val isBaseExit: Boolean = false
+)
+
 data class SetupConfig(
     val playerCount: Int = 4,
     val difficulty: AiDifficulty = AiDifficulty.MEDIUM,
@@ -50,9 +69,11 @@ data class MatchUiState(
     val gameState: LudoGameState? = null,
     val animatedToken: AnimatedTokenOverride? = null,
     val captureBurst: CaptureBurstEffect? = null,
+    val baseDeployEffect: BaseDeployEffect? = null,
     val isDiceRolling: Boolean = false,
     val rollingFacePreview: Int = 6,
-    val eventBanner: String? = null
+    val eventBanner: String? = null,
+    val turnHistory: List<TurnHistoryEntry> = emptyList()
 )
 
 class LudoViewModel(application: Application) : AndroidViewModel(application) {
@@ -140,6 +161,11 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { dataStore.updateVibrationEnabled(next) }
     }
 
+    fun updateThemeMode(mode: AppThemeMode) {
+        soundPlayer.playButtonClick()
+        viewModelScope.launch { dataStore.updateThemeMode(mode) }
+    }
+
     fun startNewGame(
         playerCount: Int = _setupConfig.value.playerCount,
         humanColor: PlayerColor = _setupConfig.value.humanColor,
@@ -220,7 +246,16 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         cancelRunningJobs()
         isProcessingAction = false
         persistCurrentState()
-        _matchUiState.update { it.copy(gameState = null, animatedToken = null, isDiceRolling = false) }
+        _matchUiState.update {
+            it.copy(
+                gameState = null,
+                animatedToken = null,
+                captureBurst = null,
+                baseDeployEffect = null,
+                isDiceRolling = false,
+                turnHistory = emptyList()
+            )
+        }
     }
 
     fun persistCurrentState() {
@@ -308,6 +343,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             _matchUiState.update { it.copy(rollingFacePreview = rolled, isDiceRolling = false) }
 
             val baseState = _matchUiState.value.gameState ?: return
+            val rollingPlayer = baseState.currentPlayer
             when (val eval = LudoRulesEngine.evaluateDiceRoll(baseState, rolled)) {
                 is DiceEvaluation.ValidMovesAvailable -> {
                     _matchUiState.update { it.copy(gameState = eval.nextState) }
@@ -315,13 +351,39 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is DiceEvaluation.TurnForfeitedTripleSix -> {
                     showEventBanner(eval.message)
-                    _matchUiState.update { it.copy(gameState = eval.nextState) }
+                    val entry = TurnHistoryEntry(
+                        id = nextHistoryId(),
+                        turnNumber = baseState.turnCount,
+                        playerColor = rollingPlayer.color,
+                        playerName = rollingPlayer.name,
+                        diceValue = rolled,
+                        summary = "3 consecutive 6s — Turn forfeited"
+                    )
+                    _matchUiState.update {
+                        it.copy(
+                            gameState = eval.nextState,
+                            turnHistory = (listOf(entry) + it.turnHistory).take(30)
+                        )
+                    }
                     dataStore.saveGameState(eval.nextState)
                     delay(650L)
                 }
                 is DiceEvaluation.NoValidMoves -> {
                     showEventBanner(eval.message)
-                    _matchUiState.update { it.copy(gameState = eval.nextState) }
+                    val entry = TurnHistoryEntry(
+                        id = nextHistoryId(),
+                        turnNumber = baseState.turnCount,
+                        playerColor = rollingPlayer.color,
+                        playerName = rollingPlayer.name,
+                        diceValue = rolled,
+                        summary = "Rolled $rolled — No valid moves"
+                    )
+                    _matchUiState.update {
+                        it.copy(
+                            gameState = eval.nextState,
+                            turnHistory = (listOf(entry) + it.turnHistory).take(30)
+                        )
+                    }
                     dataStore.saveGameState(eval.nextState)
                     delay(550L)
                 }
@@ -349,13 +411,30 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             if (fromProgress < 0) {
                 val startPt = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, -1)
                 val destPt = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, 0)
-                animateHopSegment(activePlayer.color, tokenId, startPt, destPt, steps = 6)
-                soundPlayer.playTokenStep()
+                animateHopSegment(
+                    color = activePlayer.color,
+                    tokenId = tokenId,
+                    start = startPt,
+                    end = destPt,
+                    steps = 7,
+                    arcMultiplier = 1.25f,
+                    stepDelayMs = 20L
+                )
+                soundPlayer.playBaseDeploy()
+                triggerBaseDeployEffect(destPt, activePlayer.color)
             } else {
                 for (stepProgress in fromProgress until targetProgress) {
                     val pStart = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, stepProgress)
                     val pEnd = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, stepProgress + 1)
-                    animateHopSegment(activePlayer.color, tokenId, pStart, pEnd, steps = 4)
+                    animateHopSegment(
+                        color = activePlayer.color,
+                        tokenId = tokenId,
+                        start = pStart,
+                        end = pEnd,
+                        steps = 4,
+                        arcMultiplier = 1.0f,
+                        stepDelayMs = 19L
+                    )
                     soundPlayer.playTokenStep()
                 }
             }
@@ -388,13 +467,38 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 soundPlayer.playHomeReached()
                 showEventBanner(outcome.bannerMessage)
             } else if (outcome.grantsExtraTurn) {
+                if (fromProgress >= 0) {
+                    soundPlayer.playExtraTurn()
+                }
                 showEventBanner(outcome.bannerMessage)
             }
+
+            val historySummary = buildMoveHistorySummary(
+                diceValue = stateBeforeMove.diceValue,
+                fromProgress = fromProgress,
+                capturedCount = outcome.capturedTokens.size,
+                capturedColor = outcome.capturedTokens.firstOrNull()?.color,
+                reachedHome = outcome.reachedHome,
+                wonMatch = outcome.wonMatch,
+                grantsExtraTurn = outcome.grantsExtraTurn
+            )
+            val historyEntry = TurnHistoryEntry(
+                id = nextHistoryId(),
+                turnNumber = stateBeforeMove.turnCount,
+                playerColor = activePlayer.color,
+                playerName = activePlayer.name,
+                diceValue = stateBeforeMove.diceValue,
+                summary = historySummary,
+                isExtraTurn = outcome.grantsExtraTurn,
+                isCapture = outcome.capturedTokens.isNotEmpty(),
+                isBaseExit = fromProgress < 0
+            )
 
             _matchUiState.update {
                 it.copy(
                     gameState = result.nextState,
-                    animatedToken = null
+                    animatedToken = null,
+                    turnHistory = (listOf(historyEntry) + it.turnHistory).take(30)
                 )
             }
             dataStore.saveGameState(result.nextState)
@@ -408,18 +512,54 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun triggerBaseDeployEffect(point: BoardPoint, color: PlayerColor) {
+        val effectKey = System.nanoTime()
+        _matchUiState.update {
+            it.copy(baseDeployEffect = BaseDeployEffect(point = point, color = color, key = effectKey))
+        }
+        viewModelScope.launch {
+            delay(540L)
+            _matchUiState.update {
+                if (it.baseDeployEffect?.key == effectKey) it.copy(baseDeployEffect = null) else it
+            }
+        }
+    }
+
+    private fun nextHistoryId(): Long = System.nanoTime()
+
+    private fun buildMoveHistorySummary(
+        diceValue: Int,
+        fromProgress: Int,
+        capturedCount: Int,
+        capturedColor: PlayerColor?,
+        reachedHome: Boolean,
+        wonMatch: Boolean,
+        grantsExtraTurn: Boolean
+    ): String = when {
+        wonMatch -> "Rolled $diceValue • Final token home — Won!"
+        capturedCount > 0 && capturedColor != null ->
+            "Rolled $diceValue • Captured ${capturedColor.displayName} • Bonus turn!"
+        fromProgress < 0 -> "Rolled 6 • Left base • Bonus turn!"
+        reachedHome && grantsExtraTurn -> "Rolled $diceValue • Reached home • Bonus turn!"
+        reachedHome -> "Rolled $diceValue • Reached home!"
+        grantsExtraTurn -> "Rolled $diceValue • Moved $diceValue steps • Extra turn!"
+        else -> "Rolled $diceValue • Moved $diceValue steps"
+    }
+
     private suspend fun animateHopSegment(
         color: PlayerColor,
         tokenId: Int,
         start: BoardPoint,
         end: BoardPoint,
-        steps: Int
+        steps: Int,
+        arcMultiplier: Float = 1.0f,
+        stepDelayMs: Long = 20L
     ) {
         for (i in 1..steps) {
             val t = i.toFloat() / steps.toFloat()
             val x = start.x + (end.x - start.x) * t
             val y = start.y + (end.y - start.y) * t
-            val arc = kotlin.math.sin(t * Math.PI).toFloat()
+            val arc = kotlin.math.sin(t * Math.PI).toFloat() * arcMultiplier
             _matchUiState.update {
                 it.copy(
                     animatedToken = AnimatedTokenOverride(
@@ -430,7 +570,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-            delay(22L)
+            delay(stepDelayMs)
         }
     }
 

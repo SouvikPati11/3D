@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.game.AiDifficulty
+import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoGameState
 import com.example.game.PlayerColor
@@ -266,18 +267,21 @@ class GameDataStore(private val context: Context) {
         val DEFAULT_PLAYER_COUNT = intPreferencesKey("default_player_count")
         val DEFAULT_DIFFICULTY = stringPreferencesKey("default_difficulty")
         val DEFAULT_HUMAN_COLOR = stringPreferencesKey("default_human_color")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val SAVED_MATCH_JSON = stringPreferencesKey("saved_match_json")
     }
 
     val settingsFlow: Flow<GameSettings> = context.ludoDataStore.data.map { prefs ->
         val difficultyName = prefs[Keys.DEFAULT_DIFFICULTY] ?: AiDifficulty.MEDIUM.name
         val colorName = prefs[Keys.DEFAULT_HUMAN_COLOR] ?: PlayerColor.RED.name
+        val themeModeName = prefs[Keys.THEME_MODE] ?: AppThemeMode.SYSTEM_DEFAULT.name
         GameSettings(
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
             defaultPlayerCount = (prefs[Keys.DEFAULT_PLAYER_COUNT] ?: 4).coerceIn(2, 4),
             defaultDifficulty = runCatching { AiDifficulty.valueOf(difficultyName) }.getOrDefault(AiDifficulty.MEDIUM),
-            defaultHumanColor = runCatching { PlayerColor.valueOf(colorName) }.getOrDefault(PlayerColor.RED)
+            defaultHumanColor = runCatching { PlayerColor.valueOf(colorName) }.getOrDefault(PlayerColor.RED),
+            themeMode = runCatching { AppThemeMode.valueOf(themeModeName) }.getOrDefault(AppThemeMode.SYSTEM_DEFAULT)
         )
     }
 
@@ -292,6 +296,10 @@ class GameDataStore(private val context: Context) {
 
     suspend fun updateVibrationEnabled(enabled: Boolean) {
         context.ludoDataStore.edit { it[Keys.VIBRATION_ENABLED] = enabled }
+    }
+
+    suspend fun updateThemeMode(mode: AppThemeMode) {
+        context.ludoDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun saveSetupDefaults(playerCount: Int, difficulty: AiDifficulty, humanColor: PlayerColor) {

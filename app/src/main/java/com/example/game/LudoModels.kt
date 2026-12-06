@@ -64,12 +64,22 @@ data class PlayerState(
     val hasWon: Boolean get() = finishedCount == 4
 }
 
+enum class AppThemeMode(
+    val displayName: String,
+    val description: String
+) {
+    SYSTEM_DEFAULT("System Default", "Automatically match your device Light or Dark mode."),
+    LIGHT("Light Mode", "Bright alabaster tabletop with crisp high-contrast cards."),
+    DARK("Dark Mode", "Midnight royal tabletop with rich ambient depth.")
+}
+
 data class GameSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val defaultPlayerCount: Int = 4,
     val defaultDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
-    val defaultHumanColor: PlayerColor = PlayerColor.RED
+    val defaultHumanColor: PlayerColor = PlayerColor.RED,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM_DEFAULT
 )
 
 data class LudoGameState(

@@ -51,13 +51,7 @@ import com.example.game.PlayerColor
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.MiniBoardPreview
 import com.example.ui.components.palette
-import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.IvoryText
-import com.example.ui.theme.MutedSlateText
-import com.example.ui.theme.TabletopCardBorder
-import com.example.ui.theme.TabletopMidnight
-import com.example.ui.theme.TabletopSurface
-import com.example.ui.theme.TabletopSurfaceElevated
+import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.SetupConfig
 
 @Composable
@@ -69,12 +63,18 @@ fun GameSetupScreen(
     onStartGame: () -> Unit,
     onBack: () -> Unit
 ) {
+    val themeColors = LudoTheme.colors
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(TabletopMidnight, TabletopSurface, TabletopMidnight)
+                    colors = listOf(
+                        themeColors.backgroundTop,
+                        themeColors.backgroundMiddle,
+                        themeColors.backgroundBottom
+                    )
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -95,19 +95,22 @@ fun GameSetupScreen(
             ) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(themeColors.cardElevated)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back to Home",
-                        tint = IvoryText
+                        tint = themeColors.textPrimary
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = "Match Setup",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = IvoryText
+                    color = themeColors.textPrimary
                 )
             }
 
@@ -120,9 +123,10 @@ fun GameSetupScreen(
             ) {
                 // Live Board Layout Preview Card
                 Card(
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, TabletopCardBorder),
-                    colors = CardDefaults.cardColors(containerColor = TabletopSurfaceElevated),
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    border = BorderStroke(1.dp, themeColors.cardBorder),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.cardElevated),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -132,7 +136,7 @@ fun GameSetupScreen(
                         MiniBoardPreview(
                             playerCount = config.playerCount,
                             humanColor = config.humanColor,
-                            modifier = Modifier.size(96.dp)
+                            modifier = Modifier.size(98.dp)
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -143,7 +147,7 @@ fun GameSetupScreen(
                                     else -> "4-Player Full Board"
                                 },
                                 style = MaterialTheme.typography.titleLarge,
-                                color = GoldAccent
+                                color = themeColors.accent
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -153,7 +157,7 @@ fun GameSetupScreen(
                                     else -> "You play ${config.humanColor.displayName} against 3 Bots around the full board."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MutedSlateText
+                                color = themeColors.textSecondary
                             )
                         }
                     }
@@ -164,7 +168,7 @@ fun GameSetupScreen(
                     Text(
                         text = "Number of Players",
                         style = MaterialTheme.typography.titleMedium,
-                        color = IvoryText
+                        color = themeColors.textPrimary
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -173,13 +177,14 @@ fun GameSetupScreen(
                         listOf(2, 3, 4).forEach { count ->
                             val selected = config.playerCount == count
                             Card(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 1.dp),
                                 border = BorderStroke(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) GoldAccent else TabletopCardBorder
+                                    color = if (selected) themeColors.accent else themeColors.cardBorder
                                 ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (selected) GoldAccent.copy(alpha = 0.16f) else TabletopSurfaceElevated
+                                    containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardElevated
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -197,12 +202,12 @@ fun GameSetupScreen(
                                     Text(
                                         text = "$count Players",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) GoldAccent else IvoryText
+                                        color = if (selected) themeColors.accent else themeColors.textPrimary
                                     )
                                     Text(
                                         text = "1 You + ${count - 1} AI",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MutedSlateText
+                                        color = themeColors.textSecondary
                                     )
                                 }
                             }
@@ -215,7 +220,7 @@ fun GameSetupScreen(
                     Text(
                         text = "Your Token Color",
                         style = MaterialTheme.typography.titleMedium,
-                        color = IvoryText
+                        color = themeColors.textPrimary
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -225,13 +230,18 @@ fun GameSetupScreen(
                             val selected = config.humanColor == color
                             val palette = color.palette()
                             Card(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 4.dp else 1.dp),
                                 border = BorderStroke(
                                     width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) GoldAccent else TabletopCardBorder
+                                    color = if (selected) themeColors.accent else themeColors.cardBorder
                                 ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (selected) palette.base.copy(alpha = 0.24f) else TabletopSurfaceElevated
+                                    containerColor = if (selected) {
+                                        palette.base.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f)
+                                    } else {
+                                        themeColors.cardElevated
+                                    }
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -256,7 +266,7 @@ fun GameSetupScreen(
                                                     colors = listOf(palette.light, palette.base, palette.dark)
                                                 )
                                             )
-                                            .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                                            .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
                                     ) {
                                         if (selected) {
                                             Icon(
@@ -271,7 +281,7 @@ fun GameSetupScreen(
                                     Text(
                                         text = color.displayName,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) GoldAccent else IvoryText,
+                                        color = if (selected) themeColors.accent else themeColors.textPrimary,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -285,18 +295,19 @@ fun GameSetupScreen(
                     Text(
                         text = "AI Difficulty",
                         style = MaterialTheme.typography.titleMedium,
-                        color = IvoryText
+                        color = themeColors.textPrimary
                     )
                     AiDifficulty.entries.forEach { diff ->
                         val selected = config.difficulty == diff
                         Card(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 3.dp else 1.dp),
                             border = BorderStroke(
                                 width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) GoldAccent else TabletopCardBorder
+                                color = if (selected) themeColors.accent else themeColors.cardBorder
                             ),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (selected) GoldAccent.copy(alpha = 0.14f) else TabletopSurfaceElevated
+                                containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardElevated
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -314,12 +325,12 @@ fun GameSetupScreen(
                                     Text(
                                         text = diff.displayName,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = if (selected) GoldAccent else IvoryText
+                                        color = if (selected) themeColors.accent else themeColors.textPrimary
                                     )
                                     Text(
                                         text = diff.description,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MutedSlateText
+                                        color = themeColors.textSecondary
                                     )
                                 }
                                 if (selected) {
@@ -328,12 +339,12 @@ fun GameSetupScreen(
                                         modifier = Modifier
                                             .size(26.dp)
                                             .clip(CircleShape)
-                                            .background(GoldAccent)
+                                            .background(themeColors.accent)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
                                             contentDescription = "Selected",
-                                            tint = TabletopMidnight,
+                                            tint = themeColors.onAccent,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }

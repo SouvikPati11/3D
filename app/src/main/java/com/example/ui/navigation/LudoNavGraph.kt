@@ -85,6 +85,7 @@ fun LudoNavGraph(
                 onToggleSound = { viewModel.toggleSound() },
                 onToggleVibration = { viewModel.toggleVibration() },
                 onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
+                onThemeModeChange = { viewModel.updateThemeMode(it) },
                 onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
             )
         }
@@ -120,6 +121,7 @@ fun LudoNavGraph(
                 onRestartClick = { viewModel.restartCurrentMatch() },
                 onToggleSound = { viewModel.toggleSound() },
                 onToggleVibration = { viewModel.toggleVibration() },
+                onThemeModeChange = { viewModel.updateThemeMode(it) },
                 onExitToHome = {
                     viewModel.exitMatchToHome()
                     navController.popBackStack(LudoRoutes.HOME, inclusive = false)
