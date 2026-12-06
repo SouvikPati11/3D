@@ -112,37 +112,17 @@ jobs:
           echo "DEBUG_CERT_SHA256=$debug_sha256_hex" >> "$GITHUB_ENV"
           echo "Verified alias 'androiddebugkey' in debug.keystore (SHA-256: $debug_sha256_colon)."
 
-      - name: Configure release signing if secrets are present
-        id: signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release-keystore.jks"
-            keytool -list -keystore "${{ github.workspace }}/release-keystore.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null
-            echo "KEYSTORE_PATH=${{ github.workspace }}/release-keystore.jks" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-            if [ -n "$ANDROID_KEY_ALIAS" ]; then
-              echo "KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-            fi
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Production release signing configured from repository secrets."
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "Production signing secrets not configured; release APK and release AAB will be test-signed with debug.keystore (not production-signed for Google Play)."
-          fi
+      - name: Run Clean, Unit Tests & Debug APK Build
+        run: ./gradlew --init-script .github/ci-signing.init.gradle clean testDebugUnitTest assembleDebug
 
-      - name: Run Clean, Unit Tests, Debug APK, Release APK & Release AAB
-        run: ./gradlew --init-script .github/ci-signing.init.gradle clean testDebugUnitTest assembleDebug assembleRelease bundleRelease
-
-      - name: Collect and Sign Build Outputs
+      - name: Stage and Verify Debug APK
         run: |
           BUILD_TOOLS_DIR="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          AAPT2="$BUILD_TOOLS_DIR/aapt2"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
           OUT_DIR="${{ github.workspace }}/build-artifacts"
+
           rm -rf "$OUT_DIR"
           mkdir -p "$OUT_DIR"
 
@@ -152,61 +132,90 @@ jobs:
           fi
           cp app/build/outputs/apk/debug/app-debug.apk "$OUT_DIR/app-debug.apk"
 
-          if [ ! -s app/build/outputs/bundle/release/app-release.aab ]; then
-            echo "ERROR: Release AAB app/build/outputs/bundle/release/app-release.aab is missing or empty!"
+          "$ZIPALIGN" -c -v 4 "$OUT_DIR/app-debug.apk" > /dev/null
+          "$APKSIGNER" verify --verbose --print-certs "$OUT_DIR/app-debug.apk"
+
+          debug_apk_sha256="$("$APKSIGNER" verify --print-certs "$OUT_DIR/app-debug.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$debug_apk_sha256" ] || [ "$debug_apk_sha256" != "$DEBUG_CERT_SHA256" ]; then
+            echo "ERROR: Debug APK SHA-256 ($debug_apk_sha256) does not match persistent debug keystore ($DEBUG_CERT_SHA256)!"
             exit 1
           fi
 
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            if [ ! -s app/build/outputs/apk/release/app-release.apk ]; then
-              echo "ERROR: Expected production-signed app-release.apk was not generated or is empty!"
-              exit 1
-            fi
-            cp app/build/outputs/apk/release/app-release.apk "$OUT_DIR/app-release.apk"
-            cp app/build/outputs/bundle/release/app-release.aab "$OUT_DIR/app-release.aab"
-            echo "RELEASE_SIGNING_MODE=production-signed" >> "$GITHUB_ENV"
-            echo "Collected production-signed app-release.apk and app-release.aab."
-          else
-            if [ ! -s app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-              echo "ERROR: Release APK app-release-unsigned.apk is missing or empty!"
-              exit 1
-            fi
-            "$BUILD_TOOLS_DIR/zipalign" -c -v 4 app/build/outputs/apk/release/app-release-unsigned.apk > /dev/null
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks debug.keystore \
-              --ks-pass pass:android \
-              --ks-key-alias androiddebugkey \
-              --key-pass pass:android \
-              --v4-signing-enabled false \
-              --out "$OUT_DIR/app-release.apk" \
-              app/build/outputs/apk/release/app-release-unsigned.apk
-            rm -f "$OUT_DIR"/*.idsig
+          badging="$("$AAPT2" dump badging "$OUT_DIR/app-debug.apk")"
+          echo "$badging" | grep -q "package: name='com.souvikpatil.ludomaster3d'"
+          echo "$badging" | grep -q "versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "minSdkVersion:'24'"
+          echo "$badging" | grep -q "targetSdkVersion:'36'"
+          echo "$badging" | grep -q "application-label:'Ludo Master 3D'"
+          echo "$badging" | grep -q "application-icon-"
+          echo "$badging" | grep -q "launchable-activity: name='com.example.MainActivity'"
+          echo "Verified Debug APK (SHA-256: $debug_apk_sha256)."
 
-            cp app/build/outputs/bundle/release/app-release.aab "$OUT_DIR/app-release.aab"
-            jarsigner \
-              -sigalg SHA256withRSA \
-              -digestalg SHA-256 \
-              -keystore debug.keystore \
-              -storepass android \
-              -keypass android \
-              "$OUT_DIR/app-release.aab" \
-              androiddebugkey
+      - name: Upload Debug APK Fallback on Release Failure
+        if: failure() && hashFiles('build-artifacts/app-debug.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ludo-master-3d-debug-apk
+          path: build-artifacts/app-debug.apk
+          if-no-files-found: ignore
+          retention-days: 14
 
-            printf '%s\n' \
-              "Ludo Master 3D - Test-Signed Release Build Notice" \
-              "Production signing secrets were not configured for this workflow run." \
-              "- app-release.apk is test-signed using persistent debug.keystore for personal testing only." \
-              "- app-release.aab is a TEST-SIGNED Android App Bundle signed with persistent debug.keystore." \
-              "- This test-signed AAB is NOT production-signed and cannot be published to Google Play until a production upload keystore is configured." \
-              "Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, and ANDROID_KEY_ALIAS to publish production-signed release artifacts." \
-              > "$OUT_DIR/RELEASE_SIGNING_NOTICE.txt"
-            echo "RELEASE_SIGNING_MODE=test-signed" >> "$GITHUB_ENV"
-            echo "Generated test-signed app-release.apk and test-signed app-release.aab using persistent debug.keystore."
+      - name: Validate and Configure Production Release Signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing_secrets=()
+          [ -z "$ANDROID_KEYSTORE_BASE64" ] && missing_secrets+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && missing_secrets+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "$ANDROID_KEY_ALIAS" ] && missing_secrets+=("ANDROID_KEY_ALIAS")
+          [ -z "$ANDROID_KEY_PASSWORD" ] && missing_secrets+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#missing_secrets[@]}" -gt 0 ]; then
+            echo "::error::Missing required production signing secret(s): ${missing_secrets[*]}. Production Release AAB build failed. Configure all four GitHub Actions secrets before publishing to Google Play; debug keystore fallback is disabled for production releases."
+            exit 1
           fi
 
-          ls -lh "$OUT_DIR"
+          RELEASE_KS="${{ github.workspace }}/release-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RELEASE_KS"
+          if [ ! -s "$RELEASE_KS" ]; then
+            echo "::error::Decoded release-keystore.jks is empty. Check ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
 
-      - name: Verify Built APKs and AAB
+          prod_cert_info="$(keytool -list -v -keystore "$RELEASE_KS" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS")"
+          if echo "$prod_cert_info" | grep -q "CN=Android Debug"; then
+            echo "::error::Production keystore alias uses CN=Android Debug. Reusing a debug certificate for Google Play production releases is forbidden."
+            exit 1
+          fi
+
+          prod_sha256_colon="$(echo "$prod_cert_info" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]')"
+          if [ -z "$prod_sha256_colon" ]; then
+            echo "::error::Failed to read SHA-256 fingerprint for production upload key alias."
+            exit 1
+          fi
+          prod_sha256_hex="$(echo "$prod_sha256_colon" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$prod_sha256_hex" = "$DEBUG_CERT_SHA256" ]; then
+            echo "::error::Production upload certificate matches debug.keystore SHA-256. Refusing to sign a production release with the debug key."
+            exit 1
+          fi
+
+          echo "KEYSTORE_PATH=$RELEASE_KS" >> "$GITHUB_ENV"
+          echo "PROD_CERT_SHA256_COLON=$prod_sha256_colon" >> "$GITHUB_ENV"
+          echo "PROD_CERT_SHA256=$prod_sha256_hex" >> "$GITHUB_ENV"
+          echo "Validated production upload keystore (SHA-256: $prod_sha256_colon)."
+
+      - name: Build Production-Signed Release APK & Release AAB
+        env:
+          REQUIRE_PRODUCTION_SIGNING: "true"
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --init-script .github/ci-signing.init.gradle assembleRelease bundleRelease
+
+      - name: Collect and Verify Production Release APK & Release AAB
         run: |
           BUILD_TOOLS_DIR="$ANDROID_SDK_ROOT/build-tools/36.0.0"
           AAPT2="$BUILD_TOOLS_DIR/aapt2"
@@ -214,52 +223,53 @@ jobs:
           ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
           OUT_DIR="${{ github.workspace }}/build-artifacts"
 
-          verify_apk() {
-            local apk_path="$1"
-            local label="$2"
-            echo "=== Verifying $label ($apk_path) ==="
-
-            [ -s "$apk_path" ]
-            "$ZIPALIGN" -c -v 4 "$apk_path" > /dev/null
-            "$APKSIGNER" verify --verbose --print-certs "$apk_path"
-
-            local badging
-            badging="$("$AAPT2" dump badging "$apk_path")"
-            echo "$badging" | grep -q "package: name='com.souvikpatil.ludomaster3d'"
-            echo "$badging" | grep -q "versionCode='1' versionName='1.0.0'"
-            echo "$badging" | grep -q "minSdkVersion:'24'"
-            echo "$badging" | grep -q "targetSdkVersion:'36'"
-            echo "$badging" | grep -q "application-label:'Ludo Master 3D'"
-            echo "$badging" | grep -q "application-icon-"
-            echo "$badging" | grep -q "launchable-activity: name='com.example.MainActivity'"
-
-            "$AAPT2" dump permissions "$apk_path" > /dev/null
-
-            local xmltree
-            xmltree="$("$AAPT2" dump xmltree --file AndroidManifest.xml "$apk_path")"
-            echo "$xmltree" | grep -q 'com.example.MainActivity'
-            echo "$xmltree" | grep -q 'android.intent.action.MAIN'
-            echo "$xmltree" | grep -q 'android.intent.category.LAUNCHER'
-            if echo "$xmltree" | grep -q 'android.intent.action.LAUNCHER'; then
-              echo "ERROR: Invalid android.intent.action.LAUNCHER found in $label manifest!"
-              exit 1
-            fi
-          }
-
-          verify_apk "$OUT_DIR/app-debug.apk" "Debug APK"
-          verify_apk "$OUT_DIR/app-release.apk" "Release APK ($RELEASE_SIGNING_MODE)"
-
-          debug_apk_sha256="$("$APKSIGNER" verify --print-certs "$OUT_DIR/app-debug.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-          release_apk_sha256="$("$APKSIGNER" verify --print-certs "$OUT_DIR/app-release.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-
-          if [ -z "$debug_apk_sha256" ] || [ "$debug_apk_sha256" != "$DEBUG_CERT_SHA256" ]; then
-            echo "ERROR: Debug APK SHA-256 ($debug_apk_sha256) does not match persistent debug keystore ($DEBUG_CERT_SHA256)!"
+          if [ ! -s app/build/outputs/apk/release/app-release.apk ]; then
+            echo "::error::Signed app/build/outputs/apk/release/app-release.apk was not generated or is empty!"
             exit 1
           fi
-          echo "Verified app-debug.apk SHA-256 digest: $debug_apk_sha256"
+          if [ ! -s app/build/outputs/bundle/release/app-release.aab ]; then
+            echo "::error::Signed app/build/outputs/bundle/release/app-release.aab was not generated or is empty!"
+            exit 1
+          fi
 
-          echo "=== Verifying Release AAB ($RELEASE_SIGNING_MODE) ==="
-          [ -s "$OUT_DIR/app-release.aab" ]
+          cp app/build/outputs/apk/release/app-release.apk "$OUT_DIR/app-release.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$OUT_DIR/app-release.aab"
+
+          echo "=== Verifying Production Release APK ==="
+          "$ZIPALIGN" -c -v 4 "$OUT_DIR/app-release.apk" > /dev/null
+          "$APKSIGNER" verify --verbose --print-certs "$OUT_DIR/app-release.apk"
+
+          release_apk_certs="$("$APKSIGNER" verify --print-certs "$OUT_DIR/app-release.apk")"
+          if echo "$release_apk_certs" | grep -q "CN=Android Debug"; then
+            echo "::error::Release APK must not be signed with CN=Android Debug!"
+            exit 1
+          fi
+          release_apk_sha256="$(echo "$release_apk_certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$release_apk_sha256" ] || [ "$release_apk_sha256" = "$DEBUG_CERT_SHA256" ] || [ "$release_apk_sha256" != "$PROD_CERT_SHA256" ]; then
+            echo "::error::Release APK SHA-256 ($release_apk_sha256) does not match production upload key ($PROD_CERT_SHA256)!"
+            exit 1
+          fi
+
+          badging="$("$AAPT2" dump badging "$OUT_DIR/app-release.apk")"
+          echo "$badging" | grep -q "package: name='com.souvikpatil.ludomaster3d'"
+          echo "$badging" | grep -q "versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "minSdkVersion:'24'"
+          echo "$badging" | grep -q "targetSdkVersion:'36'"
+          echo "$badging" | grep -q "application-label:'Ludo Master 3D'"
+          echo "$badging" | grep -q "application-icon-"
+          echo "$badging" | grep -q "launchable-activity: name='com.example.MainActivity'"
+          "$AAPT2" dump permissions "$OUT_DIR/app-release.apk" > /dev/null
+
+          xmltree="$("$AAPT2" dump xmltree --file AndroidManifest.xml "$OUT_DIR/app-release.apk")"
+          echo "$xmltree" | grep -q 'com.example.MainActivity'
+          echo "$xmltree" | grep -q 'android.intent.action.MAIN'
+          echo "$xmltree" | grep -q 'android.intent.category.LAUNCHER'
+          if echo "$xmltree" | grep -q 'android.intent.action.LAUNCHER'; then
+            echo "::error::Invalid android.intent.action.LAUNCHER found in Release APK manifest!"
+            exit 1
+          fi
+
+          echo "=== Verifying Production Release AAB ==="
           unzip -t "$OUT_DIR/app-release.aab" > /dev/null
           aab_entries="$(unzip -l "$OUT_DIR/app-release.aab")"
           echo "$aab_entries" | grep -q "BundleConfig.pb"
@@ -272,30 +282,26 @@ jobs:
           jarsigner_out="$(jarsigner -verify -verbose -certs "$OUT_DIR/app-release.aab")"
           jarsigner -verify "$OUT_DIR/app-release.aab"
           echo "$jarsigner_out" | grep -q "jar verified."
-
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            if "$APKSIGNER" verify --print-certs "$OUT_DIR/app-release.apk" | grep -q "CN=Android Debug"; then
-              echo "ERROR: Production release APK must not be signed with the debug certificate!"
-              exit 1
-            fi
-            if [ "$release_apk_sha256" = "$DEBUG_CERT_SHA256" ]; then
-              echo "ERROR: Production release APK must not reuse the debug signing certificate!"
-              exit 1
-            fi
-            if echo "$jarsigner_out" | grep -q "CN=Android Debug"; then
-              echo "ERROR: Production AAB must not be signed with the debug certificate!"
-              exit 1
-            fi
-            echo "Verified production app-release.apk and app-release.aab."
-          else
-            if [ -z "$release_apk_sha256" ] || [ "$release_apk_sha256" != "$DEBUG_CERT_SHA256" ]; then
-              echo "ERROR: Test-signed app-release.apk SHA-256 ($release_apk_sha256) does not match persistent debug keystore ($DEBUG_CERT_SHA256)!"
-              exit 1
-            fi
-            echo "Verified test-signed app-release.apk and test-signed app-release.aab match persistent debug.keystore ($DEBUG_CERT_SHA256)."
+          if echo "$jarsigner_out" | grep -q "CN=Android Debug"; then
+            echo "::error::Release AAB must not be signed with CN=Android Debug!"
+            exit 1
           fi
 
-      - name: Upload Debug APK, Release APK & Release AAB
+          aab_cert_info="$(keytool -printcert -jarfile "$OUT_DIR/app-release.aab")"
+          if echo "$aab_cert_info" | grep -q "CN=Android Debug"; then
+            echo "::error::Release AAB certificate is CN=Android Debug!"
+            exit 1
+          fi
+          aab_sha256="$(echo "$aab_cert_info" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$aab_sha256" ] || [ "$aab_sha256" = "$DEBUG_CERT_SHA256" ] || [ "$aab_sha256" != "$PROD_CERT_SHA256" ]; then
+            echo "::error::Release AAB SHA-256 ($aab_sha256) does not match production upload key ($PROD_CERT_SHA256)!"
+            exit 1
+          fi
+
+          ls -lh "$OUT_DIR"
+          echo "Verified production app-release.apk and app-release.aab (Upload key SHA-256: $PROD_CERT_SHA256_COLON)."
+
+      - name: Upload Debug APK, Production Release APK & Production Release AAB
         uses: actions/upload-artifact@v4
         with:
           name: ludo-master-3d-builds

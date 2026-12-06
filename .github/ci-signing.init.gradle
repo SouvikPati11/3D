@@ -4,23 +4,34 @@ allprojects {
         def storePassword = System.getenv("STORE_PASSWORD")
         def keyAlias = System.getenv("KEY_ALIAS")
         def keyPassword = System.getenv("KEY_PASSWORD")
+        def requireProductionSigning = System.getenv("REQUIRE_PRODUCTION_SIGNING") == "true"
 
         def hasSigningConfig = keystorePath != null &&
             !keystorePath.trim().isEmpty() &&
-            new File(keystorePath).exists() &&
+            new File(keystorePath).isFile() &&
             storePassword != null &&
             !storePassword.trim().isEmpty() &&
+            keyAlias != null &&
+            !keyAlias.trim().isEmpty() &&
             keyPassword != null &&
             !keyPassword.trim().isEmpty()
 
         androidComponents {
             finalizeDsl { extension ->
                 if (hasSigningConfig) {
-                    if (keyAlias != null && !keyAlias.trim().isEmpty()) {
-                        extension.signingConfigs.named("release") {
-                            it.keyAlias = keyAlias
-                        }
+                    if (new File(keystorePath).getName() == "debug.keystore" || keyAlias.trim() == "androiddebugkey") {
+                        throw new GradleException("Refusing to sign release builds with debug.keystore or androiddebugkey.")
                     }
+                    extension.signingConfigs.named("release") {
+                        it.storeFile = new File(keystorePath)
+                        it.storePassword = storePassword
+                        it.keyAlias = keyAlias.trim()
+                        it.keyPassword = keyPassword
+                    }
+                } else if (requireProductionSigning) {
+                    throw new GradleException(
+                        "Production release signing requires KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD."
+                    )
                 } else {
                     extension.buildTypes.named("release") {
                         it.signingConfig = null
