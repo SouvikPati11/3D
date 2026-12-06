@@ -95,6 +95,12 @@ jobs:
             exit 1
           fi
 
+          if [ ! -s debug.keystore ]; then
+            echo "ERROR: debug.keystore is missing or empty after preparation."
+            exit 1
+          fi
+
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
           debug_cert_info="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey)"
           debug_sha256_colon="$(echo "$debug_cert_info" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | tr -d '[:space:]')"
           if [ -z "$debug_sha256_colon" ]; then
@@ -104,7 +110,7 @@ jobs:
           debug_sha256_hex="$(echo "$debug_sha256_colon" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           echo "DEBUG_CERT_SHA256_COLON=$debug_sha256_colon" >> "$GITHUB_ENV"
           echo "DEBUG_CERT_SHA256=$debug_sha256_hex" >> "$GITHUB_ENV"
-          echo "Persistent debug signing certificate SHA-256: $debug_sha256_colon ($debug_sha256_hex)"
+          echo "Verified alias 'androiddebugkey' in debug.keystore (SHA-256: $debug_sha256_colon)."
 
       - name: Configure release signing if secrets are present
         id: signing
