@@ -402,4 +402,196 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("play_again_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("back_to_home_button").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun `home screen renders all 3 game modes, rewards shop, and bottom banner ad`() {
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                HomeScreen(
+                    settings = GameSettings(coinsBalance = 150),
+                    savedGame = null,
+                    savedSnakesGame = null,
+                    onPlayGameClick = {},
+                    onLocalMultiplayerClick = {},
+                    onSnakesAndLaddersClick = {},
+                    onSelectPlayersClick = {},
+                    onResumeMatchClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onQuickDifficultyChange = {},
+                    onButtonTapSound = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("local_multiplayer_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_ladders_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rewards_shop_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unity_banner_ad_container").assertIsDisplayed()
+    }
+
+    @Test
+    fun `home screen displays resume snakes card alongside ludo resume card`() {
+        val savedLudo = LudoRulesEngine.createLocalMultiplayerGame(
+            listOf(PlayerColor.RED to "P1", PlayerColor.YELLOW to "P2")
+        )
+        val savedSnakes = com.example.game.SnakesAndLaddersEngine.createNewGame(
+            listOf(PlayerColor.RED to "A", PlayerColor.GREEN to "B")
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                HomeScreen(
+                    settings = GameSettings(),
+                    savedGame = savedLudo,
+                    savedSnakesGame = savedSnakes,
+                    onPlayGameClick = {},
+                    onSelectPlayersClick = {},
+                    onResumeMatchClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onQuickDifficultyChange = {},
+                    onButtonTapSound = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("resume_match_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("resume_snakes_card").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `local ludo setup screen allows choosing 3 players and starts pass and play match`() {
+        var startedSpecs: List<Pair<PlayerColor, String>>? = null
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                com.example.ui.screens.LocalLudoSetupScreen(
+                    onStartLocalMatch = { startedSpecs = it },
+                    onBack = {},
+                    showBannerAd = false
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("local_player_count_3").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("start_local_ludo_button").performClick()
+        assertEquals(3, startedSpecs?.size)
+    }
+
+    @Test
+    fun `local multiplayer game screen shows player names and excludes banner ad during gameplay`() {
+        val localState = LudoRulesEngine.createLocalMultiplayerGame(
+            listOf(PlayerColor.RED to "Alice", PlayerColor.YELLOW to "Bob")
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = localState),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_yellow").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Alice's Turn!").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unity_banner_ad_container").assertDoesNotExist()
+    }
+
+    @Test
+    fun `snakes setup and game screen render board, players, and exclude banner ad during gameplay`() {
+        val snakesState = com.example.game.SnakesAndLaddersEngine.createNewGame(
+            listOf(PlayerColor.RED to "Neha", PlayerColor.GREEN to "Rohan")
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                com.example.ui.screens.SnakesGameScreen(
+                    uiState = com.example.viewmodel.SnakesUiState(gameState = snakesState),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleMusic = {},
+                    onToggleVibration = {},
+                    onThemeModeChange = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("snakes_board_canvas").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("snakes_hud_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_hud_green").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unity_banner_ad_container").assertDoesNotExist()
+    }
+
+    @Test
+    fun `result screen shows rewarded ad option, ladders stat, and bottom banner ad`() {
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameResultScreen(
+                    winnerColor = PlayerColor.GREEN,
+                    winnerName = "Neha",
+                    turnsPlayed = 19,
+                    capturesMade = 3,
+                    secondaryStatLabel = "Ladders",
+                    coinsBalance = 100,
+                    onWatchRewardedAd = {},
+                    onPlayAgain = {},
+                    onBackToHome = {},
+                    showBannerAd = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Ladders").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("watch_rewarded_ad_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("unity_banner_ad_container").assertIsDisplayed()
+    }
+
+    @Test
+    fun `datastore persists music, coins, cosmetic unlock, privacy mode, and snakes match state`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dataStore = GameDataStore(context)
+
+        dataStore.updateMusicEnabled(false)
+        assertEquals(false, dataStore.settingsFlow.first().musicEnabled)
+        dataStore.updateMusicEnabled(true)
+
+        dataStore.updateAgeGate(completed = true, isOverAgeLimit = false)
+        val afterPrivacy = dataStore.settingsFlow.first()
+        assertEquals(true, afterPrivacy.ageGateCompleted)
+        assertEquals(false, afterPrivacy.isOverAgeLimit)
+
+        dataStore.addCoins(120)
+        assertTrue(dataStore.settingsFlow.first().coinsBalance >= 120)
+        val unlocked = dataStore.unlockAndSelectBoardTheme("royal_emerald", 100)
+        assertTrue(unlocked)
+        assertTrue("royal_emerald" in dataStore.settingsFlow.first().unlockedBoardThemes)
+
+        val snakesMatch = com.example.game.SnakesAndLaddersEngine.createNewGame(
+            listOf(PlayerColor.RED to "A", PlayerColor.GREEN to "B")
+        ).copy(turnCount = 5)
+        dataStore.saveSnakesGameState(snakesMatch)
+        val loaded = dataStore.savedSnakesGameFlow.first()
+        assertEquals(5, loaded?.turnCount)
+        dataStore.clearSavedSnakesGame()
+        assertEquals(null, dataStore.savedSnakesGameFlow.first())
+    }
 }

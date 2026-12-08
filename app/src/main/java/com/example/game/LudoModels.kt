@@ -75,11 +75,17 @@ enum class AppThemeMode(
 
 data class GameSettings(
     val soundEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val defaultPlayerCount: Int = 4,
     val defaultDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
     val defaultHumanColor: PlayerColor = PlayerColor.RED,
-    val themeMode: AppThemeMode = AppThemeMode.LIGHT
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val coinsBalance: Int = 0,
+    val unlockedBoardThemes: Set<String> = setOf("classic_wood"),
+    val selectedBoardTheme: String = "classic_wood",
+    val ageGateCompleted: Boolean = false,
+    val isOverAgeLimit: Boolean = false
 )
 
 data class LudoGameState(
@@ -90,6 +96,7 @@ data class LudoGameState(
     val consecutiveSixes: Int = 0,
     val validTokenIds: List<Int> = emptyList(),
     val difficulty: AiDifficulty = AiDifficulty.MEDIUM,
+    val isLocalMultiplayer: Boolean = false,
     val winner: PlayerColor? = null,
     val statusMessage: String = "",
     val turnCount: Int = 1,

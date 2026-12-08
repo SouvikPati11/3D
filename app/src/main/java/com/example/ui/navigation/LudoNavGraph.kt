@@ -1,50 +1,90 @@
 package com.example.ui.navigation
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ads.UnityAdsManager
 import com.example.game.PlayerColor
+import com.example.ui.screens.AgeGateDialog
 import com.example.ui.screens.GameResultScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.GameSetupScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LocalLudoSetupScreen
+import com.example.ui.screens.SnakesGameScreen
+import com.example.ui.screens.SnakesSetupScreen
 import com.example.ui.screens.SplashScreen
 import com.example.viewmodel.LudoViewModel
+import com.example.viewmodel.SnakesViewModel
+
+enum class ResultGameMode {
+    LUDO_AI,
+    LUDO_LOCAL,
+    SNAKES_AND_LADDERS
+}
 
 object LudoRoutes {
     const val SPLASH = "splash"
     const val HOME = "home"
     const val SETUP = "setup"
+    const val LOCAL_LUDO_SETUP = "local_ludo_setup"
     const val GAME = "game"
-    const val RESULT = "result/{color}/{name}/{turns}/{captures}"
+    const val SNAKES_SETUP = "snakes_setup"
+    const val SNAKES_GAME = "snakes_game"
+    const val RESULT = "result/{mode}/{color}/{name}/{turns}/{secondary}"
 
     fun resultRoute(
+        mode: ResultGameMode,
         color: PlayerColor,
         name: String,
         turns: Int,
-        captures: Int
+        secondaryStat: Int
     ): String {
         val encodedName = Uri.encode(name)
-        return "result/${color.name}/$encodedName/$turns/$captures"
+        return "result/${mode.name}/${color.name}/$encodedName/$turns/$secondaryStat"
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
 
 @Composable
 fun LudoNavGraph(
     viewModel: LudoViewModel,
+    snakesViewModel: SnakesViewModel = viewModel(),
     navController: NavHostController = rememberNavController()
 ) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val savedGame by viewModel.savedGame.collectAsStateWithLifecycle()
+    val savedSnakesGame by snakesViewModel.savedSnakesGame.collectAsStateWithLifecycle()
     val setupConfig by viewModel.setupConfig.collectAsStateWithLifecycle()
     val matchUiState by viewModel.matchUiState.collectAsStateWithLifecycle()
+    val snakesUiState by snakesViewModel.uiState.collectAsStateWithLifecycle()
+    val adsUiState by UnityAdsManager.adsUiState.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -62,30 +102,56 @@ fun LudoNavGraph(
         }
 
         composable(LudoRoutes.HOME) {
+            if (!settings.ageGateCompleted) {
+                AgeGateDialog(
+                    onSelectChildSafe = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = false) },
+                    onSelectOverAge = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = true) }
+                )
+            }
+
             HomeScreen(
                 settings = settings,
                 savedGame = savedGame,
+                savedSnakesGame = savedSnakesGame,
                 onPlayGameClick = {
-                    navController.navigate(LudoRoutes.SETUP) {
-                        launchSingleTop = true
-                    }
+                    navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
+                },
+                onLocalMultiplayerClick = {
+                    navController.navigate(LudoRoutes.LOCAL_LUDO_SETUP) { launchSingleTop = true }
+                },
+                onSnakesAndLaddersClick = {
+                    navController.navigate(LudoRoutes.SNAKES_SETUP) { launchSingleTop = true }
                 },
                 onSelectPlayersClick = {
-                    navController.navigate(LudoRoutes.SETUP) {
-                        launchSingleTop = true
-                    }
+                    navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
                 },
                 onResumeMatchClick = {
                     if (viewModel.resumeSavedGame()) {
-                        navController.navigate(LudoRoutes.GAME) {
-                            launchSingleTop = true
-                        }
+                        navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
+                    }
+                },
+                onResumeSnakesClick = {
+                    if (snakesViewModel.resumeSavedMatch()) {
+                        navController.navigate(LudoRoutes.SNAKES_GAME) { launchSingleTop = true }
                     }
                 },
                 onToggleSound = { viewModel.toggleSound() },
+                onToggleMusic = { viewModel.toggleMusic() },
                 onToggleVibration = { viewModel.toggleVibration() },
                 onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
                 onThemeModeChange = { viewModel.updateThemeMode(it) },
+                onPrivacyModeChange = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = it) },
+                onWatchRewardedAd = {
+                    viewModel.watchRewardedAd(
+                        activity = activity,
+                        contextTag = "home_rewards_shop",
+                        onStatusMessage = {}
+                    )
+                },
+                onSelectOrUnlockCosmetic = { id, cost ->
+                    viewModel.unlockOrSelectBoardTheme(id, cost)
+                },
+                rewardStatusMessage = adsUiState.statusNotice,
                 onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
             )
         }
@@ -110,7 +176,24 @@ fun LudoNavGraph(
             )
         }
 
+        composable(LudoRoutes.LOCAL_LUDO_SETUP) {
+            LocalLudoSetupScreen(
+                onStartLocalMatch = { specs ->
+                    viewModel.startLocalMultiplayerGame(specs)
+                    navController.navigate(LudoRoutes.GAME) {
+                        popUpTo(LudoRoutes.LOCAL_LUDO_SETUP) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onBack = {
+                    viewModel.soundPlayer.playButtonClick()
+                    navController.popBackStack()
+                }
+            )
+        }
+
         composable(LudoRoutes.GAME) {
+            val isLocal = matchUiState.gameState?.isLocalMultiplayer == true
             GameScreen(
                 uiState = matchUiState,
                 settings = settings,
@@ -120,6 +203,7 @@ fun LudoNavGraph(
                 onResumeFromPause = { viewModel.resumeFromPause() },
                 onRestartClick = { viewModel.restartCurrentMatch() },
                 onToggleSound = { viewModel.toggleSound() },
+                onToggleMusic = { viewModel.toggleMusic() },
                 onToggleVibration = { viewModel.toggleVibration() },
                 onThemeModeChange = { viewModel.updateThemeMode(it) },
                 onExitToHome = {
@@ -127,10 +211,60 @@ fun LudoNavGraph(
                     navController.popBackStack(LudoRoutes.HOME, inclusive = false)
                 },
                 onMatchFinished = { winnerColor, winnerName, turns, captures ->
+                    val mode = if (isLocal) ResultGameMode.LUDO_LOCAL else ResultGameMode.LUDO_AI
                     navController.navigate(
-                        LudoRoutes.resultRoute(winnerColor, winnerName, turns, captures)
+                        LudoRoutes.resultRoute(mode, winnerColor, winnerName, turns, captures)
                     ) {
                         popUpTo(LudoRoutes.GAME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(LudoRoutes.SNAKES_SETUP) {
+            SnakesSetupScreen(
+                onStartMatch = { specs ->
+                    snakesViewModel.startNewMatch(specs)
+                    navController.navigate(LudoRoutes.SNAKES_GAME) {
+                        popUpTo(LudoRoutes.SNAKES_SETUP) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onBack = {
+                    viewModel.soundPlayer.playButtonClick()
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(LudoRoutes.SNAKES_GAME) {
+            SnakesGameScreen(
+                uiState = snakesUiState,
+                settings = settings,
+                onRollDice = { snakesViewModel.onRollDice() },
+                onPauseClick = { snakesViewModel.pauseGame() },
+                onResumeFromPause = { snakesViewModel.resumeFromPause() },
+                onRestartClick = { snakesViewModel.restartCurrentMatch() },
+                onToggleSound = { viewModel.toggleSound() },
+                onToggleMusic = { viewModel.toggleMusic() },
+                onToggleVibration = { viewModel.toggleVibration() },
+                onThemeModeChange = { viewModel.updateThemeMode(it) },
+                onExitToHome = {
+                    snakesViewModel.exitToHome()
+                    navController.popBackStack(LudoRoutes.HOME, inclusive = false)
+                },
+                onMatchFinished = { winnerColor, winnerName, turns, ladders ->
+                    navController.navigate(
+                        LudoRoutes.resultRoute(
+                            ResultGameMode.SNAKES_AND_LADDERS,
+                            winnerColor,
+                            winnerName,
+                            turns,
+                            ladders
+                        )
+                    ) {
+                        popUpTo(LudoRoutes.SNAKES_GAME) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
@@ -140,33 +274,68 @@ fun LudoNavGraph(
         composable(
             route = LudoRoutes.RESULT,
             arguments = listOf(
+                navArgument("mode") { type = NavType.StringType },
                 navArgument("color") { type = NavType.StringType },
                 navArgument("name") { type = NavType.StringType },
                 navArgument("turns") { type = NavType.IntType },
-                navArgument("captures") { type = NavType.IntType }
+                navArgument("secondary") { type = NavType.IntType }
             )
         ) { backStackEntry ->
+            val modeStr = backStackEntry.arguments?.getString("mode") ?: ResultGameMode.LUDO_AI.name
+            val mode = runCatching { ResultGameMode.valueOf(modeStr) }.getOrDefault(ResultGameMode.LUDO_AI)
             val colorStr = backStackEntry.arguments?.getString("color") ?: PlayerColor.RED.name
             val winnerColor = runCatching { PlayerColor.valueOf(colorStr) }.getOrDefault(PlayerColor.RED)
             val winnerName = backStackEntry.arguments?.getString("name") ?: winnerColor.displayName
             val turns = backStackEntry.arguments?.getInt("turns") ?: 0
-            val captures = backStackEntry.arguments?.getInt("captures") ?: 0
+            val secondaryStat = backStackEntry.arguments?.getInt("secondary") ?: 0
 
             GameResultScreen(
                 winnerColor = winnerColor,
                 winnerName = winnerName,
                 turnsPlayed = turns,
-                capturesMade = captures,
+                capturesMade = secondaryStat,
+                secondaryStatLabel = if (mode == ResultGameMode.SNAKES_AND_LADDERS) "Ladders" else "Captures",
+                coinsBalance = settings.coinsBalance,
+                rewardStatusMessage = adsUiState.statusNotice,
+                onWatchRewardedAd = {
+                    viewModel.watchRewardedAd(
+                        activity = activity,
+                        contextTag = "result_${mode.name.lowercase()}",
+                        onStatusMessage = {}
+                    )
+                },
                 onPlayAgain = {
-                    viewModel.startNewGame()
-                    navController.navigate(LudoRoutes.GAME) {
-                        popUpTo(LudoRoutes.HOME) { inclusive = false }
-                        launchSingleTop = true
+                    viewModel.maybeShowInterstitialAtBreak(activity) {
+                        when (mode) {
+                            ResultGameMode.LUDO_AI -> {
+                                viewModel.startNewGame()
+                                navController.navigate(LudoRoutes.GAME) {
+                                    popUpTo(LudoRoutes.HOME) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            }
+                            ResultGameMode.LUDO_LOCAL -> {
+                                viewModel.replayLastLocalMatch()
+                                navController.navigate(LudoRoutes.GAME) {
+                                    popUpTo(LudoRoutes.HOME) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            }
+                            ResultGameMode.SNAKES_AND_LADDERS -> {
+                                snakesViewModel.replayLastMatch()
+                                navController.navigate(LudoRoutes.SNAKES_GAME) {
+                                    popUpTo(LudoRoutes.HOME) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
                     }
                 },
                 onBackToHome = {
                     viewModel.soundPlayer.playButtonClick()
-                    navController.popBackStack(LudoRoutes.HOME, inclusive = false)
+                    viewModel.maybeShowInterstitialAtBreak(activity) {
+                        navController.popBackStack(LudoRoutes.HOME, inclusive = false)
+                    }
                 }
             )
         }

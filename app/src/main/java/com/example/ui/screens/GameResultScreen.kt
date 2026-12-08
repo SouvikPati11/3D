@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Replay
@@ -55,11 +56,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ads.AdConstants
+import com.example.ads.UnityBannerAdBar
 import com.example.game.PlayerColor
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.palette
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoBlueLight
+import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoGreenLight
 import com.example.ui.theme.LudoRedLight
 import com.example.ui.theme.LudoTheme
@@ -81,7 +85,12 @@ fun GameResultScreen(
     turnsPlayed: Int,
     capturesMade: Int,
     onPlayAgain: () -> Unit,
-    onBackToHome: () -> Unit
+    onBackToHome: () -> Unit,
+    secondaryStatLabel: String = "Captures",
+    coinsBalance: Int = 0,
+    rewardStatusMessage: String? = null,
+    onWatchRewardedAd: (() -> Unit)? = null,
+    showBannerAd: Boolean = true
 ) {
     val themeColors = LudoTheme.colors
     val palette = winnerColor.palette()
@@ -122,7 +131,6 @@ fun GameResultScreen(
     }
 
     Box(
-        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -153,108 +161,146 @@ fun GameResultScreen(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 480.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .size(124.dp)
-                    .scale(trophyScale)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(palette.light, palette.base, palette.dark)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(116.dp)
+                        .scale(trophyScale)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(palette.light, palette.base, palette.dark)
+                            )
                         )
+                        .border(4.dp, themeColors.accentBorder, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = "Winner Trophy",
+                        tint = palette.onBase,
+                        modifier = Modifier.size(60.dp)
                     )
-                    .border(4.dp, themeColors.accentBorder, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = "Winner Trophy",
-                    tint = palette.onBase,
-                    modifier = Modifier.size(64.dp)
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Text(
+                    text = "VICTORY!",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = themeColors.accentText,
+                    textAlign = TextAlign.Center
                 )
-            }
 
-            Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = "VICTORY!",
-                style = MaterialTheme.typography.displayLarge,
-                color = themeColors.accentText,
-                textAlign = TextAlign.Center
-            )
+                Text(
+                    text = "$winnerName Wins the Match!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = themeColors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
 
-            Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-            Text(
-                text = "$winnerName Wins the Match!",
-                style = MaterialTheme.typography.headlineMedium,
-                color = themeColors.textPrimary,
-                textAlign = TextAlign.Center
-            )
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    border = BorderStroke(1.dp, themeColors.cardBorder),
+                    colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp, horizontal = 12.dp)
+                    ) {
+                        ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = uiAccent)
+                        ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = themeColors.accentText)
+                        ResultStatItem(label = secondaryStatLabel, value = capturesMade.toString(), valueColor = themeColors.textPrimary)
+                    }
+                }
 
-            Spacer(modifier = Modifier.height(22.dp))
+                if (onWatchRewardedAd != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LudoGameButton(
+                        onClick = onWatchRewardedAd,
+                        containerColor = LudoGreen,
+                        contentColor = Color.White,
+                        borderColor = LudoGreen.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("watch_rewarded_ad_button")
+                    ) {
+                        Icon(imageVector = Icons.Filled.CardGiftcard, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Watch Ad • Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                    Text(
+                        text = rewardStatusMessage ?: "Coins Balance: $coinsBalance (unlocks board themes)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = themeColors.accentText,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
 
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                border = BorderStroke(1.dp, themeColors.cardBorder),
-                colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                Spacer(modifier = Modifier.height(18.dp))
+
+                LudoGameButton(
+                    onClick = onPlayAgain,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 18.dp, horizontal = 12.dp)
+                        .height(56.dp)
+                        .testTag("play_again_button")
                 ) {
-                    ResultStatItem(label = "Winner", value = winnerColor.displayName, valueColor = uiAccent)
-                    ResultStatItem(label = "Turns", value = turnsPlayed.toString(), valueColor = themeColors.accentText)
-                    ResultStatItem(label = "Captures", value = capturesMade.toString(), valueColor = themeColors.textPrimary)
+                    Icon(imageVector = Icons.Filled.Replay, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(id = R.string.play_again),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LudoGameButton(
+                    onClick = onBackToHome,
+                    containerColor = themeColors.cardSurface,
+                    contentColor = themeColors.textPrimary,
+                    borderColor = themeColors.cardBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("back_to_home_button")
+                ) {
+                    Icon(imageVector = Icons.Filled.Home, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(id = R.string.back_to_home),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
-
-            LudoGameButton(
-                onClick = onPlayAgain,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .testTag("play_again_button")
-            ) {
-                Icon(imageVector = Icons.Filled.Replay, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(id = R.string.play_again),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            LudoGameButton(
-                onClick = onBackToHome,
-                containerColor = themeColors.cardSurface,
-                contentColor = themeColors.textPrimary,
-                borderColor = themeColors.cardBorder,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("back_to_home_button")
-            ) {
-                Icon(imageVector = Icons.Filled.Home, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(id = R.string.back_to_home),
-                    style = MaterialTheme.typography.titleMedium
-                )
+            if (showBannerAd) {
+                UnityBannerAdBar()
             }
         }
     }

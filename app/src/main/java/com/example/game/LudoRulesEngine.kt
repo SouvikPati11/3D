@@ -50,6 +50,45 @@ object LudoRulesEngine {
             consecutiveSixes = 0,
             validTokenIds = emptyList(),
             difficulty = difficulty,
+            isLocalMultiplayer = false,
+            winner = null,
+            statusMessage = "${players.first().name}'s turn — Roll the dice!",
+            turnCount = 1,
+            captureCount = 0,
+            isPaused = false
+        )
+    }
+
+    fun createLocalMultiplayerGame(
+        playerSpecs: List<Pair<PlayerColor, String>>
+    ): LudoGameState {
+        val count = playerSpecs.size.coerceIn(2, 4)
+        val firstColor = playerSpecs.firstOrNull()?.first ?: PlayerColor.RED
+        val fallbackColors = LudoBoardGeometry.buildActiveColors(count, firstColor)
+        val usedColors = mutableSetOf<PlayerColor>()
+
+        val players = (0 until count).map { idx ->
+            val rawSpec = playerSpecs.getOrNull(idx)
+            val color = rawSpec?.first?.takeIf { it !in usedColors }
+                ?: fallbackColors.first { it !in usedColors }
+            usedColors.add(color)
+            val cleanName = rawSpec?.second?.trim().orEmpty()
+                .ifBlank { "Player ${idx + 1}" }
+            PlayerState(
+                color = color,
+                name = cleanName,
+                isHuman = true
+            )
+        }
+        return LudoGameState(
+            players = players,
+            currentPlayerIndex = 0,
+            turnPhase = TurnPhase.AWAITING_ROLL,
+            diceValue = 6,
+            consecutiveSixes = 0,
+            validTokenIds = emptyList(),
+            difficulty = AiDifficulty.MEDIUM,
+            isLocalMultiplayer = true,
             winner = null,
             statusMessage = "${players.first().name}'s turn — Roll the dice!",
             turnCount = 1,

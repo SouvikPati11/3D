@@ -101,7 +101,8 @@ fun GameScreen(
     onToggleVibration: () -> Unit,
     onExitToHome: () -> Unit,
     onMatchFinished: (winner: PlayerColor, winnerName: String, turns: Int, captures: Int) -> Unit,
-    onThemeModeChange: (AppThemeMode) -> Unit = {}
+    onThemeModeChange: (AppThemeMode) -> Unit = {},
+    onToggleMusic: () -> Unit = {}
 ) {
     val gameState = uiState.gameState ?: return
     val themeColors = LudoTheme.colors
@@ -280,6 +281,7 @@ fun GameScreen(
                 gameState.players.forEachIndexed { idx, player ->
                     PlayerTokenHudCard(
                         player = player,
+                        isLocalMultiplayer = gameState.isLocalMultiplayer,
                         isActiveTurn = idx == gameState.currentPlayerIndex,
                         modifier = Modifier
                             .weight(1f)
@@ -419,6 +421,7 @@ fun GameScreen(
                                 gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION -> "Pick a Highlighted Token"
                                 uiState.isDiceRolling -> "Rolling Dice..."
                                 gameState.consecutiveSixes > 0 -> "Bonus Roll Ready!"
+                                gameState.isLocalMultiplayer -> "${activePlayer.name}'s Turn!"
                                 else -> "Your Turn!"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -503,6 +506,12 @@ fun GameScreen(
                         description = "Enable dice & board sounds",
                         checked = settings.soundEnabled,
                         onCheckedChange = { onToggleSound() }
+                    )
+                    SettingSwitchRow(
+                        label = stringResource(id = R.string.background_music),
+                        description = "Gentle ambient tabletop music",
+                        checked = settings.musicEnabled,
+                        onCheckedChange = { onToggleMusic() }
                     )
                     SettingSwitchRow(
                         label = stringResource(id = R.string.vibration_feedback),
@@ -732,6 +741,7 @@ private fun TurnHistoryRow(entry: TurnHistoryEntry) {
 @Composable
 private fun PlayerTokenHudCard(
     player: PlayerState,
+    isLocalMultiplayer: Boolean,
     isActiveTurn: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -782,7 +792,11 @@ private fun PlayerTokenHudCard(
                 }
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = if (player.isHuman) "You" else player.color.displayName,
+                    text = when {
+                        isLocalMultiplayer -> player.name
+                        player.isHuman -> "You"
+                        else -> player.color.displayName
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
                     ),

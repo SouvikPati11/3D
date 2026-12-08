@@ -1,8 +1,12 @@
 package com.example.viewmodel
 
+import android.app.Activity
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ads.UnityAdsManager
+import com.example.audio.BackgroundMusicPlayer
+import com.example.audio.GameAudioBridge
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.GameDataStore
 import com.example.game.AiDifficulty
@@ -32,7 +36,7 @@ data class AnimatedTokenOverride(
     val color: PlayerColor,
     val tokenId: Int,
     val point: BoardPoint,
-    val hopElevation: Float // 0f..1f arc height during a step hop
+    val hopElevation: Float
 )
 
 data class CaptureBurstEffect(
@@ -78,8 +82,9 @@ data class MatchUiState(
 
 class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val dataStore = GameDataStore(application.applicationContext)
-    val soundPlayer = SoundEffectsPlayer(application.applicationContext)
+    val dataStore = GameDataStore(application.applicationContext)
+    val soundPlayer: SoundEffectsPlayer = GameAudioBridge.soundPlayer(application.applicationContext)
+    val musicPlayer: BackgroundMusicPlayer = GameAudioBridge.musicPlayer()
 
     val settings: StateFlow<GameSettings> = dataStore.settingsFlow
         .stateIn(
@@ -111,6 +116,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             settings.collect { currentSettings ->
                 soundPlayer.soundEnabled = currentSettings.soundEnabled
                 soundPlayer.vibrationEnabled = currentSettings.vibrationEnabled
+                musicPlayer.musicEnabled = currentSettings.musicEnabled
             }
         }
         viewModelScope.launch {
@@ -119,6 +125,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 playerCount = initialSettings.defaultPlayerCount,
                 difficulty = initialSettings.defaultDifficulty,
                 humanColor = initialSettings.defaultHumanColor
+            )
+            val adPersistence = dataStore.adCapPersistenceFlow.first()
+            UnityAdsManager.frequencyController.hydrateFromPersistence(
+                completedMatchCount = adPersistence.completedMatchCount,
+                lastAdTimestampMs = adPersistence.lastInterstitialAtMs
+            )
+            UnityAdsManager.initialize(
+                context = getApplication<Application>().applicationContext,
+                isOverAgeLimit = initialSettings.isOverAgeLimit
             )
         }
     }
@@ -154,6 +169,13 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { dataStore.updateSoundEnabled(next) }
     }
 
+    fun toggleMusic() {
+        val next = !settings.value.musicEnabled
+        musicPlayer.musicEnabled = next
+        soundPlayer.playButtonClick()
+        viewModelScope.launch { dataStore.updateMusicEnabled(next) }
+    }
+
     fun toggleVibration() {
         val next = !settings.value.vibrationEnabled
         soundPlayer.vibrationEnabled = next
@@ -164,6 +186,63 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     fun updateThemeMode(mode: AppThemeMode) {
         soundPlayer.playButtonClick()
         viewModelScope.launch { dataStore.updateThemeMode(mode) }
+    }
+
+    fun saveAgeGatePrivacyChoice(isOverAgeLimit: Boolean) {
+        soundPlayer.playButtonClick()
+        UnityAdsManager.initialize(
+            context = getApplication<Application>().applicationContext,
+            isOverAgeLimit = isOverAgeLimit
+        )
+        viewModelScope.launch {
+            dataStore.updateAgeGate(completed = true, isOverAgeLimit = isOverAgeLimit)
+        }
+    }
+
+    fun unlockOrSelectBoardTheme(themeId: String, cost: Int, onResult: (Boolean) -> Unit = {}) {
+        soundPlayer.playButtonClick()
+        viewModelScope.launch {
+            val ok = dataStore.unlockAndSelectBoardTheme(themeId, cost)
+            onResult(ok)
+        }
+    }
+
+    fun watchRewardedAd(
+        activity: Activity?,
+        contextTag: String,
+        onStatusMessage: (String) -> Unit
+    ) {
+        UnityAdsManager.showRewardedAd(
+            activity = activity,
+            contextTag = contextTag,
+            onRewardGranted = { coins ->
+                viewModelScope.launch {
+                    dataStore.addCoins(coins)
+                }
+            },
+            onStatusMessage = onStatusMessage
+        )
+    }
+
+    fun recordMatchCompletedForAds() {
+        UnityAdsManager.frequencyController.onMatchCompleted()
+        val freq = UnityAdsManager.frequencyController
+        viewModelScope.launch {
+            dataStore.saveInterstitialStats(freq.totalCompletedMatches, freq.lastShownAtMs)
+        }
+    }
+
+    fun maybeShowInterstitialAtBreak(activity: Activity?, onProceed: () -> Unit) {
+        UnityAdsManager.showInterstitialIfEligible(
+            activity = activity,
+            onShownConfirmed = {
+                val freq = UnityAdsManager.frequencyController
+                viewModelScope.launch {
+                    dataStore.saveInterstitialStats(freq.totalCompletedMatches, freq.lastShownAtMs)
+                }
+            },
+            onComplete = onProceed
+        )
     }
 
     fun startNewGame(
@@ -188,10 +267,38 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         scheduleAiTurnIfNeeded()
     }
 
+    private var lastLocalSpecs: List<Pair<PlayerColor, String>> = listOf(
+        PlayerColor.RED to "Player 1",
+        PlayerColor.YELLOW to "Player 2"
+    )
+
+    fun startLocalMultiplayerGame(playerSpecs: List<Pair<PlayerColor, String>>) {
+        cancelRunningJobs()
+        isProcessingAction = false
+        lastLocalSpecs = playerSpecs
+        val newGame = LudoRulesEngine.createLocalMultiplayerGame(playerSpecs)
+        _matchUiState.value = MatchUiState(
+            gameState = newGame,
+            rollingFacePreview = newGame.diceValue,
+            eventBanner = "Pass & Play Started!"
+        )
+        scheduleBannerClear()
+        viewModelScope.launch {
+            dataStore.saveGameState(newGame)
+        }
+    }
+
+    fun replayLastLocalMatch() {
+        startLocalMultiplayerGame(lastLocalSpecs)
+    }
+
     fun resumeSavedGame(): Boolean {
         val saved = savedGame.value ?: return false
         cancelRunningJobs()
         isProcessingAction = false
+        if (saved.isLocalMultiplayer) {
+            lastLocalSpecs = saved.players.map { it.color to it.name }
+        }
         _matchUiState.value = MatchUiState(
             gameState = saved,
             rollingFacePreview = saved.diceValue,
@@ -204,12 +311,17 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restartCurrentMatch() {
         val current = _matchUiState.value.gameState ?: return
-        val human = current.players.firstOrNull { it.isHuman }?.color ?: PlayerColor.RED
-        startNewGame(
-            playerCount = current.players.size,
-            humanColor = human,
-            difficulty = current.difficulty
-        )
+        if (current.isLocalMultiplayer) {
+            val specs = current.players.map { it.color to it.name }
+            startLocalMultiplayerGame(specs)
+        } else {
+            val human = current.players.firstOrNull { it.isHuman }?.color ?: PlayerColor.RED
+            startNewGame(
+                playerCount = current.players.size,
+                humanColor = human,
+                difficulty = current.difficulty
+            )
+        }
     }
 
     fun pauseGame() {
@@ -230,7 +342,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         scheduleAiTurnIfNeeded()
     }
 
+    fun onAppForegrounded() {
+        musicPlayer.onForeground()
+    }
+
     fun onAppBackgrounded() {
+        musicPlayer.onBackground()
         val current = _matchUiState.value.gameState
         if (current != null && current.winner == null && !current.isPaused) {
             aiLoopJob?.cancel()
@@ -333,7 +450,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            // Generate the authoritative result first, then play decelerating shuffle frames
             val rolled = Random.nextInt(1, 7)
             val shuffleDelays = longArrayOf(36L, 42L, 48L, 56L, 66L, 78L, 92L)
             var lastPreview = _matchUiState.value.rollingFacePreview
@@ -414,7 +530,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(gameState = stateBeforeMove.copy(turnPhase = TurnPhase.ANIMATING_MOVE))
             }
 
-            // Animate step-by-step hop across cells
             if (fromProgress < 0) {
                 val startPt = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, -1)
                 val destPt = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, 0)
@@ -446,7 +561,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // Clear animation override and apply authoritative rules
             val result = LudoRulesEngine.executeMove(stateBeforeMove, tokenId)
             val outcome = result.outcome
 
@@ -470,6 +584,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             } else if (outcome.wonMatch) {
                 soundPlayer.playVictory()
                 showEventBanner(outcome.bannerMessage)
+                recordMatchCompletedForAds()
             } else if (outcome.reachedHome) {
                 soundPlayer.playHomeReached()
                 showEventBanner(outcome.bannerMessage)

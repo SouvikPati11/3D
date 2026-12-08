@@ -14,10 +14,12 @@ import com.example.game.AppThemeMode
 import com.example.ui.navigation.LudoNavGraph
 import com.example.ui.theme.LudoMaster3DTheme
 import com.example.viewmodel.LudoViewModel
+import com.example.viewmodel.SnakesViewModel
 
 class MainActivity : ComponentActivity() {
 
     private val ludoViewModel: LudoViewModel by viewModels()
+    private val snakesViewModel: SnakesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,13 +57,22 @@ class MainActivity : ComponentActivity() {
             }
 
             LudoMaster3DTheme(themeMode = settings.themeMode) {
-                LudoNavGraph(viewModel = ludoViewModel)
+                LudoNavGraph(
+                    viewModel = ludoViewModel,
+                    snakesViewModel = snakesViewModel
+                )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ludoViewModel.onAppForegrounded()
     }
 
     override fun onStop() {
         super.onStop()
         ludoViewModel.onAppBackgrounded()
+        snakesViewModel.onAppBackgrounded()
     }
 }

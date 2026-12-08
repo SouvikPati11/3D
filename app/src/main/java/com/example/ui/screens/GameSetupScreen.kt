@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ads.UnityBannerAdBar
 import com.example.game.AiDifficulty
 import com.example.game.PlayerColor
 import com.example.ui.components.LudoGameButton
@@ -61,11 +63,12 @@ fun GameSetupScreen(
     onDifficultyChange: (AiDifficulty) -> Unit,
     onHumanColorChange: (PlayerColor) -> Unit,
     onStartGame: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    showBannerAd: Boolean = true
 ) {
     val themeColors = LudoTheme.colors
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -79,6 +82,7 @@ fun GameSetupScreen(
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
+        val allowBanner = showBannerAd && maxHeight >= 620.dp
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -397,6 +401,10 @@ fun GameSetupScreen(
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
+            }
+
+            if (allowBanner) {
+                UnityBannerAdBar()
             }
         }
     }

@@ -141,6 +141,40 @@ class SoundEffectsPlayer(private val context: Context) {
         vibrate(durationMs = 10L, amplitude = 40)
     }
 
+    fun playLadderClimb() {
+        if (soundEnabled) {
+            scope.launch {
+                playBurstTones(
+                    listOf(
+                        ToneSpec(440.0, 55, 0.28),
+                        ToneSpec(554.37, 55, 0.30),
+                        ToneSpec(659.25, 65, 0.32),
+                        ToneSpec(880.0, 110, 0.35)
+                    ),
+                    gapMs = 14
+                )
+            }
+        }
+        vibrate(durationMs = 45L, amplitude = 130)
+    }
+
+    fun playSnakeSlide() {
+        if (soundEnabled) {
+            scope.launch {
+                playBurstTones(
+                    listOf(
+                        ToneSpec(660.0, 65, 0.30),
+                        ToneSpec(493.88, 70, 0.30),
+                        ToneSpec(369.99, 80, 0.28),
+                        ToneSpec(246.94, 130, 0.26)
+                    ),
+                    gapMs = 12
+                )
+            }
+        }
+        vibrate(durationMs = 70L, amplitude = 175)
+    }
+
     private fun vibrate(durationMs: Long, amplitude: Int) {
         if (!vibrationEnabled) return
         try {
