@@ -19,6 +19,7 @@ data class AdsUiState(
     val isSdkInitialized: Boolean = false,
     val isInterstitialReady: Boolean = false,
     val isRewardedReady: Boolean = false,
+    val isRewardedLoading: Boolean = false,
     val isShowingFullscreenAd: Boolean = false,
     val lastRewardStatus: RewardStatus = RewardStatus.IDLE,
     val statusNotice: String? = null
@@ -143,13 +144,14 @@ object UnityAdsManager {
             if (!UnityAds.isSupported || !UnityAds.isInitialized) return
             if (_adsUiState.value.isRewardedReady) return
             if (!isLoadingRewarded.compareAndSet(false, true)) return
+            _adsUiState.update { it.copy(isRewardedLoading = true) }
 
             UnityAds.load(
                 AdConstants.REWARDED_PLACEMENT_ID,
                 object : IUnityAdsLoadListener {
                     override fun onUnityAdsAdLoaded(placementId: String?) {
                         isLoadingRewarded.set(false)
-                        _adsUiState.update { it.copy(isRewardedReady = true) }
+                        _adsUiState.update { it.copy(isRewardedReady = true, isRewardedLoading = false) }
                     }
 
                     override fun onUnityAdsFailedToLoad(
@@ -158,12 +160,13 @@ object UnityAdsManager {
                         message: String?
                     ) {
                         isLoadingRewarded.set(false)
-                        _adsUiState.update { it.copy(isRewardedReady = false) }
+                        _adsUiState.update { it.copy(isRewardedReady = false, isRewardedLoading = false) }
                     }
                 }
             )
         } catch (_: Throwable) {
             isLoadingRewarded.set(false)
+            _adsUiState.update { it.copy(isRewardedLoading = false) }
         }
     }
 
@@ -246,8 +249,7 @@ object UnityAdsManager {
     }
 
     /**
-     * Shows a Rewarded Ad on explicit user opt-in button click.
-     * Grants reward ONLY inside [IUnityAdsShowListener.onUnityAdsShowComplete] with COMPLETED state.
+     * Shows a Rewarded Ad on explicit user opt-in button click and grants coins strictly on COMPLETED.
      */
     fun showRewardedAd(
         activity: Activity?,
@@ -255,18 +257,41 @@ object UnityAdsManager {
         onRewardGranted: (Int) -> Unit,
         onStatusMessage: (String) -> Unit
     ) {
+        showRewardedActionAd(
+            activity = activity,
+            contextTag = contextTag,
+            successNotice = "Earned +${AdConstants.REWARDED_COINS_AMOUNT} Coins!",
+            incompleteNotice = "Watch the full ad to earn the reward.",
+            onCompletedVerified = { onRewardGranted(AdConstants.REWARDED_COINS_AMOUNT) },
+            onStatusMessage = onStatusMessage
+        )
+    }
+
+    /**
+     * Feature-isolated Rewarded Ad flow used independently by Skip Turn, Winner Bonus, and Home Shop.
+     * Grants reward/action STRICTLY once per verified [UnityAds.UnityAdsShowCompletionState.COMPLETED].
+     */
+    fun showRewardedActionAd(
+        activity: Activity?,
+        contextTag: String,
+        successNotice: String,
+        incompleteNotice: String = "Watch the full ad to unlock this reward.",
+        onCompletedVerified: () -> Unit,
+        onStatusMessage: (String) -> Unit = {}
+    ) {
         if (_adsUiState.value.isShowingFullscreenAd || rewardManager.hasActiveRequest()) {
             return
         }
 
         if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            val msg = "Rewarded ad unavailable right now."
             _adsUiState.update {
                 it.copy(
                     lastRewardStatus = RewardStatus.UNAVAILABLE,
-                    statusNotice = "Rewarded video unavailable right now."
+                    statusNotice = msg
                 )
             }
-            onStatusMessage("Rewarded video unavailable right now.")
+            onStatusMessage(msg)
             return
         }
 
@@ -278,13 +303,14 @@ object UnityAdsManager {
 
         if (!ready) {
             loadRewarded()
+            val msg = "Preparing rewarded ad. Please try again shortly."
             _adsUiState.update {
                 it.copy(
                     lastRewardStatus = RewardStatus.UNAVAILABLE,
-                    statusNotice = "Preparing rewarded ad. Please try again shortly."
+                    statusNotice = msg
                 )
             }
-            onStatusMessage("Preparing rewarded ad. Please try again shortly.")
+            onStatusMessage(msg)
             return
         }
 
@@ -310,15 +336,16 @@ object UnityAdsManager {
                         message: String?
                     ) {
                         rewardManager.resolveFailure(requestId, message ?: "Show failed")
+                        val msg = "Ad unavailable. No reward granted."
                         _adsUiState.update {
                             it.copy(
                                 isShowingFullscreenAd = false,
                                 lastRewardStatus = RewardStatus.UNAVAILABLE,
-                                statusNotice = "Ad unavailable. No reward earned."
+                                statusNotice = msg
                             )
                         }
                         loadRewarded()
-                        onStatusMessage("Ad unavailable. No reward earned.")
+                        onStatusMessage(msg)
                     }
 
                     override fun onUnityAdsShowStart(placementId: String?) = Unit
@@ -339,20 +366,20 @@ object UnityAdsManager {
                                 _adsUiState.update {
                                     it.copy(
                                         lastRewardStatus = RewardStatus.GRANTED,
-                                        statusNotice = "Earned +${resolution.coins} Coins!"
+                                        statusNotice = successNotice
                                     )
                                 }
-                                onRewardGranted(resolution.coins)
-                                onStatusMessage("Earned +${resolution.coins} Coins!")
+                                onCompletedVerified()
+                                onStatusMessage(successNotice)
                             }
                             RewardResolution.Skipped -> {
                                 _adsUiState.update {
                                     it.copy(
                                         lastRewardStatus = RewardStatus.SKIPPED,
-                                        statusNotice = "Watch the full ad to earn the reward."
+                                        statusNotice = incompleteNotice
                                     )
                                 }
-                                onStatusMessage("Watch the full ad to earn the reward.")
+                                onStatusMessage(incompleteNotice)
                             }
                             else -> Unit
                         }
@@ -361,14 +388,15 @@ object UnityAdsManager {
             )
         } catch (_: Throwable) {
             rewardManager.resolveFailure(requestId, "Exception showing ad")
+            val msg = "Ad unavailable right now."
             _adsUiState.update {
                 it.copy(
                     isShowingFullscreenAd = false,
                     lastRewardStatus = RewardStatus.UNAVAILABLE,
-                    statusNotice = "Ad unavailable right now."
+                    statusNotice = msg
                 )
             }
-            onStatusMessage("Ad unavailable right now.")
+            onStatusMessage(msg)
         }
     }
 

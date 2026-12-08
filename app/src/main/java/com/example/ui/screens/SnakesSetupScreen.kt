@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ads.UnityBannerAdBar
 import com.example.game.PlayerColor
 import com.example.ui.components.LudoGameButton
+import com.example.ui.components.SnakesAndLaddersIcon
 import com.example.ui.components.palette
 import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoTheme
@@ -162,11 +162,9 @@ fun SnakesSetupScreen(
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(LudoGreen.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Stairs,
-                                contentDescription = null,
-                                tint = LudoGreen,
-                                modifier = Modifier.size(36.dp)
+                            SnakesAndLaddersIcon(
+                                modifier = Modifier.size(42.dp),
+                                iconDescription = "Snakes and Ladders"
                             )
                         }
                         Spacer(modifier = Modifier.width(16.dp))

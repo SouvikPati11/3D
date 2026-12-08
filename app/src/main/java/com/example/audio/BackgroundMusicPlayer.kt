@@ -23,7 +23,7 @@ class BackgroundMusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Volatile
-    var musicEnabled: Boolean = true
+    var musicEnabled: Boolean = false
         set(value) {
             field = value
             syncPlaybackState()

@@ -175,6 +175,8 @@ object GameStateJsonCodec {
 
     fun encode(state: LudoGameState): String = buildString {
         append("{")
+        append("\"matchId\":\"").append(escapeJsonString(state.matchId)).append("\",")
+        append("\"skipsRemaining\":").append(state.skipsRemaining).append(",")
         append("\"currentPlayerIndex\":").append(state.currentPlayerIndex).append(",")
         append("\"turnPhase\":\"").append(state.turnPhase.name).append("\",")
         append("\"diceValue\":").append(state.diceValue).append(",")
@@ -243,6 +245,14 @@ object GameStateJsonCodec {
                     if (validIds.isNotEmpty()) TurnPhase.AWAITING_TOKEN_SELECTION else TurnPhase.AWAITING_ROLL
                 else -> rawPhase
             }
+            val isLocal = (parsed["isLocalMultiplayer"] as? Boolean)
+                ?: (players.count { it.isHuman } > 1)
+            val defaultSkips = if (isLocal) 0 else com.example.game.LudoRulesEngine.MAX_SKIPS_PER_MATCH
+            val decodedSkips = (parsed["skipsRemaining"] as? Number)?.toInt()
+                ?.coerceIn(0, com.example.game.LudoRulesEngine.MAX_SKIPS_PER_MATCH)
+                ?: defaultSkips
+            val decodedMatchId = (parsed["matchId"] as? String)?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString()
 
             LudoGameState(
                 players = players,
@@ -252,13 +262,14 @@ object GameStateJsonCodec {
                 consecutiveSixes = (parsed["consecutiveSixes"] as? Number)?.toInt() ?: 0,
                 validTokenIds = validIds,
                 difficulty = AiDifficulty.valueOf(parsed["difficulty"] as String),
-                isLocalMultiplayer = (parsed["isLocalMultiplayer"] as? Boolean)
-                    ?: (players.count { it.isHuman } > 1),
+                isLocalMultiplayer = isLocal,
                 winner = null,
                 statusMessage = (parsed["statusMessage"] as? String).orEmpty(),
                 turnCount = (parsed["turnCount"] as? Number)?.toInt() ?: 1,
                 captureCount = (parsed["captureCount"] as? Number)?.toInt() ?: 0,
-                isPaused = false
+                isPaused = false,
+                matchId = decodedMatchId,
+                skipsRemaining = decodedSkips
             )
         } catch (_: Exception) {
             null
@@ -345,6 +356,11 @@ data class AdCapPersistence(
 
 class GameDataStore(private val context: Context) {
 
+    companion object {
+        const val MATCH_WIN_COINS = 100
+        const val MATCH_LOSS_COINS_PENALTY = 100
+    }
+
     private object Keys {
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
@@ -362,6 +378,8 @@ class GameDataStore(private val context: Context) {
         val IS_OVER_AGE_LIMIT = booleanPreferencesKey("is_over_age_limit")
         val COMPLETED_MATCH_COUNT = intPreferencesKey("completed_match_count")
         val LAST_INTERSTITIAL_AT_MS = longPreferencesKey("last_interstitial_at_ms")
+        val PROCESSED_MATCH_IDS = stringPreferencesKey("processed_match_ids")
+        val CLAIMED_BONUS_MATCH_IDS = stringPreferencesKey("claimed_bonus_match_ids")
     }
 
     val settingsFlow: Flow<GameSettings> = context.ludoDataStore.data.map { prefs ->
@@ -374,10 +392,20 @@ class GameDataStore(private val context: Context) {
             .filter { it.isNotEmpty() }
             .toMutableSet()
             .apply { add("classic_wood") }
+        val processedSet = (prefs[Keys.PROCESSED_MATCH_IDS] ?: "")
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val claimedBonusSet = (prefs[Keys.CLAIMED_BONUS_MATCH_IDS] ?: "")
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
 
         GameSettings(
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
-            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
+            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: false,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
             defaultPlayerCount = (prefs[Keys.DEFAULT_PLAYER_COUNT] ?: 4).coerceIn(2, 4),
             defaultDifficulty = runCatching { AiDifficulty.valueOf(difficultyName) }.getOrDefault(AiDifficulty.MEDIUM),
@@ -387,7 +415,9 @@ class GameDataStore(private val context: Context) {
             unlockedBoardThemes = unlockedSet,
             selectedBoardTheme = prefs[Keys.SELECTED_BOARD_THEME] ?: "classic_wood",
             ageGateCompleted = prefs[Keys.AGE_GATE_COMPLETED] ?: false,
-            isOverAgeLimit = prefs[Keys.IS_OVER_AGE_LIMIT] ?: false
+            isOverAgeLimit = prefs[Keys.IS_OVER_AGE_LIMIT] ?: false,
+            processedMatchIds = processedSet,
+            claimedResultBonusMatchIds = claimedBonusSet
         )
     }
 
@@ -437,6 +467,67 @@ class GameDataStore(private val context: Context) {
             val current = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
             prefs[Keys.COINS_BALANCE] = current + delta
         }
+    }
+
+    /**
+     * Atomically settles a Computer Ludo match outcome (+100 win / -100 loss, clamped >= 0).
+     * Deduplicated persistently by [matchId] so navigation/restarts never double-credit or double-deduct.
+     * @return the actual signed coin balance delta applied, or 0 if already settled.
+     */
+    suspend fun settleComputerMatchOutcome(matchId: String, humanWon: Boolean): Int {
+        if (matchId.isBlank()) return 0
+        var appliedDelta = 0
+        context.ludoDataStore.edit { prefs ->
+            val existing = (prefs[Keys.PROCESSED_MATCH_IDS] ?: "")
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableList()
+            if (matchId in existing) {
+                appliedDelta = 0
+                return@edit
+            }
+            existing.add(matchId)
+            val trimmed = if (existing.size > 50) existing.takeLast(50) else existing
+            prefs[Keys.PROCESSED_MATCH_IDS] = trimmed.joinToString(",")
+
+            val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
+            val rawNext = if (humanWon) {
+                currentBalance + MATCH_WIN_COINS
+            } else {
+                (currentBalance - MATCH_LOSS_COINS_PENALTY).coerceAtLeast(0)
+            }
+            appliedDelta = rawNext - currentBalance
+            prefs[Keys.COINS_BALANCE] = rawNext
+        }
+        return appliedDelta
+    }
+
+    /**
+     * Grants post-match winner bonus coins strictly once per [matchId].
+     */
+    suspend fun claimResultBonusForMatch(matchId: String, bonusCoins: Int): Boolean {
+        if (matchId.isBlank() || bonusCoins <= 0) return false
+        var granted = false
+        context.ludoDataStore.edit { prefs ->
+            val claimed = (prefs[Keys.CLAIMED_BONUS_MATCH_IDS] ?: "")
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableList()
+            if (matchId in claimed) {
+                granted = false
+                return@edit
+            }
+            claimed.add(matchId)
+            val trimmed = if (claimed.size > 50) claimed.takeLast(50) else claimed
+            prefs[Keys.CLAIMED_BONUS_MATCH_IDS] = trimmed.joinToString(",")
+
+            val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
+            prefs[Keys.COINS_BALANCE] = currentBalance + bonusCoins
+            granted = true
+        }
+        return granted
     }
 
     suspend fun unlockAndSelectBoardTheme(themeId: String, cost: Int): Boolean {

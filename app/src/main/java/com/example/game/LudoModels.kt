@@ -75,7 +75,7 @@ enum class AppThemeMode(
 
 data class GameSettings(
     val soundEnabled: Boolean = true,
-    val musicEnabled: Boolean = true,
+    val musicEnabled: Boolean = false,
     val vibrationEnabled: Boolean = true,
     val defaultPlayerCount: Int = 4,
     val defaultDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
@@ -85,7 +85,9 @@ data class GameSettings(
     val unlockedBoardThemes: Set<String> = setOf("classic_wood"),
     val selectedBoardTheme: String = "classic_wood",
     val ageGateCompleted: Boolean = false,
-    val isOverAgeLimit: Boolean = false
+    val isOverAgeLimit: Boolean = false,
+    val processedMatchIds: Set<String> = emptySet(),
+    val claimedResultBonusMatchIds: Set<String> = emptySet()
 )
 
 data class LudoGameState(
@@ -101,7 +103,9 @@ data class LudoGameState(
     val statusMessage: String = "",
     val turnCount: Int = 1,
     val captureCount: Int = 0,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val matchId: String = "",
+    val skipsRemaining: Int = 2
 ) {
     val currentPlayer: PlayerState
         get() = players[currentPlayerIndex]

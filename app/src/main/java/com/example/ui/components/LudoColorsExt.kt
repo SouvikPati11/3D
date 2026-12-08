@@ -188,7 +188,7 @@ fun MiniBoardPreview(
 
         drawRoundRect(
             brush = Brush.linearGradient(
-                colors = listOf(BoardWoodLight, BoardWoodMid, BoardWoodDark),
+                colors = listOf(themeColors.boardFrameLight, themeColors.boardFrameMid, themeColors.boardFrameDark),
                 start = Offset(left, top),
                 end = Offset(left + boardSize, top + boardSize)
             ),
@@ -204,17 +204,17 @@ fun MiniBoardPreview(
         val iTop = top + pad
 
         drawRoundRect(
-            color = BoardCream,
+            color = themeColors.boardSurface,
             topLeft = Offset(iLeft, iTop),
             size = Size(inner, inner),
             cornerRadius = CornerRadius(inner * 0.05f)
         )
 
         val corners = listOf(
-            PlayerColor.RED to Offset(iLeft, iTop),
-            PlayerColor.GREEN to Offset(iLeft + 9f * iCell, iTop),
-            PlayerColor.YELLOW to Offset(iLeft + 9f * iCell, iTop + 9f * iCell),
-            PlayerColor.BLUE to Offset(iLeft, iTop + 9f * iCell)
+            PlayerColor.GREEN to Offset(iLeft, iTop),
+            PlayerColor.YELLOW to Offset(iLeft + 9f * iCell, iTop),
+            PlayerColor.BLUE to Offset(iLeft + 9f * iCell, iTop + 9f * iCell),
+            PlayerColor.RED to Offset(iLeft, iTop + 9f * iCell)
         )
 
         corners.forEach { (color, pos) ->
@@ -260,10 +260,10 @@ fun MiniBoardPreview(
         fun triColor(color: PlayerColor): Color =
             if (color in activeColors) color.palette().base else themeColors.inactiveBaseFill
 
-        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cx, cy); lineTo(cLeft, cBottom); close() }, triColor(PlayerColor.RED))
-        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cRight, cTop); lineTo(cx, cy); close() }, triColor(PlayerColor.GREEN))
-        drawPath(Path().apply { moveTo(cRight, cTop); lineTo(cRight, cBottom); lineTo(cx, cy); close() }, triColor(PlayerColor.YELLOW))
-        drawPath(Path().apply { moveTo(cLeft, cBottom); lineTo(cx, cy); lineTo(cRight, cBottom); close() }, triColor(PlayerColor.BLUE))
+        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cx, cy); lineTo(cLeft, cBottom); close() }, triColor(PlayerColor.GREEN))
+        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cRight, cTop); lineTo(cx, cy); close() }, triColor(PlayerColor.YELLOW))
+        drawPath(Path().apply { moveTo(cRight, cTop); lineTo(cRight, cBottom); lineTo(cx, cy); close() }, triColor(PlayerColor.BLUE))
+        drawPath(Path().apply { moveTo(cLeft, cBottom); lineTo(cx, cy); lineTo(cRight, cBottom); close() }, triColor(PlayerColor.RED))
 
         drawCircle(
             color = GoldAccent,

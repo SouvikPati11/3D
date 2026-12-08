@@ -169,6 +169,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
 
+                val preState = _uiState.value.gameState ?: return@launch
                 val rolled = SnakesAndLaddersEngine.rollDice()
                 val shuffleDelays = longArrayOf(36L, 44L, 52L, 62L, 74L, 88L)
                 var lastPreview = _uiState.value.rollingFacePreview
@@ -179,16 +180,23 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { it.copy(rollingFacePreview = next) }
                     delay(stepDelay)
                 }
-                _uiState.update { it.copy(rollingFacePreview = rolled, isDiceRolling = false) }
 
-                val preState = _uiState.value.gameState ?: return@launch
                 val result = SnakesAndLaddersEngine.executeRoll(preState, rolled)
                 val outcome = result.outcome
 
+                // Commit exact rolled diceValue atomically when stopping dice animation
+                _uiState.update {
+                    it.copy(
+                        rollingFacePreview = rolled,
+                        isDiceRolling = false,
+                        gameState = preState.copy(
+                            diceValue = rolled,
+                            turnPhase = if (outcome.overshootBlocked) SnakesTurnPhase.ROLLING_DICE else SnakesTurnPhase.ANIMATING_MOVE
+                        )
+                    )
+                }
+
                 if (!outcome.overshootBlocked) {
-                    _uiState.update {
-                        it.copy(gameState = preState.copy(turnPhase = SnakesTurnPhase.ANIMATING_MOVE))
-                    }
                     // Step-by-step walk along numbered squares
                     val walkStart = outcome.fromSquare
                     for (sq in walkStart until outcome.landedSquare) {

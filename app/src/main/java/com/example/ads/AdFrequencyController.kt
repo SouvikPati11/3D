@@ -1,7 +1,7 @@
 package com.example.ads
 
 object AdConstants {
-    const val UNITY_GAME_ID = "800494671"
+    const val UNITY_GAME_ID = "800494708"
     const val BANNER_PLACEMENT_ID = "BP_Banner_Android"
     const val INTERSTITIAL_PLACEMENT_ID = "BP_Interstitial_Android"
     const val REWARDED_PLACEMENT_ID = "BP_Rewarded_Android"

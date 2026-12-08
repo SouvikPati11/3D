@@ -46,17 +46,23 @@ object LudoRoutes {
     const val GAME = "game"
     const val SNAKES_SETUP = "snakes_setup"
     const val SNAKES_GAME = "snakes_game"
-    const val RESULT = "result/{mode}/{color}/{name}/{turns}/{secondary}"
+    const val RESULT =
+        "result/{mode}/{color}/{name}/{turns}/{secondary}?matchId={matchId}&humanWon={humanWon}&coinDelta={coinDelta}"
 
     fun resultRoute(
         mode: ResultGameMode,
         color: PlayerColor,
         name: String,
         turns: Int,
-        secondaryStat: Int
+        secondaryStat: Int,
+        matchId: String = "",
+        humanWon: Boolean = false,
+        coinDelta: Int = Int.MIN_VALUE
     ): String {
         val encodedName = Uri.encode(name)
-        return "result/${mode.name}/${color.name}/$encodedName/$turns/$secondaryStat"
+        val encodedMatchId = Uri.encode(matchId)
+        return "result/${mode.name}/${color.name}/$encodedName/$turns/$secondaryStat" +
+            "?matchId=$encodedMatchId&humanWon=$humanWon&coinDelta=$coinDelta"
     }
 }
 
@@ -152,6 +158,7 @@ fun LudoNavGraph(
                     viewModel.unlockOrSelectBoardTheme(id, cost)
                 },
                 rewardStatusMessage = adsUiState.statusNotice,
+                isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
                 onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
             )
         }
@@ -206,14 +213,39 @@ fun LudoNavGraph(
                 onToggleMusic = { viewModel.toggleMusic() },
                 onToggleVibration = { viewModel.toggleVibration() },
                 onThemeModeChange = { viewModel.updateThemeMode(it) },
+                isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
+                onSkipTurnWithAd = { viewModel.skipHumanTurnWithAd(activity) },
                 onExitToHome = {
                     viewModel.exitMatchToHome()
                     navController.popBackStack(LudoRoutes.HOME, inclusive = false)
                 },
                 onMatchFinished = { winnerColor, winnerName, turns, captures ->
                     val mode = if (isLocal) ResultGameMode.LUDO_LOCAL else ResultGameMode.LUDO_AI
+                    val currentState = matchUiState.gameState
+                    val matchId = currentState?.matchId?.takeIf { it.isNotBlank() }
+                        ?: matchUiState.lastCompletedMatchId
+                    val humanWon = if (!isLocal) {
+                        currentState?.players?.any { it.isHuman && it.color == winnerColor }
+                            ?: matchUiState.lastHumanWon
+                    } else {
+                        false
+                    }
+                    val coinDelta = if (!isLocal) {
+                        matchUiState.lastSettledCoinDelta ?: Int.MIN_VALUE
+                    } else {
+                        Int.MIN_VALUE
+                    }
                     navController.navigate(
-                        LudoRoutes.resultRoute(mode, winnerColor, winnerName, turns, captures)
+                        LudoRoutes.resultRoute(
+                            mode = mode,
+                            color = winnerColor,
+                            name = winnerName,
+                            turns = turns,
+                            secondaryStat = captures,
+                            matchId = matchId,
+                            humanWon = humanWon,
+                            coinDelta = coinDelta
+                        )
                     ) {
                         popUpTo(LudoRoutes.GAME) { inclusive = true }
                         launchSingleTop = true
@@ -278,7 +310,10 @@ fun LudoNavGraph(
                 navArgument("color") { type = NavType.StringType },
                 navArgument("name") { type = NavType.StringType },
                 navArgument("turns") { type = NavType.IntType },
-                navArgument("secondary") { type = NavType.IntType }
+                navArgument("secondary") { type = NavType.IntType },
+                navArgument("matchId") { type = NavType.StringType; defaultValue = "" },
+                navArgument("humanWon") { type = NavType.BoolType; defaultValue = false },
+                navArgument("coinDelta") { type = NavType.IntType; defaultValue = Int.MIN_VALUE }
             )
         ) { backStackEntry ->
             val modeStr = backStackEntry.arguments?.getString("mode") ?: ResultGameMode.LUDO_AI.name
@@ -288,6 +323,16 @@ fun LudoNavGraph(
             val winnerName = backStackEntry.arguments?.getString("name") ?: winnerColor.displayName
             val turns = backStackEntry.arguments?.getInt("turns") ?: 0
             val secondaryStat = backStackEntry.arguments?.getInt("secondary") ?: 0
+            val matchId = backStackEntry.arguments?.getString("matchId").orEmpty()
+            val humanWon = backStackEntry.arguments?.getBoolean("humanWon") ?: false
+            val rawCoinDelta = backStackEntry.arguments?.getInt("coinDelta") ?: Int.MIN_VALUE
+            val coinDelta = rawCoinDelta.takeIf { it != Int.MIN_VALUE }
+
+            val isComputerLoss = mode == ResultGameMode.LUDO_AI && !humanWon
+            val canWatchWinnerBonus = mode == ResultGameMode.LUDO_AI &&
+                humanWon &&
+                matchId.isNotBlank() &&
+                matchId !in settings.claimedResultBonusMatchIds
 
             GameResultScreen(
                 winnerColor = winnerColor,
@@ -297,13 +342,14 @@ fun LudoNavGraph(
                 secondaryStatLabel = if (mode == ResultGameMode.SNAKES_AND_LADDERS) "Ladders" else "Captures",
                 coinsBalance = settings.coinsBalance,
                 rewardStatusMessage = adsUiState.statusNotice,
-                onWatchRewardedAd = {
-                    viewModel.watchRewardedAd(
-                        activity = activity,
-                        contextTag = "result_${mode.name.lowercase()}",
-                        onStatusMessage = {}
-                    )
+                onWatchRewardedAd = if (canWatchWinnerBonus) {
+                    { viewModel.watchWinnerBonusAd(activity = activity, matchId = matchId) }
+                } else {
+                    null
                 },
+                isHumanLossAgainstComputer = isComputerLoss,
+                coinDelta = coinDelta,
+                isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
                 onPlayAgain = {
                     viewModel.maybeShowInterstitialAtBreak(activity) {
                         when (mode) {

@@ -21,6 +21,13 @@ class MainActivity : ComponentActivity() {
     private val ludoViewModel: LudoViewModel by viewModels()
     private val snakesViewModel: SnakesViewModel by viewModels()
 
+    override fun getSystemService(name: String): Any? {
+        if (AdServicesGuard.shouldSuppressMeasurementService(this, name)) {
+            return null
+        }
+        return AdServicesGuard.filterReturnedService(this, super.getSystemService(name))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -56,7 +63,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            LudoMaster3DTheme(themeMode = settings.themeMode) {
+            LudoMaster3DTheme(
+                themeMode = settings.themeMode,
+                boardThemeId = settings.selectedBoardTheme
+            ) {
                 LudoNavGraph(
                     viewModel = ludoViewModel,
                     snakesViewModel = snakesViewModel

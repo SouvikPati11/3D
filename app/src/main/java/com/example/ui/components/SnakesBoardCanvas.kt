@@ -27,9 +27,6 @@ import com.example.game.BoardPoint
 import com.example.game.PlayerColor
 import com.example.game.SnakesAndLaddersEngine
 import com.example.game.SnakesGameState
-import com.example.ui.theme.BoardWoodDark
-import com.example.ui.theme.BoardWoodLight
-import com.example.ui.theme.BoardWoodMid
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.SnakesAnimatedToken
@@ -94,7 +91,7 @@ fun SnakesBoardCanvas(
         )
         drawRoundRect(
             brush = Brush.linearGradient(
-                colors = listOf(BoardWoodLight, BoardWoodMid, BoardWoodDark),
+                colors = listOf(themeColors.boardFrameLight, themeColors.boardFrameMid, themeColors.boardFrameDark),
                 start = Offset(left, top),
                 end = Offset(left + boardSize, top + boardSize)
             ),
@@ -110,7 +107,7 @@ fun SnakesBoardCanvas(
         val cell = innerSize / 10f
 
         drawRoundRect(
-            color = Color(0xFFFFFAF0),
+            color = themeColors.boardSurfaceHighlight,
             topLeft = Offset(iLeft, iTop),
             size = Size(innerSize, innerSize),
             cornerRadius = CornerRadius(cell * 0.18f)
@@ -139,7 +136,7 @@ fun SnakesBoardCanvas(
                 size = Size(cell, cell)
             )
             drawRect(
-                color = Color(0xFFD6CBB8),
+                color = themeColors.boardTileBorder.copy(alpha = 0.85f),
                 topLeft = Offset(tileLeft, tileTop),
                 size = Size(cell, cell),
                 style = Stroke(width = cell * 0.03f)

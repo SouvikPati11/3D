@@ -83,7 +83,7 @@ fun Dice3DView(
     val settleBounce = remember { Animatable(1f) }
     val landFlash = remember { Animatable(0f) }
 
-    LaunchedEffect(isRolling, faceValue) {
+    LaunchedEffect(isRolling) {
         if (isRolling) {
             wasRolling = true
             landFlash.snapTo(0f)
@@ -95,11 +95,6 @@ fun Dice3DView(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.42f, stiffness = 460f)
             )
-        }
-    }
-
-    LaunchedEffect(isRolling) {
-        if (!isRolling) {
             landFlash.snapTo(1f)
             landFlash.animateTo(0f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
         }

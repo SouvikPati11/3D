@@ -77,7 +77,10 @@ data class MatchUiState(
     val isDiceRolling: Boolean = false,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
-    val turnHistory: List<TurnHistoryEntry> = emptyList()
+    val turnHistory: List<TurnHistoryEntry> = emptyList(),
+    val lastCompletedMatchId: String = "",
+    val lastHumanWon: Boolean = false,
+    val lastSettledCoinDelta: Int? = null
 )
 
 class LudoViewModel(application: Application) : AndroidViewModel(application) {
@@ -110,6 +113,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private var aiLoopJob: Job? = null
     private var bannerClearJob: Job? = null
     private var isProcessingAction = false
+
+    internal var diceRoller: () -> Int = { Random.nextInt(1, 7) }
 
     init {
         viewModelScope.launch {
@@ -222,6 +227,76 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             },
             onStatusMessage = onStatusMessage
         )
+    }
+
+    fun watchWinnerBonusAd(
+        activity: Activity?,
+        matchId: String,
+        onStatusMessage: (String) -> Unit = {}
+    ) {
+        UnityAdsManager.showRewardedActionAd(
+            activity = activity,
+            contextTag = "winner_bonus_coins",
+            successNotice = "Bonus +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} Coins earned!",
+            incompleteNotice = "Watch the full ad to claim +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} bonus coins.",
+            onCompletedVerified = {
+                viewModelScope.launch {
+                    dataStore.claimResultBonusForMatch(
+                        matchId = matchId,
+                        bonusCoins = com.example.ads.AdConstants.REWARDED_COINS_AMOUNT
+                    )
+                }
+            },
+            onStatusMessage = onStatusMessage
+        )
+    }
+
+    fun skipHumanTurnWithAd(activity: Activity?) {
+        val current = _matchUiState.value.gameState ?: return
+        if (current.isLocalMultiplayer || current.winner != null || current.isPaused) return
+        if (!current.currentPlayer.isHuman || current.skipsRemaining <= 0) return
+        if (isProcessingAction || _matchUiState.value.isDiceRolling) return
+        if (current.turnPhase != TurnPhase.AWAITING_ROLL && current.turnPhase != TurnPhase.AWAITING_TOKEN_SELECTION) return
+
+        UnityAdsManager.showRewardedActionAd(
+            activity = activity,
+            contextTag = "skip_turn",
+            successNotice = "Turn skipped!",
+            incompleteNotice = "Watch the full ad to skip your turn.",
+            onCompletedVerified = { applyVerifiedSkipTurn() },
+            onStatusMessage = { msg -> showEventBanner(msg) }
+        )
+    }
+
+    internal fun applyVerifiedSkipTurn(): Boolean {
+        val latest = _matchUiState.value.gameState ?: return false
+        if (latest.isLocalMultiplayer || latest.winner != null || !latest.currentPlayer.isHuman || latest.skipsRemaining <= 0) {
+            return false
+        }
+        val skippedPlayer = latest.currentPlayer
+        val nextState = LudoRulesEngine.skipHumanTurn(latest)
+        val entry = TurnHistoryEntry(
+            id = nextHistoryId(),
+            turnNumber = latest.turnCount,
+            playerColor = skippedPlayer.color,
+            playerName = skippedPlayer.name,
+            diceValue = latest.diceValue,
+            summary = "Skipped turn via Rewarded Ad (${nextState.skipsRemaining} left)"
+        )
+        _matchUiState.update {
+            it.copy(
+                gameState = nextState,
+                isDiceRolling = false,
+                animatedToken = null,
+                turnHistory = (listOf(entry) + it.turnHistory).take(30)
+            )
+        }
+        showEventBanner("${skippedPlayer.name} skipped! (${nextState.skipsRemaining} left)")
+        viewModelScope.launch {
+            dataStore.saveGameState(nextState)
+        }
+        scheduleAiTurnIfNeeded()
+        return true
     }
 
     fun recordMatchCompletedForAds() {
@@ -438,19 +513,19 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun performDiceRollAndAdvance() {
-        val initialState = _matchUiState.value.gameState ?: return
-        if (initialState.turnPhase != TurnPhase.AWAITING_ROLL) return
+        val baseState = _matchUiState.value.gameState ?: return
+        if (baseState.turnPhase != TurnPhase.AWAITING_ROLL) return
         isProcessingAction = true
         try {
             soundPlayer.playDiceRoll()
+            val rolled = diceRoller().coerceIn(1, 6)
             _matchUiState.update {
                 it.copy(
                     isDiceRolling = true,
-                    gameState = it.gameState?.copy(turnPhase = TurnPhase.ROLLING_DICE)
+                    gameState = baseState.copy(turnPhase = TurnPhase.ROLLING_DICE)
                 )
             }
 
-            val rolled = Random.nextInt(1, 7)
             val shuffleDelays = longArrayOf(36L, 42L, 48L, 56L, 66L, 78L, 92L)
             var lastPreview = _matchUiState.value.rollingFacePreview
             for (stepDelay in shuffleDelays) {
@@ -463,13 +538,19 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 delay(stepDelay)
             }
 
-            _matchUiState.update { it.copy(rollingFacePreview = rolled, isDiceRolling = false) }
-
-            val baseState = _matchUiState.value.gameState ?: return
             val rollingPlayer = baseState.currentPlayer
-            when (val eval = LudoRulesEngine.evaluateDiceRoll(baseState, rolled)) {
+            val eval = LudoRulesEngine.evaluateDiceRoll(baseState, rolled)
+
+            when (eval) {
                 is DiceEvaluation.ValidMovesAvailable -> {
-                    _matchUiState.update { it.copy(gameState = eval.nextState) }
+                    // Atomic commit: preview, stopped flag, and evaluated gameState.diceValue all match identically
+                    _matchUiState.update {
+                        it.copy(
+                            rollingFacePreview = rolled,
+                            isDiceRolling = false,
+                            gameState = eval.nextState
+                        )
+                    }
                     dataStore.saveGameState(eval.nextState)
                 }
                 is DiceEvaluation.TurnForfeitedTripleSix -> {
@@ -484,6 +565,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     _matchUiState.update {
                         it.copy(
+                            rollingFacePreview = rolled,
+                            isDiceRolling = false,
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
@@ -503,6 +586,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                     _matchUiState.update {
                         it.copy(
+                            rollingFacePreview = rolled,
+                            isDiceRolling = false,
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
@@ -564,6 +649,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val result = LudoRulesEngine.executeMove(stateBeforeMove, tokenId)
             val outcome = result.outcome
 
+            var settledDelta: Int? = null
+            var humanWonMatch = false
             if (outcome.capturedTokens.isNotEmpty()) {
                 soundPlayer.playCapture()
                 val burstPt = LudoBoardGeometry.getBoardPoint(
@@ -585,6 +672,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 soundPlayer.playVictory()
                 showEventBanner(outcome.bannerMessage)
                 recordMatchCompletedForAds()
+                if (!result.nextState.isLocalMultiplayer) {
+                    humanWonMatch = result.nextState.players.any {
+                        it.isHuman && it.color == result.nextState.winner
+                    }
+                    settledDelta = dataStore.settleComputerMatchOutcome(
+                        matchId = result.nextState.matchId,
+                        humanWon = humanWonMatch
+                    )
+                }
             } else if (outcome.reachedHome) {
                 soundPlayer.playHomeReached()
                 showEventBanner(outcome.bannerMessage)
@@ -620,7 +716,10 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     gameState = result.nextState,
                     animatedToken = null,
-                    turnHistory = (listOf(historyEntry) + it.turnHistory).take(30)
+                    turnHistory = (listOf(historyEntry) + it.turnHistory).take(30),
+                    lastCompletedMatchId = if (outcome.wonMatch) result.nextState.matchId else it.lastCompletedMatchId,
+                    lastHumanWon = if (outcome.wonMatch) humanWonMatch else it.lastHumanWon,
+                    lastSettledCoinDelta = if (outcome.wonMatch) settledDelta else it.lastSettledCoinDelta
                 )
             }
             dataStore.saveGameState(result.nextState)

@@ -90,6 +90,9 @@ fun GameResultScreen(
     coinsBalance: Int = 0,
     rewardStatusMessage: String? = null,
     onWatchRewardedAd: (() -> Unit)? = null,
+    isHumanLossAgainstComputer: Boolean = false,
+    coinDelta: Int? = null,
+    isRewardedAdBusy: Boolean = false,
     showBannerAd: Boolean = true
 ) {
     val themeColors = LudoTheme.colors
@@ -197,16 +200,20 @@ fun GameResultScreen(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
-                    text = "VICTORY!",
+                    text = if (isHumanLossAgainstComputer) "DEFEAT" else "VICTORY!",
                     style = MaterialTheme.typography.displayLarge,
-                    color = themeColors.accentText,
+                    color = if (isHumanLossAgainstComputer) LudoRedLight else themeColors.accentText,
                     textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "$winnerName Wins the Match!",
+                    text = if (isHumanLossAgainstComputer) {
+                        "$winnerName Won This Match"
+                    } else {
+                        "$winnerName Wins the Match!"
+                    },
                     style = MaterialTheme.typography.headlineMedium,
                     color = themeColors.textPrimary,
                     textAlign = TextAlign.Center
@@ -233,10 +240,56 @@ fun GameResultScreen(
                     }
                 }
 
+                if (coinDelta != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (coinDelta >= 0) LudoGreen.copy(alpha = 0.6f) else themeColors.cardBorder
+                        ),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (coinDelta >= 0) {
+                                LudoGreen.copy(alpha = if (themeColors.isDark) 0.16f else 0.10f)
+                            } else {
+                                themeColors.cardSurface
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("result_coin_summary")
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    coinDelta > 0 -> "+$coinDelta Coins Earned!"
+                                    coinDelta < 0 -> "$coinDelta Coins • Balance Protected (>= 0)"
+                                    else -> "0 Coins Lost • Zero-Coin Protection Active"
+                                },
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (coinDelta >= 0) LudoGreen else themeColors.textPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Total Balance: $coinsBalance Coins",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = themeColors.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
                 if (onWatchRewardedAd != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     LudoGameButton(
                         onClick = onWatchRewardedAd,
+                        enabled = !isRewardedAdBusy,
                         containerColor = LudoGreen,
                         contentColor = Color.White,
                         borderColor = LudoGreen.copy(alpha = 0.85f),
@@ -248,7 +301,11 @@ fun GameResultScreen(
                         Icon(imageVector = Icons.Filled.CardGiftcard, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Watch Ad • Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins",
+                            text = if (isRewardedAdBusy) {
+                                "Loading Rewarded Ad..."
+                            } else {
+                                "Watch Ad & Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins"
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }

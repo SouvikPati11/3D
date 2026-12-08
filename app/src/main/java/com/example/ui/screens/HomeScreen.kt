@@ -39,8 +39,7 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Stairs
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -72,6 +71,7 @@ import com.example.game.GameSettings
 import com.example.game.LudoGameState
 import com.example.game.SnakesGameState
 import com.example.ui.components.LudoGameButton
+import com.example.ui.components.SnakesAndLaddersIcon
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.IvoryText
 import com.example.ui.theme.LudoBlue
@@ -80,12 +80,13 @@ import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellowDark
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun HomeScreen(
     settings: GameSettings,
     savedGame: LudoGameState?,
     onPlayGameClick: () -> Unit,
-    onSelectPlayersClick: () -> Unit,
+    onSelectPlayersClick: () -> Unit = {},
     onResumeMatchClick: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleVibration: () -> Unit,
@@ -101,6 +102,7 @@ fun HomeScreen(
     onWatchRewardedAd: () -> Unit = {},
     onSelectOrUnlockCosmetic: (String, Int) -> Unit = { _, _ -> },
     rewardStatusMessage: String? = null,
+    isRewardedAdBusy: Boolean = false,
     showBannerAd: Boolean = true
 ) {
     var activeModal by remember { mutableStateOf(HomeModal.NONE) }
@@ -293,7 +295,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                 }
 
-                // Game Mode 1: Play vs AI (Primary CTA)
+                // Game Mode 1: Play Computer (Primary CTA)
                 LudoGameButton(
                     onClick = {
                         onButtonTapSound()
@@ -305,9 +307,9 @@ fun HomeScreen(
                         .testTag("play_game_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.SmartToy,
+                        imageVector = Icons.Filled.SportsEsports,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -333,32 +335,22 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Game Mode 3: Snakes & Ladders
+                // Game Mode 3: Snakes & Ladders (custom Snake + Ladder vector icon)
                 HomeMenuRowCard(
                     title = stringResource(id = R.string.snakes_and_ladders),
                     subtitle = "2–4 Players • Classic 1–100 Adventure",
-                    icon = Icons.Filled.Stairs,
+                    iconContent = {
+                        SnakesAndLaddersIcon(
+                            modifier = Modifier.size(28.dp),
+                            iconDescription = "Snakes and Ladders"
+                        )
+                    },
                     accentColor = LudoGreen,
                     onClick = {
                         onButtonTapSound()
                         onSnakesAndLaddersClick()
                     },
                     modifier = Modifier.testTag("snakes_ladders_button")
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // AI Match Setup Quick Row
-                HomeMenuRowCard(
-                    title = stringResource(id = R.string.select_players),
-                    subtitle = "${settings.defaultPlayerCount} Players • ${settings.defaultDifficulty.displayName} AI • Color Picker",
-                    icon = Icons.Filled.PlayArrow,
-                    accentColor = themeColors.accentText,
-                    onClick = {
-                        onButtonTapSound()
-                        onSelectPlayersClick()
-                    },
-                    modifier = Modifier.testTag("select_players_button")
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -474,7 +466,8 @@ fun HomeScreen(
         onPrivacyModeChange = onPrivacyModeChange,
         onWatchRewardedAd = onWatchRewardedAd,
         onSelectOrUnlockCosmetic = onSelectOrUnlockCosmetic,
-        onButtonTapSound = onButtonTapSound
+        onButtonTapSound = onButtonTapSound,
+        isRewardedAdBusy = isRewardedAdBusy
     )
 }
 
@@ -560,10 +553,11 @@ private fun ResumeMatchBannerCard(
 private fun HomeMenuRowCard(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: ImageVector? = null,
     accentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconContent: (@Composable () -> Unit)? = null
 ) {
     val themeColors = LudoTheme.colors
     Card(
@@ -589,7 +583,11 @@ private fun HomeMenuRowCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(accentColor.copy(alpha = if (themeColors.isDark) 0.20f else 0.14f))
             ) {
-                Icon(imageVector = icon, contentDescription = null, tint = accentColor)
+                if (iconContent != null) {
+                    iconContent()
+                } else if (icon != null) {
+                    Icon(imageVector = icon, contentDescription = null, tint = accentColor)
+                }
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {

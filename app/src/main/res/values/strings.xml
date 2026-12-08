@@ -2,11 +2,11 @@
 <resources>
     <string name="app_name">Ludo Master 3D</string>
     <string name="tagline">Classic Tabletop Strategy, Reimagined</string>
-    <string name="play_game">Play vs AI</string>
+    <string name="play_game">Play Computer</string>
     <string name="local_multiplayer">Local Multiplayer</string>
     <string name="snakes_and_ladders">Snakes &amp; Ladders</string>
     <string name="resume_game">Resume Match</string>
-    <string name="select_players">AI Match Setup</string>
+    <string name="select_players">Computer Match Setup</string>
     <string name="game_settings">Game Settings</string>
     <string name="sound_settings">Audio &amp; Haptics</string>
     <string name="how_to_play">How to Play</string>
@@ -21,7 +21,7 @@
     <string name="sound_effects">Sound Effects</string>
     <string name="background_music">Background Music</string>
     <string name="vibration_feedback">Vibration Feedback</string>
-    <string name="offline_badge">Ludo AI • Local Multiplayer • Snakes &amp; Ladders</string>
+    <string name="offline_badge">Play Computer • Local Multiplayer • Snakes &amp; Ladders</string>
     <string name="theme_appearance">Theme Appearance</string>
     <string name="turn_history">Turn History</string>
 </resources>

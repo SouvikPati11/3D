@@ -23,6 +23,8 @@ data class MoveExecutionResult(
 
 object LudoRulesEngine {
 
+    const val MAX_SKIPS_PER_MATCH = 2
+
     fun createNewGame(
         playerCount: Int,
         humanColor: PlayerColor,
@@ -55,7 +57,9 @@ object LudoRulesEngine {
             statusMessage = "${players.first().name}'s turn — Roll the dice!",
             turnCount = 1,
             captureCount = 0,
-            isPaused = false
+            isPaused = false,
+            matchId = java.util.UUID.randomUUID().toString(),
+            skipsRemaining = MAX_SKIPS_PER_MATCH
         )
     }
 
@@ -93,7 +97,29 @@ object LudoRulesEngine {
             statusMessage = "${players.first().name}'s turn — Roll the dice!",
             turnCount = 1,
             captureCount = 0,
-            isPaused = false
+            isPaused = false,
+            matchId = java.util.UUID.randomUUID().toString(),
+            skipsRemaining = 0
+        )
+    }
+
+    fun skipHumanTurn(state: LudoGameState): LudoGameState {
+        require(!state.isLocalMultiplayer) { "Skip Turn is only supported in Computer Ludo." }
+        require(state.winner == null) { "Cannot skip turn after match has finished." }
+        val activePlayer = state.currentPlayer
+        require(activePlayer.isHuman) { "Skip Turn is only available on the human player's turn." }
+        require(state.skipsRemaining > 0) { "No skips remaining for this match." }
+
+        val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+        val nextPlayer = state.players[nextIdx]
+        return state.copy(
+            currentPlayerIndex = nextIdx,
+            turnPhase = TurnPhase.AWAITING_ROLL,
+            consecutiveSixes = 0,
+            validTokenIds = emptyList(),
+            turnCount = state.turnCount + 1,
+            skipsRemaining = state.skipsRemaining - 1,
+            statusMessage = "${activePlayer.name} skipped turn — ${nextPlayer.name}'s turn!"
         )
     }
 

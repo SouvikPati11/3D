@@ -11,34 +11,34 @@ object LudoBoardGeometry {
     const val TRACK_LENGTH = 52
     const val FINISH_PROGRESS = 56
 
-    // 52-cell outer clockwise track starting at Red's start square (col 1, row 6)
+    // 52-cell outer clockwise track starting at Red's start square (col 6, row 13 - Bottom-Left home)
     val OUTER_TRACK: List<GridCoord> = listOf(
-        // 0..4: Red start arm moving right
-        GridCoord(1, 6), GridCoord(2, 6), GridCoord(3, 6), GridCoord(4, 6), GridCoord(5, 6),
-        // 5..10: Moving up left side of top arm
-        GridCoord(6, 5), GridCoord(6, 4), GridCoord(6, 3), GridCoord(6, 2), GridCoord(6, 1), GridCoord(6, 0),
-        // 11: Top center entry before Green home stretch
-        GridCoord(7, 0),
-        // 12..17: Moving down right side of top arm (Green start at 13)
-        GridCoord(8, 0), GridCoord(8, 1), GridCoord(8, 2), GridCoord(8, 3), GridCoord(8, 4), GridCoord(8, 5),
-        // 18..23: Moving right top side of right arm
-        GridCoord(9, 6), GridCoord(10, 6), GridCoord(11, 6), GridCoord(12, 6), GridCoord(13, 6), GridCoord(14, 6),
-        // 24: Right center entry before Yellow home stretch
-        GridCoord(14, 7),
-        // 25..30: Moving left bottom side of right arm (Yellow start at 26)
-        GridCoord(14, 8), GridCoord(13, 8), GridCoord(12, 8), GridCoord(11, 8), GridCoord(10, 8), GridCoord(9, 8),
-        // 31..36: Moving down right side of bottom arm
-        GridCoord(8, 9), GridCoord(8, 10), GridCoord(8, 11), GridCoord(8, 12), GridCoord(8, 13), GridCoord(8, 14),
-        // 37: Bottom center entry before Blue home stretch
-        GridCoord(7, 14),
-        // 38..43: Moving up left side of bottom arm (Blue start at 39)
-        GridCoord(6, 14), GridCoord(6, 13), GridCoord(6, 12), GridCoord(6, 11), GridCoord(6, 10), GridCoord(6, 9),
-        // 44..49: Moving left bottom side of left arm
+        // 0..4: Red start arm moving up
+        GridCoord(6, 13), GridCoord(6, 12), GridCoord(6, 11), GridCoord(6, 10), GridCoord(6, 9),
+        // 5..10: Moving left along bottom side of left arm
         GridCoord(5, 8), GridCoord(4, 8), GridCoord(3, 8), GridCoord(2, 8), GridCoord(1, 8), GridCoord(0, 8),
-        // 50: Left center entry before Red home stretch
+        // 11: Left center entry before Green home stretch
         GridCoord(0, 7),
-        // 51: Top-left corner square before Red start
-        GridCoord(0, 6)
+        // 12..17: Moving right along top side of left arm (Green start at 13)
+        GridCoord(0, 6), GridCoord(1, 6), GridCoord(2, 6), GridCoord(3, 6), GridCoord(4, 6), GridCoord(5, 6),
+        // 18..23: Moving up along left side of top arm
+        GridCoord(6, 5), GridCoord(6, 4), GridCoord(6, 3), GridCoord(6, 2), GridCoord(6, 1), GridCoord(6, 0),
+        // 24: Top center entry before Yellow home stretch
+        GridCoord(7, 0),
+        // 25..30: Moving down along right side of top arm (Yellow start at 26)
+        GridCoord(8, 0), GridCoord(8, 1), GridCoord(8, 2), GridCoord(8, 3), GridCoord(8, 4), GridCoord(8, 5),
+        // 31..36: Moving right along top side of right arm
+        GridCoord(9, 6), GridCoord(10, 6), GridCoord(11, 6), GridCoord(12, 6), GridCoord(13, 6), GridCoord(14, 6),
+        // 37: Right center entry before Blue home stretch
+        GridCoord(14, 7),
+        // 38..43: Moving left along bottom side of right arm (Blue start at 39)
+        GridCoord(14, 8), GridCoord(13, 8), GridCoord(12, 8), GridCoord(11, 8), GridCoord(10, 8), GridCoord(9, 8),
+        // 44..49: Moving down along right side of bottom arm
+        GridCoord(8, 9), GridCoord(8, 10), GridCoord(8, 11), GridCoord(8, 12), GridCoord(8, 13), GridCoord(8, 14),
+        // 50: Bottom center entry before Red home stretch
+        GridCoord(7, 14),
+        // 51: Bottom-left corner square before Red start
+        GridCoord(6, 14)
     )
 
     val START_TRACK_INDICES: Set<Int> = setOf(0, 13, 26, 39)
@@ -48,56 +48,56 @@ object LudoBoardGeometry {
     // 5 colored home-stretch cells for progress 51..55
     val HOME_STRETCH_COORDS: Map<PlayerColor, List<GridCoord>> = mapOf(
         PlayerColor.RED to listOf(
-            GridCoord(1, 7), GridCoord(2, 7), GridCoord(3, 7), GridCoord(4, 7), GridCoord(5, 7)
+            GridCoord(7, 13), GridCoord(7, 12), GridCoord(7, 11), GridCoord(7, 10), GridCoord(7, 9)
         ),
         PlayerColor.GREEN to listOf(
-            GridCoord(7, 1), GridCoord(7, 2), GridCoord(7, 3), GridCoord(7, 4), GridCoord(7, 5)
+            GridCoord(1, 7), GridCoord(2, 7), GridCoord(3, 7), GridCoord(4, 7), GridCoord(5, 7)
         ),
         PlayerColor.YELLOW to listOf(
-            GridCoord(13, 7), GridCoord(12, 7), GridCoord(11, 7), GridCoord(10, 7), GridCoord(9, 7)
+            GridCoord(7, 1), GridCoord(7, 2), GridCoord(7, 3), GridCoord(7, 4), GridCoord(7, 5)
         ),
         PlayerColor.BLUE to listOf(
-            GridCoord(7, 13), GridCoord(7, 12), GridCoord(7, 11), GridCoord(7, 10), GridCoord(7, 9)
+            GridCoord(13, 7), GridCoord(12, 7), GridCoord(11, 7), GridCoord(10, 7), GridCoord(9, 7)
         )
     )
 
     // 4 token dock slots inside each 6x6 home yard (15x15 grid coordinates)
     val HOME_BASE_SLOTS: Map<PlayerColor, List<BoardPoint>> = mapOf(
         PlayerColor.RED to listOf(
-            BoardPoint(2.0f, 2.0f), BoardPoint(4.0f, 2.0f),
-            BoardPoint(2.0f, 4.0f), BoardPoint(4.0f, 4.0f)
+            BoardPoint(2.0f, 13.0f), BoardPoint(2.0f, 11.0f),
+            BoardPoint(4.0f, 13.0f), BoardPoint(4.0f, 11.0f)
         ),
         PlayerColor.GREEN to listOf(
-            BoardPoint(11.0f, 2.0f), BoardPoint(13.0f, 2.0f),
-            BoardPoint(11.0f, 4.0f), BoardPoint(13.0f, 4.0f)
+            BoardPoint(2.0f, 4.0f), BoardPoint(2.0f, 2.0f),
+            BoardPoint(4.0f, 4.0f), BoardPoint(4.0f, 2.0f)
         ),
         PlayerColor.YELLOW to listOf(
-            BoardPoint(11.0f, 11.0f), BoardPoint(13.0f, 11.0f),
-            BoardPoint(11.0f, 13.0f), BoardPoint(13.0f, 13.0f)
+            BoardPoint(11.0f, 4.0f), BoardPoint(11.0f, 2.0f),
+            BoardPoint(13.0f, 4.0f), BoardPoint(13.0f, 2.0f)
         ),
         PlayerColor.BLUE to listOf(
-            BoardPoint(2.0f, 11.0f), BoardPoint(4.0f, 11.0f),
-            BoardPoint(2.0f, 13.0f), BoardPoint(4.0f, 13.0f)
+            BoardPoint(11.0f, 13.0f), BoardPoint(11.0f, 11.0f),
+            BoardPoint(13.0f, 13.0f), BoardPoint(13.0f, 11.0f)
         )
     )
 
-    // Neat resting positions inside each player's central finishing triangle
+    // Neat resting positions inside each player's central finishing triangle (non-overlapping with center crown)
     val FINISH_SLOTS: Map<PlayerColor, List<BoardPoint>> = mapOf(
         PlayerColor.RED to listOf(
-            BoardPoint(6.42f, 7.12f), BoardPoint(6.42f, 7.88f),
-            BoardPoint(6.78f, 7.36f), BoardPoint(6.78f, 7.64f)
+            BoardPoint(6.86f, 8.70f), BoardPoint(7.50f, 8.70f),
+            BoardPoint(8.14f, 8.70f), BoardPoint(7.50f, 8.28f)
         ),
         PlayerColor.GREEN to listOf(
-            BoardPoint(7.12f, 6.42f), BoardPoint(7.88f, 6.42f),
-            BoardPoint(7.36f, 6.78f), BoardPoint(7.64f, 6.78f)
+            BoardPoint(6.30f, 8.14f), BoardPoint(6.30f, 7.50f),
+            BoardPoint(6.30f, 6.86f), BoardPoint(6.72f, 7.50f)
         ),
         PlayerColor.YELLOW to listOf(
-            BoardPoint(8.58f, 7.12f), BoardPoint(8.58f, 7.88f),
-            BoardPoint(8.22f, 7.36f), BoardPoint(8.22f, 7.64f)
+            BoardPoint(6.86f, 6.30f), BoardPoint(7.50f, 6.30f),
+            BoardPoint(8.14f, 6.30f), BoardPoint(7.50f, 6.72f)
         ),
         PlayerColor.BLUE to listOf(
-            BoardPoint(7.12f, 8.58f), BoardPoint(7.88f, 8.58f),
-            BoardPoint(7.36f, 8.22f), BoardPoint(7.64f, 8.22f)
+            BoardPoint(8.70f, 8.14f), BoardPoint(8.70f, 7.50f),
+            BoardPoint(8.70f, 6.86f), BoardPoint(8.28f, 7.50f)
         )
     )
 

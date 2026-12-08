@@ -85,7 +85,9 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("select_players_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Play Computer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("select_players_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("snakes_ladders_custom_icon", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("game_settings_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("sound_settings_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("how_to_play_button").performScrollTo().assertIsDisplayed()

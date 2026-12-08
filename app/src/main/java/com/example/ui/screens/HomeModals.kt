@@ -64,14 +64,16 @@ private data class CosmeticBoardThemeItem(
     val id: String,
     val title: String,
     val subtitle: String,
-    val cost: Int
+    val cost: Int,
+    val swatchPrimary: Color,
+    val swatchAccent: Color
 )
 
 private val BOARD_COSMETICS = listOf(
-    CosmeticBoardThemeItem("classic_wood", "Classic Oak", "Default warm polished walnut wood", 0),
-    CosmeticBoardThemeItem("royal_emerald", "Royal Emerald", "Lush emerald tournament crest", 100),
-    CosmeticBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight royal crown finish", 200),
-    CosmeticBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded board badge", 300)
+    CosmeticBoardThemeItem("classic_wood", "Classic Oak", "Warm polished walnut & gold inlay", 0, Color(0xFF7D4E26), Color(0xFFF5B700)),
+    CosmeticBoardThemeItem("royal_emerald", "Royal Emerald", "Lush emerald tournament crest", 100, Color(0xFF1A4F32), Color(0xFF47DF84)),
+    CosmeticBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight royal crown finish", 200, Color(0xFF22376E), Color(0xFF69B2FF)),
+    CosmeticBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded board badge", 300, Color(0xFF835B14), Color(0xFFFFCF4D))
 )
 
 @Composable
@@ -88,7 +90,8 @@ fun HomeModalsHost(
     onPrivacyModeChange: (Boolean) -> Unit,
     onWatchRewardedAd: () -> Unit,
     onSelectOrUnlockCosmetic: (String, Int) -> Unit,
-    onButtonTapSound: () -> Unit
+    onButtonTapSound: () -> Unit,
+    isRewardedAdBusy: Boolean = false
 ) {
     val themeColors = LudoTheme.colors
 
@@ -430,6 +433,7 @@ fun HomeModalsHost(
 
                         LudoGameButton(
                             onClick = onWatchRewardedAd,
+                            enabled = !isRewardedAdBusy,
                             containerColor = LudoGreen,
                             contentColor = Color.White,
                             borderColor = LudoGreen,
@@ -440,7 +444,11 @@ fun HomeModalsHost(
                             Icon(imageVector = Icons.Filled.CardGiftcard, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Watch Ad • Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins",
+                                text = if (isRewardedAdBusy) {
+                                    "Loading Ad..."
+                                } else {
+                                    "Watch Ad • Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins"
+                                },
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
@@ -459,6 +467,7 @@ fun HomeModalsHost(
                             val isUnlocked = item.id in settings.unlockedBoardThemes
                             val isSelected = settings.selectedBoardTheme == item.id
                             val canAfford = settings.coinsBalance >= item.cost
+                            val missingCoins = (item.cost - settings.coinsBalance).coerceAtLeast(0)
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -472,11 +481,20 @@ fun HomeModalsHost(
                                         color = if (isSelected) themeColors.accentBorder else themeColors.cardBorder,
                                         shape = RoundedCornerShape(14.dp)
                                     )
+                                    .testTag("cosmetic_theme_${item.id}")
                                     .clickable(enabled = isUnlocked || canAfford) {
                                         onSelectOrUnlockCosmetic(item.id, item.cost)
                                     }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(item.swatchPrimary)
+                                        .border(2.dp, item.swatchAccent, RoundedCornerShape(8.dp))
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = item.title,
@@ -484,7 +502,11 @@ fun HomeModalsHost(
                                         color = themeColors.textPrimary
                                     )
                                     Text(
-                                        text = item.subtitle,
+                                        text = if (!isUnlocked && !canAfford) {
+                                            "Need $missingCoins more Coins to unlock"
+                                        } else {
+                                            item.subtitle
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = themeColors.textSecondary
                                     )
@@ -494,13 +516,14 @@ fun HomeModalsHost(
                                     text = when {
                                         isSelected -> "Active"
                                         isUnlocked -> "Equip"
+                                        canAfford -> "Unlock • ${item.cost}"
                                         else -> "${item.cost} Coins"
                                     },
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = when {
                                         isSelected || isUnlocked -> themeColors.accentText
                                         canAfford -> LudoGreen
-                                        else -> themeColors.textSecondary
+                                        else -> themeColors.disabledText
                                     }
                                 )
                             }
