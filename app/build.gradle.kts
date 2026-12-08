@@ -64,6 +64,7 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
+        it.maxHeapSize = "2048m"
         it.systemProperty("robolectric.dependency.repo.id", "central")
         it.systemProperty(
             "robolectric.dependency.repo.url",

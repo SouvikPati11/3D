@@ -42,6 +42,8 @@ import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.AnimatedTokenOverride
 import com.example.viewmodel.BaseDeployEffect
 import com.example.viewmodel.CaptureBurstEffect
+import com.example.viewmodel.HomeFinishEffect
+import com.example.viewmodel.SafeLandingEffect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -62,7 +64,9 @@ fun LudoBoardCanvas(
     captureBurst: CaptureBurstEffect?,
     onTokenTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    baseDeployEffect: BaseDeployEffect? = null
+    baseDeployEffect: BaseDeployEffect? = null,
+    safeLandingEffect: SafeLandingEffect? = null,
+    homeFinishEffect: HomeFinishEffect? = null
 ) {
     val themeColors = LudoTheme.colors
     val pulseTransition = rememberInfiniteTransition(label = "token_selection_pulse")
@@ -88,11 +92,28 @@ fun LudoBoardCanvas(
     LaunchedEffect(captureBurst?.key) {
         if (captureBurst != null) {
             captureAnim.snapTo(0f)
-            captureAnim.animateTo(1f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+            captureAnim.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+    }
+
+    val safeAnim = remember { Animatable(0f) }
+    LaunchedEffect(safeLandingEffect?.key) {
+        if (safeLandingEffect != null) {
+            safeAnim.snapTo(0f)
+            safeAnim.animateTo(1f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+        }
+    }
+
+    val homeAnim = remember { Animatable(0f) }
+    LaunchedEffect(homeFinishEffect?.key) {
+        if (homeFinishEffect != null) {
+            homeAnim.snapTo(0f)
+            homeAnim.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing))
         }
     }
 
     val latestState by rememberUpdatedState(gameState)
+    val latestAnimatedToken by rememberUpdatedState(animatedToken)
     val latestOnTokenTap by rememberUpdatedState(onTokenTap)
 
     Canvas(
@@ -106,9 +127,11 @@ fun LudoBoardCanvas(
             .pointerInput(Unit) {
                 detectTapGestures { tapOffset ->
                     val state = latestState
-                    if (!state.currentPlayer.isHuman ||
+                    if (latestAnimatedToken != null ||
+                        !state.currentPlayer.isHuman ||
                         state.turnPhase != TurnPhase.AWAITING_TOKEN_SELECTION ||
-                        state.isPaused
+                        state.isPaused ||
+                        state.winner != null
                     ) {
                         return@detectTapGestures
                     }
@@ -121,7 +144,7 @@ fun LudoBoardCanvas(
                     val originY = (size.height - innerSize) / 2f
 
                     val selectableTokens = state.currentPlayer.tokens.filter {
-                        it.id in state.validTokenIds
+                        !it.isFinished && it.id in state.validTokenIds
                     }
                     if (selectableTokens.isEmpty()) return@detectTapGestures
 
@@ -329,6 +352,8 @@ fun LudoBoardCanvas(
         val renderedList = mutableListOf<RenderedToken>()
         val activeTurnColor = gameState.currentPlayer.color
         val selectableIds = if (
+            animatedToken == null &&
+            gameState.winner == null &&
             gameState.currentPlayer.isHuman &&
             gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION
         ) {
@@ -445,6 +470,67 @@ fun LudoBoardCanvas(
                         x = burstCenter.x + (cos(angle) * dist).toFloat(),
                         y = burstCenter.y + (sin(angle) * dist).toFloat()
                     )
+                )
+            }
+        }
+
+        // 10. Safe Cell / Home-Stretch Shield Shimmer Effect
+        if (safeLandingEffect != null) {
+            val progress = safeAnim.value
+            val safeCenter = Offset(
+                x = origin.x + safeLandingEffect.point.x * cell,
+                y = origin.y + safeLandingEffect.point.y * cell
+            )
+            val alpha = (1f - progress).coerceIn(0f, 1f)
+            val ringColor = if (safeLandingEffect.isHomeStretch) {
+                safeLandingEffect.color.palette().light
+            } else {
+                themeColors.boardStarIcon
+            }
+            drawCircle(
+                color = ringColor.copy(alpha = alpha * 0.85f),
+                radius = cell * (0.38f + progress * 0.62f),
+                center = safeCenter,
+                style = Stroke(width = cell * 0.11f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = alpha * 0.42f),
+                radius = cell * (0.28f + progress * 0.34f),
+                center = safeCenter
+            )
+        }
+
+        // 11. Token Finished Home Crown Celebration Burst
+        if (homeFinishEffect != null) {
+            val progress = homeAnim.value
+            val finishCenter = Offset(
+                x = origin.x + homeFinishEffect.point.x * cell,
+                y = origin.y + homeFinishEffect.point.y * cell
+            )
+            val alpha = (1f - progress * 0.8f).coerceIn(0f, 1f)
+            val palette = homeFinishEffect.color.palette()
+            drawCircle(
+                color = GoldAccent.copy(alpha = alpha * 0.92f),
+                radius = cell * (0.42f + progress * 0.95f),
+                center = finishCenter,
+                style = Stroke(width = cell * 0.14f)
+            )
+            drawCircle(
+                color = palette.light.copy(alpha = alpha * 0.50f),
+                radius = cell * (0.34f + progress * 0.56f),
+                center = finishCenter
+            )
+            for (i in 0 until 6) {
+                val angle = (2.0 * PI * i / 6.0) + progress * 0.8
+                val dist = cell * (0.35f + progress * 0.85f)
+                drawStarEmblem(
+                    center = Offset(
+                        x = finishCenter.x + (cos(angle) * dist).toFloat(),
+                        y = finishCenter.y + (sin(angle) * dist).toFloat()
+                    ),
+                    outerRadius = cell * 0.14f * (1f - progress * 0.35f),
+                    innerRadius = cell * 0.06f * (1f - progress * 0.35f),
+                    color = GoldAccent.copy(alpha = alpha)
                 )
             }
         }

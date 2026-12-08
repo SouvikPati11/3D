@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,8 @@ fun Dice3DView(
     activeColor: PlayerColor,
     onRollClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 74.dp
+    size: Dp = 74.dp,
+    tag: String? = "dice_button"
 ) {
     val palette = activeColor.palette()
     val themeColors = LudoTheme.colors
@@ -62,21 +64,23 @@ fun Dice3DView(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 420, easing = LinearEasing),
+            animation = tween(durationMillis = 390, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "dice_roll_cycle"
     )
 
-    val readyPulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.06f,
+    val readyWave by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 660, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "dice_ready_pulse"
+        label = "dice_ready_wave"
     )
+
+    val showReadyAttention = canRoll && !isRolling
 
     // Landing bounce + golden settle flash when a roll finishes onto the real result
     var wasRolling by remember { mutableStateOf(false) }
@@ -88,7 +92,7 @@ fun Dice3DView(
             wasRolling = true
             landFlash.snapTo(0f)
         } else {
-            val startBounce = if (wasRolling) 1.24f else 1.10f
+            val startBounce = if (wasRolling) 1.24f else 1.08f
             wasRolling = false
             settleBounce.snapTo(startBounce)
             settleBounce.animateTo(
@@ -100,54 +104,71 @@ fun Dice3DView(
         }
     }
 
+    val readyScale = 1.0f + 0.09f * readyWave
     val targetScale = when {
-        isRolling -> 1.15f + 0.08f * sin(rollCycle * PI).toFloat()
-        canRoll -> readyPulse
+        isRolling -> 1.16f + 0.08f * sin(rollCycle * PI).toFloat()
+        showReadyAttention -> readyScale
         else -> 0.96f
     }
 
     val animatedScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 420f),
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 460f),
         label = "dice_scale"
     )
 
-    val finalScale = if (isRolling) animatedScale else animatedScale * settleBounce.value
+    val finalScale = when {
+        isRolling -> animatedScale
+        showReadyAttention -> readyScale
+        else -> animatedScale * settleBounce.value
+    }
     val rollAngleRad = rollCycle * 2f * PI.toFloat()
     val rotZ = if (isRolling) rollCycle * 360f + sin(rollAngleRad) * 18f else 0f
-    val rotX = if (isRolling) sin(rollAngleRad * 1.5f) * 32f else 0f
-    val rotY = if (isRolling) cos(rollAngleRad) * 26f else 0f
-    val liftHeightPx = if (isRolling) sin(rollCycle * PI).toFloat().coerceAtLeast(0f) else 0f
+    val rotX = if (isRolling) sin(rollAngleRad * 1.5f) * 34f else 0f
+    val rotY = if (isRolling) cos(rollAngleRad) * 28f else 0f
+    val liftHeightPx = when {
+        isRolling -> sin(rollCycle * PI).toFloat().coerceAtLeast(0f) * 10f
+        showReadyAttention -> readyWave * 3.8f
+        else -> 0f
+    }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val taggedModifier = if (tag != null) modifier.testTag(tag) else modifier
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
+        modifier = taggedModifier
             .size(size)
-            .testTag("dice_button")
             .semantics {
                 contentDescription = if (canRoll) {
                     "Roll dice for ${activeColor.displayName}, current face $faceValue"
                 } else {
                     "Dice showing $faceValue"
                 }
+                if (!showReadyAttention) {
+                    disabled()
+                }
             }
             .graphicsLayer {
                 scaleX = finalScale
                 scaleY = finalScale
-                translationY = -liftHeightPx * 10f * density
+                translationY = -liftHeightPx * density
                 rotationZ = rotZ
                 rotationX = rotX
                 rotationY = rotY
                 cameraDistance = 14f * density
             }
-            .clickable(
-                enabled = canRoll && !isRolling,
-                interactionSource = interactionSource,
-                indication = ripple(bounded = false, radius = size / 1.5f),
-                role = Role.Button,
-                onClick = onRollClick
+            .then(
+                if (showReadyAttention) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(bounded = false, radius = size / 1.5f),
+                        role = Role.Button,
+                        onClick = onRollClick
+                    )
+                } else {
+                    Modifier
+                }
             )
     ) {
         Canvas(modifier = Modifier.size(size)) {
@@ -155,11 +176,11 @@ fun Dice3DView(
             val h = this.size.height
             val corner = w * 0.25f
 
-            // Ready glow or landing flash halo
+            // Ready glow prompt or rolling / landing flash halo
             val auraAlpha = when {
-                isRolling -> 0.24f
+                isRolling -> 0.26f
                 landFlash.value > 0.02f -> landFlash.value * 0.55f
-                canRoll -> 0.36f
+                showReadyAttention -> 0.24f + 0.44f * readyWave
                 else -> 0f
             }
             if (auraAlpha > 0f) {
@@ -167,25 +188,37 @@ fun Dice3DView(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             GoldAccent.copy(alpha = auraAlpha),
-                            palette.light.copy(alpha = auraAlpha * 0.7f),
+                            palette.light.copy(alpha = auraAlpha * 0.78f),
                             Color.Transparent
                         ),
                         center = Offset(w / 2f, h / 2f),
-                        radius = w * 0.76f
+                        radius = w * (if (showReadyAttention) 0.82f + 0.08f * readyWave else 0.76f)
                     ),
-                    topLeft = Offset(-w * 0.12f, -h * 0.12f),
-                    size = Size(w * 1.24f, h * 1.24f),
-                    cornerRadius = CornerRadius(corner * 1.35f)
+                    topLeft = Offset(-w * 0.16f, -h * 0.16f),
+                    size = Size(w * 1.32f, h * 1.32f),
+                    cornerRadius = CornerRadius(corner * 1.4f)
+                )
+            }
+
+            if (showReadyAttention) {
+                val ringExpand = w * (0.04f + 0.05f * readyWave)
+                drawRoundRect(
+                    color = GoldAccent.copy(alpha = 0.45f + 0.45f * readyWave),
+                    topLeft = Offset(-ringExpand, -ringExpand),
+                    size = Size(w + ringExpand * 2f, h * 0.92f + ringExpand * 2f),
+                    cornerRadius = CornerRadius(corner * 1.25f),
+                    style = Stroke(width = w * 0.045f)
                 )
             }
 
             // Grounded 3D cast shadow (shifts and softens while airborne)
-            val shadowDrop = h * (0.10f + liftHeightPx * 0.08f)
+            val liftNorm = (liftHeightPx / 10f).coerceIn(0f, 1f)
+            val shadowDrop = h * (0.10f + liftNorm * 0.08f)
             drawRoundRect(
                 color = if (themeColors.isDark) {
-                    Color.Black.copy(alpha = 0.50f - liftHeightPx * 0.16f)
+                    Color.Black.copy(alpha = (0.50f - liftNorm * 0.16f).coerceIn(0f, 1f))
                 } else {
-                    Color(0xFF2B2016).copy(alpha = 0.30f - liftHeightPx * 0.10f)
+                    Color(0xFF2B2016).copy(alpha = (0.30f - liftNorm * 0.10f).coerceIn(0f, 1f))
                 },
                 topLeft = Offset(w * 0.04f, shadowDrop),
                 size = Size(w * 0.94f, h * 0.90f),

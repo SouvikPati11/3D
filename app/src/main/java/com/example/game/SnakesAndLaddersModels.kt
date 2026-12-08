@@ -22,6 +22,7 @@ data class BoardLink(
 data class SnakesPlayerState(
     val color: PlayerColor,
     val name: String,
+    val isHuman: Boolean = false,
     val position: Int = 0 // 0 = off-board start, 1..100 = board squares
 ) {
     val hasWon: Boolean get() = position == 100
@@ -38,7 +39,8 @@ data class SnakesGameState(
     val turnCount: Int = 1,
     val laddersClimbed: Int = 0,
     val snakesHit: Int = 0,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val matchId: String = ""
 ) {
     val currentPlayer: SnakesPlayerState
         get() = players[currentPlayerIndex]

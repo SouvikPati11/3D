@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,13 +40,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,11 +70,12 @@ import com.example.R
 import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.PlayerColor
-import com.example.game.SnakesPlayerState
 import com.example.game.SnakesTurnPhase
-import com.example.ui.components.Dice3DView
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.SnakesBoardCanvas
+import com.example.ui.components.SnakesComputerPlayerAreaCard
+import com.example.ui.components.SnakesComputerPlayersRow
+import com.example.ui.components.SnakesHumanDicePanel
 import com.example.ui.components.palette
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
@@ -127,12 +126,16 @@ fun SnakesGameScreen(
     val activePlayer = gameState.currentPlayer
     val activePalette = activePlayer.color.palette()
     val activeUiAccent = activePalette.uiAccent(themeColors.isDark)
-    val canRoll = gameState.turnPhase == SnakesTurnPhase.AWAITING_ROLL &&
+    val canHumanRoll = activePlayer.isHuman &&
+        gameState.turnPhase == SnakesTurnPhase.AWAITING_ROLL &&
         !uiState.isDiceRolling &&
         !gameState.isPaused &&
         gameState.winner == null
 
-    Box(
+    val humanPlayer = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.first()
+    val computerPlayers = gameState.players.filter { !it.isHuman }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -146,13 +149,17 @@ fun SnakesGameScreen(
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
+        val isLandscapeWide = maxWidth >= 720.dp && maxWidth > maxHeight
+        val isCompactHeight = maxHeight < 680.dp
+        val outerMaxWidth = if (isLandscapeWide) 1120.dp else 620.dp
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 620.dp)
+                .widthIn(max = outerMaxWidth)
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = if (isCompactHeight) 4.dp else 8.dp)
         ) {
             // Top Bar (No Banner Ad during active gameplay)
             Row(
@@ -264,25 +271,7 @@ fun SnakesGameScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Players Position HUD Strip
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                gameState.players.forEachIndexed { idx, player ->
-                    SnakesPlayerHudCard(
-                        player = player,
-                        isActiveTurn = idx == gameState.currentPlayerIndex,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("snakes_hud_${player.color.name.lowercase()}")
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
 
             // Status Banner + Turn History
             Row(
@@ -290,7 +279,7 @@ fun SnakesGameScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
+                    .defaultMinSize(minHeight = 44.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.CenterStart,
@@ -357,95 +346,119 @@ fun SnakesGameScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
 
-            // 10x10 Snakes & Ladders Board
-            BoxWithConstraints(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                val boardSide = minOf(maxWidth, maxHeight)
-                SnakesBoardCanvas(
-                    gameState = gameState,
-                    animatedToken = uiState.animatedToken,
-                    modifier = Modifier.size(boardSide)
-                )
-            }
+            if (isLandscapeWide) {
+                val leftBots = computerPlayers.take((computerPlayers.size + 1) / 2)
+                val rightBots = computerPlayers.drop((computerPlayers.size + 1) / 2)
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Bottom 3D Dice & Roll Dock
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                border = BorderStroke(1.6.dp, activeUiAccent.copy(alpha = 0.85f)),
-                colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Dice3DView(
-                        faceValue = if (uiState.isDiceRolling) uiState.rollingFacePreview else gameState.diceValue,
-                        isRolling = uiState.isDiceRolling,
-                        canRoll = canRoll,
-                        activeColor = activePlayer.color,
-                        onRollClick = onRollDice,
-                        size = 68.dp
-                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                        modifier = Modifier
+                            .weight(0.26f)
+                            .fillMaxHeight()
+                    ) {
+                        leftBots.forEach { bot ->
+                            SnakesComputerPlayerAreaCard(
+                                bot = bot,
+                                isActiveTurn = gameState.currentPlayer.color == bot.color,
+                                gameState = gameState,
+                                uiState = uiState,
+                                compact = true
+                            )
+                        }
+                    }
 
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = when {
-                                gameState.winner != null -> "${activePlayer.name} Wins!"
-                                uiState.isDiceRolling -> "Rolling Dice..."
-                                gameState.turnPhase == SnakesTurnPhase.ANIMATING_MOVE -> "Moving Token..."
-                                else -> "${activePlayer.name}'s Turn"
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = themeColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val needExact = (100 - activePlayer.position).coerceAtLeast(0)
-                        Text(
-                            text = "Square ${activePlayer.position}/100 • $needExact to go",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = themeColors.textSecondary
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(0.48f)
+                            .fillMaxHeight()
+                    ) {
+                        BoxWithConstraints(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            val boardSide = minOf(maxWidth, maxHeight)
+                            SnakesBoardCanvas(
+                                gameState = gameState,
+                                animatedToken = uiState.animatedToken,
+                                modifier = Modifier.size(boardSide)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SnakesHumanDicePanel(
+                            human = humanPlayer,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canHumanRoll = canHumanRoll,
+                            compactMode = true,
+                            onRollDice = onRollDice
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    LudoGameButton(
-                        onClick = onRollDice,
-                        enabled = canRoll,
-                        containerColor = activePalette.base,
-                        contentColor = activePalette.onBase,
-                        borderColor = activePalette.dark.copy(alpha = 0.7f),
-                        modifier = Modifier.testTag("roll_dice_button")
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                        modifier = Modifier
+                            .weight(0.26f)
+                            .fillMaxHeight()
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Casino,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Roll",
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        rightBots.forEach { bot ->
+                            SnakesComputerPlayerAreaCard(
+                                bot = bot,
+                                isActiveTurn = gameState.currentPlayer.color == bot.color,
+                                gameState = gameState,
+                                uiState = uiState,
+                                compact = true
+                            )
+                        }
                     }
                 }
+            } else {
+                // Portrait: Separate Computer Player Areas cleanly above board; Human Dice Panel ALWAYS below board
+                if (computerPlayers.isNotEmpty()) {
+                    SnakesComputerPlayersRow(
+                        bots = computerPlayers,
+                        gameState = gameState,
+                        uiState = uiState,
+                        compactMode = isCompactHeight
+                    )
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
+                }
+
+                BoxWithConstraints(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    val boardSide = minOf(maxWidth, maxHeight)
+                    SnakesBoardCanvas(
+                        gameState = gameState,
+                        animatedToken = uiState.animatedToken,
+                        modifier = Modifier.size(boardSide)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
+
+                SnakesHumanDicePanel(
+                    human = humanPlayer,
+                    gameState = gameState,
+                    uiState = uiState,
+                    canHumanRoll = canHumanRoll,
+                    compactMode = isCompactHeight,
+                    onRollDice = onRollDice
+                )
             }
         }
     }
@@ -655,70 +668,6 @@ fun SnakesGameScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun SnakesPlayerHudCard(
-    player: SnakesPlayerState,
-    isActiveTurn: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val themeColors = LudoTheme.colors
-    val palette = player.color.palette()
-    val uiAccent = palette.uiAccent(themeColors.isDark)
-
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 5.dp else 2.dp),
-        border = BorderStroke(
-            width = if (isActiveTurn) 2.2.dp else 1.dp,
-            color = if (isActiveTurn) uiAccent else themeColors.cardBorder
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActiveTurn) {
-                palette.selectedTint(themeColors.isDark)
-            } else {
-                themeColors.cardSurface
-            }
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(palette.base)
-                        .border(1.dp, palette.dark.copy(alpha = 0.6f), CircleShape)
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = player.name,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
-                    ),
-                    color = if (isActiveTurn) uiAccent else themeColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = if (player.position == 0) "Start" else "#${player.position}",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = if (isActiveTurn) uiAccent else themeColors.accentText
-            )
-        }
     }
 }
 

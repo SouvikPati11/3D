@@ -93,6 +93,9 @@ fun GameResultScreen(
     isHumanLossAgainstComputer: Boolean = false,
     coinDelta: Int? = null,
     isRewardedAdBusy: Boolean = false,
+    bonusAlreadyClaimed: Boolean = false,
+    walletErrorMessage: String? = null,
+    onRetryWallet: (() -> Unit)? = null,
     showBannerAd: Boolean = true
 ) {
     val themeColors = LudoTheme.colors
@@ -246,10 +249,10 @@ fun GameResultScreen(
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(
                             1.dp,
-                            if (coinDelta >= 0) LudoGreen.copy(alpha = 0.6f) else themeColors.cardBorder
+                            if (coinDelta > 0) LudoGreen.copy(alpha = 0.6f) else themeColors.cardBorder
                         ),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (coinDelta >= 0) {
+                            containerColor = if (coinDelta > 0) {
                                 LudoGreen.copy(alpha = if (themeColors.isDark) 0.16f else 0.10f)
                             } else {
                                 themeColors.cardSurface
@@ -268,11 +271,11 @@ fun GameResultScreen(
                             Text(
                                 text = when {
                                     coinDelta > 0 -> "+$coinDelta Coins Earned!"
-                                    coinDelta < 0 -> "$coinDelta Coins • Balance Protected (>= 0)"
-                                    else -> "0 Coins Lost • Zero-Coin Protection Active"
+                                    coinDelta < 0 -> "$coinDelta Coins Deducted"
+                                    else -> "0 Coins Deducted (Balance Protected)"
                                 },
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (coinDelta >= 0) LudoGreen else themeColors.textPrimary,
+                                color = if (coinDelta > 0) LudoGreen else themeColors.textPrimary,
                                 textAlign = TextAlign.Center
                             )
                             Text(
@@ -281,6 +284,49 @@ fun GameResultScreen(
                                 color = themeColors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
+                        }
+                    }
+                }
+
+                if (walletErrorMessage != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.2.dp, LudoRedLight.copy(alpha = 0.75f)),
+                        colors = CardDefaults.cardColors(
+                            containerColor = LudoRedLight.copy(alpha = if (themeColors.isDark) 0.16f else 0.10f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("result_wallet_error_card")
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = walletErrorMessage,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = LudoRedLight,
+                                textAlign = TextAlign.Center
+                            )
+                            if (onRetryWallet != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LudoGameButton(
+                                    onClick = onRetryWallet,
+                                    containerColor = themeColors.cardSurface,
+                                    contentColor = themeColors.textPrimary,
+                                    borderColor = LudoRedLight,
+                                    modifier = Modifier.testTag("retry_wallet_button")
+                                ) {
+                                    Text(
+                                        text = "Retry Wallet Update",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -304,7 +350,7 @@ fun GameResultScreen(
                             text = if (isRewardedAdBusy) {
                                 "Loading Rewarded Ad..."
                             } else {
-                                "Watch Ad & Get +${AdConstants.REWARDED_COINS_AMOUNT} Coins"
+                                "Watch Ad & Get +${AdConstants.REWARDED_COINS_AMOUNT} Extra Coins"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
@@ -316,6 +362,28 @@ fun GameResultScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp)
                     )
+                } else if (bonusAlreadyClaimed) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, LudoGreen.copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(
+                            containerColor = LudoGreen.copy(alpha = if (themeColors.isDark) 0.14f else 0.09f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("result_bonus_claimed_badge")
+                    ) {
+                        Text(
+                            text = "Extra +${AdConstants.REWARDED_COINS_AMOUNT} Coins Claimed • Balance: $coinsBalance Coins",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = LudoGreen,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))

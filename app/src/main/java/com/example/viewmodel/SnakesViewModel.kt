@@ -65,12 +65,15 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<SnakesUiState> = _uiState.asStateFlow()
 
     private var actionJob: Job? = null
+    private var aiLoopJob: Job? = null
     private var bannerJob: Job? = null
     private var isProcessing = false
 
+    internal var diceRoller: () -> Int = { SnakesAndLaddersEngine.rollDice() }
+
     private var lastPlayerSpecs: List<Pair<PlayerColor, String>> = listOf(
-        PlayerColor.RED to "Player 1",
-        PlayerColor.GREEN to "Player 2"
+        PlayerColor.RED to "You",
+        PlayerColor.GREEN to "Bot 1"
     )
 
     fun startNewMatch(playerSpecs: List<Pair<PlayerColor, String>>) {
@@ -85,8 +88,9 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         )
         scheduleBannerClear()
         viewModelScope.launch {
-            dataStore.saveSnakesGameState(newGame)
+            runCatching { dataStore.saveSnakesGameState(newGame) }
         }
+        scheduleComputerTurnIfNeeded()
     }
 
     fun replayLastMatch() {
@@ -104,6 +108,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             eventBanner = "Match Resumed!"
         )
         scheduleBannerClear()
+        scheduleComputerTurnIfNeeded()
         return true
     }
 
@@ -114,6 +119,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun pauseGame() {
         soundPlayer.playButtonClick()
+        aiLoopJob?.cancel()
+        aiLoopJob = null
         _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = true)) }
         persistCurrentState()
     }
@@ -121,11 +128,14 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     fun resumeFromPause() {
         soundPlayer.playButtonClick()
         _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = false)) }
+        scheduleComputerTurnIfNeeded()
     }
 
     fun onAppBackgrounded() {
         val current = _uiState.value.gameState ?: return
         if (current.winner == null && !current.isPaused) {
+            aiLoopJob?.cancel()
+            aiLoopJob = null
             _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = true)) }
         }
         persistCurrentState()
@@ -148,138 +158,181 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     fun persistCurrentState() {
         val state = _uiState.value.gameState ?: return
         viewModelScope.launch {
-            dataStore.saveSnakesGameState(state)
+            runCatching { dataStore.saveSnakesGameState(state) }
         }
     }
 
+    /**
+     * Manual dice roll strictly allowed ONLY on the Human player's turn.
+     */
     fun onRollDice() {
         val current = _uiState.value.gameState ?: return
         if (isProcessing || _uiState.value.isDiceRolling || current.isPaused || current.winner != null) return
-        if (current.turnPhase != SnakesTurnPhase.AWAITING_ROLL) return
+        if (!current.currentPlayer.isHuman || current.turnPhase != SnakesTurnPhase.AWAITING_ROLL) return
         if (actionJob?.isActive == true) return
 
         actionJob = viewModelScope.launch {
-            isProcessing = true
-            try {
-                soundPlayer.playDiceRoll()
-                _uiState.update {
-                    it.copy(
-                        isDiceRolling = true,
-                        gameState = it.gameState?.copy(turnPhase = SnakesTurnPhase.ROLLING_DICE)
+            performSnakesRollAndAnimate()
+            scheduleComputerTurnIfNeeded()
+        }
+    }
+
+    private fun scheduleComputerTurnIfNeeded() {
+        val current = _uiState.value.gameState ?: return
+        if (current.isPaused || current.winner != null || current.currentPlayer.isHuman) return
+        if (isProcessing || aiLoopJob?.isActive == true) return
+
+        aiLoopJob = viewModelScope.launch {
+            while (true) {
+                val state = _uiState.value.gameState ?: break
+                if (state.isPaused || state.winner != null || state.currentPlayer.isHuman) break
+                if (state.turnPhase != SnakesTurnPhase.AWAITING_ROLL) break
+
+                delay(420L)
+                val latest = _uiState.value.gameState ?: break
+                if (latest.isPaused || latest.winner != null || latest.currentPlayer.isHuman) break
+                performSnakesRollAndAnimate()
+            }
+        }
+    }
+
+    private suspend fun performSnakesRollAndAnimate() {
+        val preState = _uiState.value.gameState ?: return
+        if (preState.isPaused || preState.winner != null || preState.turnPhase != SnakesTurnPhase.AWAITING_ROLL) {
+            return
+        }
+        isProcessing = true
+        try {
+            soundPlayer.playDiceRoll()
+            _uiState.update {
+                it.copy(
+                    isDiceRolling = true,
+                    gameState = preState.copy(turnPhase = SnakesTurnPhase.ROLLING_DICE)
+                )
+            }
+
+            val rolled = diceRoller().coerceIn(1, 6)
+            val shuffleDelays = longArrayOf(34L, 42L, 50L, 60L, 72L, 84L)
+            var lastPreview = _uiState.value.rollingFacePreview
+            for (stepDelay in shuffleDelays) {
+                var next = Random.nextInt(1, 7)
+                if (next == lastPreview) next = (next % 6) + 1
+                lastPreview = next
+                _uiState.update { it.copy(rollingFacePreview = next) }
+                delay(stepDelay)
+            }
+
+            val result = SnakesAndLaddersEngine.executeRoll(preState, rolled)
+            val outcome = result.outcome
+
+            // Commit exact rolled diceValue atomically when stopping dice animation
+            _uiState.update {
+                it.copy(
+                    rollingFacePreview = rolled,
+                    isDiceRolling = false,
+                    gameState = preState.copy(
+                        diceValue = rolled,
+                        turnPhase = if (outcome.overshootBlocked) SnakesTurnPhase.ROLLING_DICE else SnakesTurnPhase.ANIMATING_MOVE
                     )
-                }
+                )
+            }
 
-                val preState = _uiState.value.gameState ?: return@launch
-                val rolled = SnakesAndLaddersEngine.rollDice()
-                val shuffleDelays = longArrayOf(36L, 44L, 52L, 62L, 74L, 88L)
-                var lastPreview = _uiState.value.rollingFacePreview
-                for (stepDelay in shuffleDelays) {
-                    var next = Random.nextInt(1, 7)
-                    if (next == lastPreview) next = (next % 6) + 1
-                    lastPreview = next
-                    _uiState.update { it.copy(rollingFacePreview = next) }
-                    delay(stepDelay)
-                }
-
-                val result = SnakesAndLaddersEngine.executeRoll(preState, rolled)
-                val outcome = result.outcome
-
-                // Commit exact rolled diceValue atomically when stopping dice animation
-                _uiState.update {
-                    it.copy(
-                        rollingFacePreview = rolled,
-                        isDiceRolling = false,
-                        gameState = preState.copy(
-                            diceValue = rolled,
-                            turnPhase = if (outcome.overshootBlocked) SnakesTurnPhase.ROLLING_DICE else SnakesTurnPhase.ANIMATING_MOVE
-                        )
+            if (!outcome.overshootBlocked) {
+                // Step-by-step walk along numbered squares
+                val walkStart = outcome.fromSquare
+                for (sq in walkStart until outcome.landedSquare) {
+                    val pStart = SnakesAndLaddersEngine.squareToBoardPoint(sq)
+                    val pEnd = SnakesAndLaddersEngine.squareToBoardPoint(sq + 1)
+                    animateSegment(
+                        color = outcome.playerColor,
+                        start = pStart,
+                        end = pEnd,
+                        steps = 5,
+                        arcMultiplier = 0.85f,
+                        stepDelayMs = 16L
                     )
+                    soundPlayer.playTokenStep()
                 }
 
-                if (!outcome.overshootBlocked) {
-                    // Step-by-step walk along numbered squares
-                    val walkStart = outcome.fromSquare
-                    for (sq in walkStart until outcome.landedSquare) {
-                        val pStart = SnakesAndLaddersEngine.squareToBoardPoint(sq)
-                        val pEnd = SnakesAndLaddersEngine.squareToBoardPoint(sq + 1)
-                        animateSegment(
-                            color = outcome.playerColor,
-                            start = pStart,
-                            end = pEnd,
-                            steps = 4,
-                            arcMultiplier = 0.85f,
-                            stepDelayMs = 20L
-                        )
-                        soundPlayer.playTokenStep()
-                    }
-
-                    // Climb ladder or slide down snake smoothly
-                    if (outcome.jumpType != SnakesJumpType.NONE) {
-                        delay(120L)
-                        if (outcome.jumpType == SnakesJumpType.LADDER) {
-                            soundPlayer.playLadderClimb()
-                        } else {
-                            soundPlayer.playSnakeSlide()
-                        }
-                        val jumpStart = SnakesAndLaddersEngine.squareToBoardPoint(outcome.landedSquare)
-                        val jumpEnd = SnakesAndLaddersEngine.squareToBoardPoint(outcome.finalSquare)
+                // Climb ladder or slide along snake curve smoothly
+                if (outcome.jumpType != SnakesJumpType.NONE) {
+                    delay(120L)
+                    val jumpStart = SnakesAndLaddersEngine.squareToBoardPoint(outcome.landedSquare)
+                    val jumpEnd = SnakesAndLaddersEngine.squareToBoardPoint(outcome.finalSquare)
+                    if (outcome.jumpType == SnakesJumpType.LADDER) {
+                        soundPlayer.playLadderClimb()
                         animateSegment(
                             color = outcome.playerColor,
                             start = jumpStart,
                             end = jumpEnd,
                             steps = 14,
-                            arcMultiplier = if (outcome.jumpType == SnakesJumpType.LADDER) 1.15f else 0.5f,
-                            stepDelayMs = 22L
+                            arcMultiplier = 1.15f,
+                            stepDelayMs = 20L
+                        )
+                    } else {
+                        soundPlayer.playSnakeSlide()
+                        val snakeIdx = SnakesAndLaddersEngine.SNAKES.indexOfFirst {
+                            it.start == outcome.landedSquare && it.end == outcome.finalSquare
+                        }.coerceAtLeast(0)
+                        animateSnakeSlideSegment(
+                            color = outcome.playerColor,
+                            start = jumpStart,
+                            end = jumpEnd,
+                            snakeIndex = snakeIdx,
+                            steps = 16,
+                            stepDelayMs = 20L
                         )
                     }
-                } else {
-                    soundPlayer.playButtonClick()
                 }
-
-                if (outcome.wonMatch) {
-                    soundPlayer.playVictory()
-                    UnityAdsManager.frequencyController.onMatchCompleted()
-                    val freq = UnityAdsManager.frequencyController
-                    dataStore.saveInterstitialStats(freq.totalCompletedMatches, freq.lastShownAtMs)
-                } else if (outcome.grantsExtraTurn) {
-                    soundPlayer.playExtraTurn()
-                }
-
-                val summary = when {
-                    outcome.wonMatch -> "Rolled $rolled • Reached 100 — Winner!"
-                    outcome.overshootBlocked -> "Rolled $rolled • Need exact ${100 - outcome.fromSquare}"
-                    outcome.jumpType == SnakesJumpType.LADDER ->
-                        "Rolled $rolled • Climbed ladder ${outcome.landedSquare} -> ${outcome.finalSquare}"
-                    outcome.jumpType == SnakesJumpType.SNAKE ->
-                        "Rolled $rolled • Snake bite ${outcome.landedSquare} -> ${outcome.finalSquare}"
-                    outcome.grantsExtraTurn ->
-                        "Rolled 6 • Moved to ${outcome.finalSquare} • Bonus roll!"
-                    else ->
-                        "Rolled $rolled • Moved to ${outcome.finalSquare}"
-                }
-
-                val historyEntry = SnakesHistoryEntry(
-                    id = System.nanoTime(),
-                    turnNumber = preState.turnCount,
-                    playerColor = outcome.playerColor,
-                    playerName = outcome.playerName,
-                    diceValue = rolled,
-                    summary = summary,
-                    jumpType = outcome.jumpType
-                )
-
-                _uiState.update {
-                    it.copy(
-                        gameState = result.nextState,
-                        animatedToken = null,
-                        turnHistory = (listOf(historyEntry) + it.turnHistory).take(30)
-                    )
-                }
-                showBanner(outcome.bannerMessage)
-                dataStore.saveSnakesGameState(result.nextState)
-            } finally {
-                isProcessing = false
+            } else {
+                soundPlayer.playButtonClick()
             }
+
+            if (outcome.wonMatch) {
+                soundPlayer.playVictory()
+                UnityAdsManager.frequencyController.onMatchCompleted()
+                val freq = UnityAdsManager.frequencyController
+                runCatching {
+                    dataStore.saveInterstitialStats(freq.totalCompletedMatches, freq.lastShownAtMs)
+                }
+            } else if (outcome.grantsExtraTurn) {
+                soundPlayer.playExtraTurn()
+            }
+
+            val summary = when {
+                outcome.wonMatch -> "Rolled $rolled • Reached 100 — Winner!"
+                outcome.overshootBlocked -> "Rolled $rolled • Need exact ${100 - outcome.fromSquare}"
+                outcome.jumpType == SnakesJumpType.LADDER ->
+                    "Rolled $rolled • Climbed ladder ${outcome.landedSquare} -> ${outcome.finalSquare}"
+                outcome.jumpType == SnakesJumpType.SNAKE ->
+                    "Rolled $rolled • Snake bite ${outcome.landedSquare} -> ${outcome.finalSquare}"
+                outcome.grantsExtraTurn ->
+                    "Rolled 6 • Moved to ${outcome.finalSquare} • Bonus roll!"
+                else ->
+                    "Rolled $rolled • Moved to ${outcome.finalSquare}"
+            }
+
+            val historyEntry = SnakesHistoryEntry(
+                id = System.nanoTime(),
+                turnNumber = preState.turnCount,
+                playerColor = outcome.playerColor,
+                playerName = outcome.playerName,
+                diceValue = rolled,
+                summary = summary,
+                jumpType = outcome.jumpType
+            )
+
+            _uiState.update {
+                it.copy(
+                    gameState = result.nextState,
+                    animatedToken = null,
+                    turnHistory = (listOf(historyEntry) + it.turnHistory).take(30)
+                )
+            }
+            showBanner(outcome.bannerMessage)
+            runCatching { dataStore.saveSnakesGameState(result.nextState) }
+        } finally {
+            isProcessing = false
         }
     }
 
@@ -296,6 +349,42 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             val x = start.x + (end.x - start.x) * t
             val y = start.y + (end.y - start.y) * t
             val arc = sin(t * Math.PI).toFloat() * arcMultiplier
+            _uiState.update {
+                it.copy(
+                    animatedToken = SnakesAnimatedToken(
+                        color = color,
+                        point = BoardPoint(x, y),
+                        hopElevation = arc
+                    )
+                )
+            }
+            delay(stepDelayMs)
+        }
+    }
+
+    private suspend fun animateSnakeSlideSegment(
+        color: PlayerColor,
+        start: BoardPoint,
+        end: BoardPoint,
+        snakeIndex: Int,
+        steps: Int,
+        stepDelayMs: Long
+    ) {
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+        val px = -dy / dist
+        val py = dx / dist
+        val wave = 0.58f * if (snakeIndex % 2 == 0) 1f else -1f
+        val c1 = BoardPoint(start.x + dx * 0.30f + px * wave, start.y + dy * 0.30f + py * wave)
+        val c2 = BoardPoint(start.x + dx * 0.70f - px * wave, start.y + dy * 0.70f - py * wave)
+
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps.toFloat()
+            val u = 1f - t
+            val x = u * u * u * start.x + 3f * u * u * t * c1.x + 3f * u * t * t * c2.x + t * t * t * end.x
+            val y = u * u * u * start.y + 3f * u * u * t * c1.y + 3f * u * t * t * c2.y + t * t * t * end.y
+            val arc = sin(t * Math.PI).toFloat() * 0.35f
             _uiState.update {
                 it.copy(
                     animatedToken = SnakesAnimatedToken(
@@ -326,6 +415,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     private fun cancelJobs() {
         actionJob?.cancel()
         actionJob = null
+        aiLoopJob?.cancel()
+        aiLoopJob = null
         bannerJob?.cancel()
         bannerJob = null
     }

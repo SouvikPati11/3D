@@ -46,8 +46,15 @@ object SnakesAndLaddersEngine {
             val color = raw?.first?.takeIf { it !in used }
                 ?: availableColors.first { it !in used }
             used.add(color)
-            val name = raw?.second?.trim().orEmpty().ifBlank { "Player ${idx + 1}" }
-            SnakesPlayerState(color = color, name = name, position = 0)
+            val isHuman = idx == 0
+            val defaultName = if (isHuman) "You" else "Bot $idx"
+            val name = raw?.second?.trim().orEmpty().ifBlank { defaultName }
+            SnakesPlayerState(
+                color = color,
+                name = name,
+                isHuman = isHuman,
+                position = 0
+            )
         }
 
         return SnakesGameState(
@@ -61,11 +68,15 @@ object SnakesAndLaddersEngine {
             turnCount = 1,
             laddersClimbed = 0,
             snakesHit = 0,
-            isPaused = false
+            isPaused = false,
+            matchId = java.util.UUID.randomUUID().toString()
         )
     }
 
     fun executeRoll(state: SnakesGameState, rolledValue: Int): SnakesExecutionResult {
+        require(state.winner == null && state.turnPhase != SnakesTurnPhase.GAME_OVER) {
+            "Cannot roll dice after match has ended"
+        }
         require(rolledValue in 1..6) { "Dice value must be between 1 and 6" }
         val activePlayer = state.currentPlayer
         val fromSquare = activePlayer.position

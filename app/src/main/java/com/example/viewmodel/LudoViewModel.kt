@@ -9,6 +9,7 @@ import com.example.audio.BackgroundMusicPlayer
 import com.example.audio.GameAudioBridge
 import com.example.audio.SoundEffectsPlayer
 import com.example.data.GameDataStore
+import com.example.data.WalletTransactionResult
 import com.example.game.AiDifficulty
 import com.example.game.AppThemeMode
 import com.example.game.BoardPoint
@@ -51,6 +52,19 @@ data class BaseDeployEffect(
     val key: Long
 )
 
+data class SafeLandingEffect(
+    val point: BoardPoint,
+    val color: PlayerColor,
+    val isHomeStretch: Boolean,
+    val key: Long
+)
+
+data class HomeFinishEffect(
+    val point: BoardPoint,
+    val color: PlayerColor,
+    val key: Long
+)
+
 data class TurnHistoryEntry(
     val id: Long,
     val turnNumber: Int,
@@ -74,13 +88,19 @@ data class MatchUiState(
     val animatedToken: AnimatedTokenOverride? = null,
     val captureBurst: CaptureBurstEffect? = null,
     val baseDeployEffect: BaseDeployEffect? = null,
+    val safeLandingEffect: SafeLandingEffect? = null,
+    val homeFinishEffect: HomeFinishEffect? = null,
     val isDiceRolling: Boolean = false,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
     val turnHistory: List<TurnHistoryEntry> = emptyList(),
     val lastCompletedMatchId: String = "",
     val lastHumanWon: Boolean = false,
-    val lastSettledCoinDelta: Int? = null
+    val lastSettledCoinDelta: Int? = null,
+    val walletErrorMessage: String? = null,
+    val pendingSettlementMatchId: String? = null,
+    val pendingSettlementHumanWon: Boolean? = null,
+    val pendingBonusMatchId: String? = null
 )
 
 class LudoViewModel(application: Application) : AndroidViewModel(application) {
@@ -234,21 +254,118 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         matchId: String,
         onStatusMessage: (String) -> Unit = {}
     ) {
+        if (matchId.isBlank()) {
+            val msg = "Unable to identify completed match for ad bonus."
+            _matchUiState.update { it.copy(walletErrorMessage = msg) }
+            onStatusMessage(msg)
+            return
+        }
+        if (matchId in settings.value.claimedResultBonusMatchIds) {
+            val msg = "Extra +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} Coins already claimed for this match."
+            onStatusMessage(msg)
+            return
+        }
         UnityAdsManager.showRewardedActionAd(
             activity = activity,
             contextTag = "winner_bonus_coins",
             successNotice = "Bonus +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} Coins earned!",
-            incompleteNotice = "Watch the full ad to claim +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} bonus coins.",
+            incompleteNotice = "Watch the full ad to claim +${com.example.ads.AdConstants.REWARDED_COINS_AMOUNT} extra coins.",
             onCompletedVerified = {
                 viewModelScope.launch {
-                    dataStore.claimResultBonusForMatch(
-                        matchId = matchId,
-                        bonusCoins = com.example.ads.AdConstants.REWARDED_COINS_AMOUNT
-                    )
+                    applyMatchAdBonus(matchId, onStatusMessage)
                 }
             },
             onStatusMessage = onStatusMessage
         )
+    }
+
+    internal suspend fun applyMatchAdBonus(
+        matchId: String,
+        onStatusMessage: (String) -> Unit = {}
+    ): WalletTransactionResult {
+        val tx = dataStore.claimResultBonusForMatchResult(
+            matchId = matchId,
+            bonusCoins = com.example.ads.AdConstants.REWARDED_COINS_AMOUNT
+        )
+        when (tx) {
+            is WalletTransactionResult.Success -> {
+                _matchUiState.update {
+                    it.copy(walletErrorMessage = null, pendingBonusMatchId = null)
+                }
+            }
+            is WalletTransactionResult.AlreadyProcessed -> {
+                _matchUiState.update {
+                    it.copy(walletErrorMessage = null, pendingBonusMatchId = null)
+                }
+            }
+            is WalletTransactionResult.Failure -> {
+                _matchUiState.update {
+                    it.copy(
+                        walletErrorMessage = tx.message,
+                        pendingBonusMatchId = matchId
+                    )
+                }
+                onStatusMessage(tx.message)
+            }
+        }
+        return tx
+    }
+
+    fun retryPendingWalletTransactions() {
+        val current = _matchUiState.value
+        viewModelScope.launch {
+            var lastError: String? = null
+            var settledDelta = current.lastSettledCoinDelta
+            var pendingId = current.pendingSettlementMatchId
+            var pendingWon = current.pendingSettlementHumanWon
+            if (pendingId != null && pendingWon != null) {
+                when (val res = dataStore.settleComputerMatchOutcomeResult(pendingId, pendingWon)) {
+                    is WalletTransactionResult.Success -> {
+                        settledDelta = res.delta
+                        pendingId = null
+                        pendingWon = null
+                    }
+                    is WalletTransactionResult.AlreadyProcessed -> {
+                        settledDelta = res.recordedDelta
+                        pendingId = null
+                        pendingWon = null
+                    }
+                    is WalletTransactionResult.Failure -> {
+                        lastError = res.message
+                    }
+                }
+            }
+
+            var pendingBonus = current.pendingBonusMatchId
+            if (pendingBonus != null) {
+                when (val res = dataStore.claimResultBonusForMatchResult(
+                    pendingBonus,
+                    com.example.ads.AdConstants.REWARDED_COINS_AMOUNT
+                )) {
+                    is WalletTransactionResult.Success,
+                    is WalletTransactionResult.AlreadyProcessed -> {
+                        pendingBonus = null
+                    }
+                    is WalletTransactionResult.Failure -> {
+                        lastError = res.message
+                    }
+                }
+            }
+
+            _matchUiState.update {
+                it.copy(
+                    lastSettledCoinDelta = settledDelta,
+                    pendingSettlementMatchId = pendingId,
+                    pendingSettlementHumanWon = pendingWon,
+                    pendingBonusMatchId = pendingBonus,
+                    walletErrorMessage = lastError
+                )
+            }
+        }
+    }
+
+    fun clearWalletError() {
+        _matchUiState.update { it.copy(walletErrorMessage = null) }
     }
 
     fun skipHumanTurnWithAd(activity: Activity?) {
@@ -444,6 +561,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 animatedToken = null,
                 captureBurst = null,
                 baseDeployEffect = null,
+                safeLandingEffect = null,
+                homeFinishEffect = null,
                 isDiceRolling = false,
                 turnHistory = emptyList()
             )
@@ -453,7 +572,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     fun persistCurrentState() {
         val state = _matchUiState.value.gameState ?: return
         viewModelScope.launch {
-            dataStore.saveGameState(state)
+            runCatching { dataStore.saveGameState(state) }
         }
     }
 
@@ -514,7 +633,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun performDiceRollAndAdvance() {
         val baseState = _matchUiState.value.gameState ?: return
-        if (baseState.turnPhase != TurnPhase.AWAITING_ROLL) return
+        if (baseState.winner != null || baseState.turnPhase != TurnPhase.AWAITING_ROLL || baseState.isPaused) return
         isProcessingAction = true
         try {
             soundPlayer.playDiceRoll()
@@ -526,7 +645,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val shuffleDelays = longArrayOf(36L, 42L, 48L, 56L, 66L, 78L, 92L)
+            val shuffleDelays = longArrayOf(34L, 40L, 48L, 56L, 66L, 78L, 90L)
             var lastPreview = _matchUiState.value.rollingFacePreview
             for (stepDelay in shuffleDelays) {
                 var nextPreview = Random.nextInt(1, 7)
@@ -551,7 +670,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             gameState = eval.nextState
                         )
                     }
-                    dataStore.saveGameState(eval.nextState)
+                    runCatching { dataStore.saveGameState(eval.nextState) }
                 }
                 is DiceEvaluation.TurnForfeitedTripleSix -> {
                     showEventBanner(eval.message)
@@ -571,8 +690,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
                     }
-                    dataStore.saveGameState(eval.nextState)
-                    delay(650L)
+                    runCatching { dataStore.saveGameState(eval.nextState) }
+                    delay(620L)
                 }
                 is DiceEvaluation.NoValidMoves -> {
                     showEventBanner(eval.message)
@@ -592,8 +711,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
                     }
-                    dataStore.saveGameState(eval.nextState)
-                    delay(550L)
+                    runCatching { dataStore.saveGameState(eval.nextState) }
+                    delay(520L)
                 }
             }
         } finally {
@@ -603,11 +722,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun performTokenMove(tokenId: Int) {
         val stateBeforeMove = _matchUiState.value.gameState ?: return
+        if (stateBeforeMove.winner != null || stateBeforeMove.turnPhase != TurnPhase.AWAITING_TOKEN_SELECTION) return
         if (tokenId !in stateBeforeMove.validTokenIds) return
+        val activePlayer = stateBeforeMove.currentPlayer
+        val token = activePlayer.tokens.firstOrNull { it.id == tokenId } ?: return
+        if (token.isFinished) return
+
         isProcessingAction = true
         try {
-            val activePlayer = stateBeforeMove.currentPlayer
-            val token = activePlayer.tokens.first { it.id == tokenId }
             val fromProgress = token.progress
             val targetProgress = if (fromProgress < 0) 0 else fromProgress + stateBeforeMove.diceValue
 
@@ -623,9 +745,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     tokenId = tokenId,
                     start = startPt,
                     end = destPt,
-                    steps = 7,
+                    steps = 8,
                     arcMultiplier = 1.25f,
-                    stepDelayMs = 20L
+                    stepDelayMs = 18L
                 )
                 soundPlayer.playBaseDeploy()
                 triggerBaseDeployEffect(destPt, activePlayer.color)
@@ -638,9 +760,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         tokenId = tokenId,
                         start = pStart,
                         end = pEnd,
-                        steps = 4,
+                        steps = 6,
                         arcMultiplier = 1.0f,
-                        stepDelayMs = 19L
+                        stepDelayMs = 15L
                     )
                     soundPlayer.playTokenStep()
                 }
@@ -651,17 +773,17 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
             var settledDelta: Int? = null
             var humanWonMatch = false
+            var walletError: String? = null
+            var pendingSettlementId: String? = null
+            var pendingSettlementWon: Boolean? = null
+
+            val destPoint = LudoBoardGeometry.getBoardPoint(activePlayer.color, tokenId, outcome.toProgress)
             if (outcome.capturedTokens.isNotEmpty()) {
                 soundPlayer.playCapture()
-                val burstPt = LudoBoardGeometry.getBoardPoint(
-                    activePlayer.color,
-                    tokenId,
-                    outcome.toProgress
-                )
                 _matchUiState.update {
                     it.copy(
                         captureBurst = CaptureBurstEffect(
-                            point = burstPt,
+                            point = destPoint,
                             capturedColor = outcome.capturedTokens.first().color,
                             key = System.currentTimeMillis()
                         )
@@ -670,25 +792,56 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 showEventBanner(outcome.bannerMessage)
             } else if (outcome.wonMatch) {
                 soundPlayer.playVictory()
+                triggerHomeFinishEffect(destPoint, activePlayer.color)
                 showEventBanner(outcome.bannerMessage)
                 recordMatchCompletedForAds()
                 if (!result.nextState.isLocalMultiplayer) {
                     humanWonMatch = result.nextState.players.any {
                         it.isHuman && it.color == result.nextState.winner
                     }
-                    settledDelta = dataStore.settleComputerMatchOutcome(
+                    when (val tx = dataStore.settleComputerMatchOutcomeResult(
                         matchId = result.nextState.matchId,
                         humanWon = humanWonMatch
-                    )
+                    )) {
+                        is WalletTransactionResult.Success -> {
+                            settledDelta = tx.delta
+                        }
+                        is WalletTransactionResult.AlreadyProcessed -> {
+                            settledDelta = tx.recordedDelta
+                        }
+                        is WalletTransactionResult.Failure -> {
+                            walletError = tx.message
+                            pendingSettlementId = result.nextState.matchId
+                            pendingSettlementWon = humanWonMatch
+                        }
+                    }
                 }
             } else if (outcome.reachedHome) {
                 soundPlayer.playHomeReached()
+                triggerHomeFinishEffect(destPoint, activePlayer.color)
                 showEventBanner(outcome.bannerMessage)
-            } else if (outcome.grantsExtraTurn) {
-                if (fromProgress >= 0) {
-                    soundPlayer.playExtraTurn()
+            } else {
+                val landedInHomeStretch = outcome.toProgress in 51..55
+                val landedOnStarSafe = outcome.toProgress in 0..50 &&
+                    LudoBoardGeometry.getTrackIndex(activePlayer.color, outcome.toProgress) in
+                    LudoBoardGeometry.STAR_SAFE_INDICES
+                if (fromProgress >= 0 && (landedInHomeStretch || landedOnStarSafe)) {
+                    triggerSafeLandingEffect(
+                        point = destPoint,
+                        color = activePlayer.color,
+                        isHomeStretch = landedInHomeStretch
+                    )
                 }
-                showEventBanner(outcome.bannerMessage)
+                if (outcome.grantsExtraTurn) {
+                    if (fromProgress >= 0) {
+                        soundPlayer.playExtraTurn()
+                    }
+                    showEventBanner(outcome.bannerMessage)
+                } else if (landedOnStarSafe) {
+                    showEventBanner("${activePlayer.color.displayName} Safe Star!")
+                } else if (landedInHomeStretch && fromProgress <= 50) {
+                    showEventBanner("${activePlayer.color.displayName} Home Stretch!")
+                }
             }
 
             val historySummary = buildMoveHistorySummary(
@@ -719,13 +872,16 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     turnHistory = (listOf(historyEntry) + it.turnHistory).take(30),
                     lastCompletedMatchId = if (outcome.wonMatch) result.nextState.matchId else it.lastCompletedMatchId,
                     lastHumanWon = if (outcome.wonMatch) humanWonMatch else it.lastHumanWon,
-                    lastSettledCoinDelta = if (outcome.wonMatch) settledDelta else it.lastSettledCoinDelta
+                    lastSettledCoinDelta = if (outcome.wonMatch) settledDelta else it.lastSettledCoinDelta,
+                    walletErrorMessage = if (outcome.wonMatch) walletError else it.walletErrorMessage,
+                    pendingSettlementMatchId = if (outcome.wonMatch) pendingSettlementId else it.pendingSettlementMatchId,
+                    pendingSettlementHumanWon = if (outcome.wonMatch) pendingSettlementWon else it.pendingSettlementHumanWon
                 )
             }
-            dataStore.saveGameState(result.nextState)
+            runCatching { dataStore.saveGameState(result.nextState) }
 
             if (outcome.capturedTokens.isNotEmpty()) {
-                delay(380L)
+                delay(400L)
                 _matchUiState.update { it.copy(captureBurst = null) }
             }
         } finally {
@@ -742,6 +898,39 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             delay(540L)
             _matchUiState.update {
                 if (it.baseDeployEffect?.key == effectKey) it.copy(baseDeployEffect = null) else it
+            }
+        }
+    }
+
+    private fun triggerSafeLandingEffect(point: BoardPoint, color: PlayerColor, isHomeStretch: Boolean) {
+        val effectKey = System.nanoTime()
+        _matchUiState.update {
+            it.copy(
+                safeLandingEffect = SafeLandingEffect(
+                    point = point,
+                    color = color,
+                    isHomeStretch = isHomeStretch,
+                    key = effectKey
+                )
+            )
+        }
+        viewModelScope.launch {
+            delay(540L)
+            _matchUiState.update {
+                if (it.safeLandingEffect?.key == effectKey) it.copy(safeLandingEffect = null) else it
+            }
+        }
+    }
+
+    private fun triggerHomeFinishEffect(point: BoardPoint, color: PlayerColor) {
+        val effectKey = System.nanoTime()
+        _matchUiState.update {
+            it.copy(homeFinishEffect = HomeFinishEffect(point = point, color = color, key = effectKey))
+        }
+        viewModelScope.launch {
+            delay(680L)
+            _matchUiState.update {
+                if (it.homeFinishEffect?.key == effectKey) it.copy(homeFinishEffect = null) else it
             }
         }
     }

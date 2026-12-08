@@ -281,6 +281,7 @@ object SnakesStateJsonCodec {
 
     fun encode(state: SnakesGameState): String = buildString {
         append("{")
+        append("\"matchId\":\"").append(escapeJsonString(state.matchId)).append("\",")
         append("\"currentPlayerIndex\":").append(state.currentPlayerIndex).append(",")
         append("\"turnPhase\":\"").append(state.turnPhase.name).append("\",")
         append("\"diceValue\":").append(state.diceValue).append(",")
@@ -300,6 +301,7 @@ object SnakesStateJsonCodec {
             append("{")
             append("\"color\":\"").append(p.color.name).append("\",")
             append("\"name\":\"").append(escapeJsonString(p.name)).append("\",")
+            append("\"isHuman\":").append(p.isHuman).append(",")
             append("\"position\":").append(p.position)
             append("}")
         }
@@ -316,19 +318,31 @@ object SnakesStateJsonCodec {
 
             @Suppress("UNCHECKED_CAST")
             val rawPlayers = parsed["players"] as List<Map<String, Any?>>
-            val players = rawPlayers.map { pMap ->
+            if (rawPlayers.size !in 2..4) return null
+
+            var assignedHuman = false
+            val players = rawPlayers.mapIndexed { idx, pMap ->
+                val rawIsHuman = (pMap["isHuman"] as? Boolean) ?: (idx == 0)
+                val normalizedHuman = rawIsHuman && !assignedHuman
+                if (normalizedHuman) assignedHuman = true
                 SnakesPlayerState(
                     color = PlayerColor.valueOf(pMap["color"] as String),
                     name = pMap["name"] as String,
+                    isHuman = normalizedHuman,
                     position = (pMap["position"] as Number).toInt().coerceIn(0, 100)
                 )
+            }.let { list ->
+                if (list.any { it.isHuman }) list else list.mapIndexed { idx, p ->
+                    p.copy(isHuman = idx == 0)
+                }
             }
-            if (players.size !in 2..4) return null
 
             val recoveredPhase = when (rawPhase) {
                 SnakesTurnPhase.ROLLING_DICE, SnakesTurnPhase.ANIMATING_MOVE -> SnakesTurnPhase.AWAITING_ROLL
                 else -> rawPhase
             }
+            val decodedMatchId = (parsed["matchId"] as? String)?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString()
 
             SnakesGameState(
                 players = players,
@@ -341,7 +355,8 @@ object SnakesStateJsonCodec {
                 turnCount = (parsed["turnCount"] as? Number)?.toInt() ?: 1,
                 laddersClimbed = (parsed["laddersClimbed"] as? Number)?.toInt() ?: 0,
                 snakesHit = (parsed["snakesHit"] as? Number)?.toInt() ?: 0,
-                isPaused = false
+                isPaused = false,
+                matchId = decodedMatchId
             )
         } catch (_: Exception) {
             null
@@ -353,6 +368,25 @@ data class AdCapPersistence(
     val completedMatchCount: Int = 0,
     val lastInterstitialAtMs: Long = 0L
 )
+
+sealed interface WalletTransactionResult {
+    data class Success(
+        val delta: Int,
+        val newBalance: Int,
+        val matchId: String
+    ) : WalletTransactionResult
+
+    data class AlreadyProcessed(
+        val recordedDelta: Int,
+        val currentBalance: Int,
+        val matchId: String
+    ) : WalletTransactionResult
+
+    data class Failure(
+        val message: String,
+        val cause: Throwable? = null
+    ) : WalletTransactionResult
+}
 
 class GameDataStore(private val context: Context) {
 
@@ -379,6 +413,7 @@ class GameDataStore(private val context: Context) {
         val COMPLETED_MATCH_COUNT = intPreferencesKey("completed_match_count")
         val LAST_INTERSTITIAL_AT_MS = longPreferencesKey("last_interstitial_at_ms")
         val PROCESSED_MATCH_IDS = stringPreferencesKey("processed_match_ids")
+        val PROCESSED_MATCH_LEDGER = stringPreferencesKey("processed_match_ledger")
         val CLAIMED_BONUS_MATCH_IDS = stringPreferencesKey("claimed_bonus_match_ids")
     }
 
@@ -469,65 +504,160 @@ class GameDataStore(private val context: Context) {
         }
     }
 
+    internal suspend fun resetWalletAndMatchesForTesting() {
+        context.ludoDataStore.edit { prefs ->
+            prefs.remove(Keys.COINS_BALANCE)
+            prefs.remove(Keys.PROCESSED_MATCH_IDS)
+            prefs.remove(Keys.PROCESSED_MATCH_LEDGER)
+            prefs.remove(Keys.CLAIMED_BONUS_MATCH_IDS)
+        }
+    }
+
     /**
      * Atomically settles a Computer Ludo match outcome (+100 win / -100 loss, clamped >= 0).
-     * Deduplicated persistently by [matchId] so navigation/restarts never double-credit or double-deduct.
-     * @return the actual signed coin balance delta applied, or 0 if already settled.
+     * Returns structured [WalletTransactionResult] preserving recorded deltas across retries.
+     */
+    suspend fun settleComputerMatchOutcomeResult(
+        matchId: String,
+        humanWon: Boolean
+    ): WalletTransactionResult {
+        if (matchId.isBlank()) {
+            return WalletTransactionResult.Failure("Missing unique match ID for wallet transaction.")
+        }
+        return try {
+            var outcomeResult: WalletTransactionResult? = null
+            context.ludoDataStore.edit { prefs ->
+                val ledgerMap = parseLedger(prefs[Keys.PROCESSED_MATCH_LEDGER])
+                val existingIds = (prefs[Keys.PROCESSED_MATCH_IDS] ?: "")
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toMutableList()
+                val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
+
+                if (matchId in existingIds || matchId in ledgerMap) {
+                    val recorded = ledgerMap[matchId] ?: 0
+                    outcomeResult = WalletTransactionResult.AlreadyProcessed(
+                        recordedDelta = recorded,
+                        currentBalance = currentBalance,
+                        matchId = matchId
+                    )
+                    return@edit
+                }
+
+                existingIds.add(matchId)
+                val trimmedIds = if (existingIds.size > 80) existingIds.takeLast(80) else existingIds
+                prefs[Keys.PROCESSED_MATCH_IDS] = trimmedIds.joinToString(",")
+
+                val rawNext = if (humanWon) {
+                    currentBalance + MATCH_WIN_COINS
+                } else {
+                    (currentBalance - MATCH_LOSS_COINS_PENALTY).coerceAtLeast(0)
+                }
+                val appliedDelta = rawNext - currentBalance
+                prefs[Keys.COINS_BALANCE] = rawNext
+
+                ledgerMap[matchId] = appliedDelta
+                val trimmedLedger = ledgerMap.entries.toList().takeLast(80)
+                prefs[Keys.PROCESSED_MATCH_LEDGER] = trimmedLedger.joinToString(",") { "${it.key}:${it.value}" }
+
+                outcomeResult = WalletTransactionResult.Success(
+                    delta = appliedDelta,
+                    newBalance = rawNext,
+                    matchId = matchId
+                )
+            }
+            outcomeResult ?: WalletTransactionResult.Failure("Wallet transaction did not complete.")
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            WalletTransactionResult.Failure(
+                message = t.message ?: "Unable to update wallet balance. Please retry.",
+                cause = t
+            )
+        }
+    }
+
+    /**
+     * Compatibility wrapper returning the signed coin delta (or 0 if already settled).
      */
     suspend fun settleComputerMatchOutcome(matchId: String, humanWon: Boolean): Int {
-        if (matchId.isBlank()) return 0
-        var appliedDelta = 0
-        context.ludoDataStore.edit { prefs ->
-            val existing = (prefs[Keys.PROCESSED_MATCH_IDS] ?: "")
-                .split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .toMutableList()
-            if (matchId in existing) {
-                appliedDelta = 0
-                return@edit
-            }
-            existing.add(matchId)
-            val trimmed = if (existing.size > 50) existing.takeLast(50) else existing
-            prefs[Keys.PROCESSED_MATCH_IDS] = trimmed.joinToString(",")
-
-            val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
-            val rawNext = if (humanWon) {
-                currentBalance + MATCH_WIN_COINS
-            } else {
-                (currentBalance - MATCH_LOSS_COINS_PENALTY).coerceAtLeast(0)
-            }
-            appliedDelta = rawNext - currentBalance
-            prefs[Keys.COINS_BALANCE] = rawNext
+        return when (val res = settleComputerMatchOutcomeResult(matchId, humanWon)) {
+            is WalletTransactionResult.Success -> res.delta
+            is WalletTransactionResult.AlreadyProcessed -> 0
+            is WalletTransactionResult.Failure -> 0
         }
-        return appliedDelta
+    }
+
+    /**
+     * Atomically grants post-match rewarded ad bonus coins strictly once per [matchId].
+     */
+    suspend fun claimResultBonusForMatchResult(
+        matchId: String,
+        bonusCoins: Int
+    ): WalletTransactionResult {
+        if (matchId.isBlank() || bonusCoins <= 0) {
+            return WalletTransactionResult.Failure("Invalid match bonus request.")
+        }
+        return try {
+            var txResult: WalletTransactionResult? = null
+            context.ludoDataStore.edit { prefs ->
+                val claimed = (prefs[Keys.CLAIMED_BONUS_MATCH_IDS] ?: "")
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toMutableList()
+                val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
+                if (matchId in claimed) {
+                    txResult = WalletTransactionResult.AlreadyProcessed(
+                        recordedDelta = bonusCoins,
+                        currentBalance = currentBalance,
+                        matchId = matchId
+                    )
+                    return@edit
+                }
+                claimed.add(matchId)
+                val trimmed = if (claimed.size > 80) claimed.takeLast(80) else claimed
+                prefs[Keys.CLAIMED_BONUS_MATCH_IDS] = trimmed.joinToString(",")
+
+                val newBalance = currentBalance + bonusCoins
+                prefs[Keys.COINS_BALANCE] = newBalance
+                txResult = WalletTransactionResult.Success(
+                    delta = bonusCoins,
+                    newBalance = newBalance,
+                    matchId = matchId
+                )
+            }
+            txResult ?: WalletTransactionResult.Failure("Bonus claim did not complete.")
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            WalletTransactionResult.Failure(
+                message = t.message ?: "Unable to credit ad bonus coins. Please retry.",
+                cause = t
+            )
+        }
     }
 
     /**
      * Grants post-match winner bonus coins strictly once per [matchId].
      */
     suspend fun claimResultBonusForMatch(matchId: String, bonusCoins: Int): Boolean {
-        if (matchId.isBlank() || bonusCoins <= 0) return false
-        var granted = false
-        context.ludoDataStore.edit { prefs ->
-            val claimed = (prefs[Keys.CLAIMED_BONUS_MATCH_IDS] ?: "")
-                .split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .toMutableList()
-            if (matchId in claimed) {
-                granted = false
-                return@edit
-            }
-            claimed.add(matchId)
-            val trimmed = if (claimed.size > 50) claimed.takeLast(50) else claimed
-            prefs[Keys.CLAIMED_BONUS_MATCH_IDS] = trimmed.joinToString(",")
+        return claimResultBonusForMatchResult(matchId, bonusCoins) is WalletTransactionResult.Success
+    }
 
-            val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
-            prefs[Keys.COINS_BALANCE] = currentBalance + bonusCoins
-            granted = true
+    private fun parseLedger(raw: String?): LinkedHashMap<String, Int> {
+        val map = linkedMapOf<String, Int>()
+        if (raw.isNullOrBlank()) return map
+        raw.split(",").forEach { entry ->
+            val sep = entry.lastIndexOf(':')
+            if (sep > 0 && sep < entry.lastIndex) {
+                val id = entry.substring(0, sep).trim()
+                val delta = entry.substring(sep + 1).trim().toIntOrNull()
+                if (id.isNotEmpty() && delta != null) {
+                    map[id] = delta
+                }
+            }
         }
-        return granted
+        return map
     }
 
     suspend fun unlockAndSelectBoardTheme(themeId: String, cost: Int): Boolean {

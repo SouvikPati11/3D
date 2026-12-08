@@ -35,6 +35,9 @@ object UnityAdsManager {
     private val isLoadingInterstitial = AtomicBoolean(false)
     private val isLoadingRewarded = AtomicBoolean(false)
 
+    @Volatile
+    internal var skipSdkInitializationForTesting: Boolean = false
+
     val frequencyController = InterstitialFrequencyController()
     val rewardManager = RewardManager()
 
@@ -69,6 +72,7 @@ object UnityAdsManager {
     ) {
         val appContext = context.applicationContext
         applyPrivacyMetadata(appContext, isOverAgeLimit)
+        if (skipSdkInitializationForTesting) return
 
         try {
             if (!UnityAds.isSupported) return
@@ -141,7 +145,17 @@ object UnityAdsManager {
 
     fun loadRewarded() {
         try {
-            if (!UnityAds.isSupported || !UnityAds.isInitialized) return
+            if (!UnityAds.isSupported) return
+            if (!UnityAds.isInitialized) {
+                _adsUiState.update {
+                    it.copy(
+                        isRewardedReady = false,
+                        isRewardedLoading = false,
+                        statusNotice = "Ad service initializing. Tap again in a moment to retry."
+                    )
+                }
+                return
+            }
             if (_adsUiState.value.isRewardedReady) return
             if (!isLoadingRewarded.compareAndSet(false, true)) return
             _adsUiState.update { it.copy(isRewardedLoading = true) }
@@ -151,7 +165,23 @@ object UnityAdsManager {
                 object : IUnityAdsLoadListener {
                     override fun onUnityAdsAdLoaded(placementId: String?) {
                         isLoadingRewarded.set(false)
-                        _adsUiState.update { it.copy(isRewardedReady = true, isRewardedLoading = false) }
+                        _adsUiState.update { state ->
+                            val recoveredNotice = if (state.lastRewardStatus == RewardStatus.UNAVAILABLE) {
+                                "Rewarded ad ready — tap to watch!"
+                            } else {
+                                state.statusNotice
+                            }
+                            state.copy(
+                                isRewardedReady = true,
+                                isRewardedLoading = false,
+                                lastRewardStatus = if (state.lastRewardStatus == RewardStatus.UNAVAILABLE) {
+                                    RewardStatus.IDLE
+                                } else {
+                                    state.lastRewardStatus
+                                },
+                                statusNotice = recoveredNotice
+                            )
+                        }
                     }
 
                     override fun onUnityAdsFailedToLoad(
@@ -160,13 +190,27 @@ object UnityAdsManager {
                         message: String?
                     ) {
                         isLoadingRewarded.set(false)
-                        _adsUiState.update { it.copy(isRewardedReady = false, isRewardedLoading = false) }
+                        _adsUiState.update {
+                            it.copy(
+                                isRewardedReady = false,
+                                isRewardedLoading = false,
+                                lastRewardStatus = RewardStatus.UNAVAILABLE,
+                                statusNotice = "Rewarded ad unavailable right now. Tap to retry."
+                            )
+                        }
                     }
                 }
             )
         } catch (_: Throwable) {
             isLoadingRewarded.set(false)
-            _adsUiState.update { it.copy(isRewardedLoading = false) }
+            _adsUiState.update {
+                it.copy(
+                    isRewardedReady = false,
+                    isRewardedLoading = false,
+                    lastRewardStatus = RewardStatus.UNAVAILABLE,
+                    statusNotice = "Rewarded ad unavailable right now. Tap to retry."
+                )
+            }
         }
     }
 
@@ -303,7 +347,7 @@ object UnityAdsManager {
 
         if (!ready) {
             loadRewarded()
-            val msg = "Preparing rewarded ad. Please try again shortly."
+            val msg = "Rewarded ad not ready yet. Retrying — please tap again shortly."
             _adsUiState.update {
                 it.copy(
                     lastRewardStatus = RewardStatus.UNAVAILABLE,

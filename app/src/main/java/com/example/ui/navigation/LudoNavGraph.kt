@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -287,13 +288,20 @@ fun LudoNavGraph(
                     navController.popBackStack(LudoRoutes.HOME, inclusive = false)
                 },
                 onMatchFinished = { winnerColor, winnerName, turns, ladders ->
+                    val snakesState = snakesUiState.gameState
+                    val snakesMatchId = snakesState?.matchId.orEmpty()
+                    val snakesHumanWon = snakesState?.players?.any {
+                        it.isHuman && it.color == winnerColor
+                    } ?: false
                     navController.navigate(
                         LudoRoutes.resultRoute(
-                            ResultGameMode.SNAKES_AND_LADDERS,
-                            winnerColor,
-                            winnerName,
-                            turns,
-                            ladders
+                            mode = ResultGameMode.SNAKES_AND_LADDERS,
+                            color = winnerColor,
+                            name = winnerName,
+                            turns = turns,
+                            secondaryStat = ladders,
+                            matchId = snakesMatchId,
+                            humanWon = snakesHumanWon
                         )
                     ) {
                         popUpTo(LudoRoutes.SNAKES_GAME) { inclusive = true }
@@ -326,13 +334,31 @@ fun LudoNavGraph(
             val matchId = backStackEntry.arguments?.getString("matchId").orEmpty()
             val humanWon = backStackEntry.arguments?.getBoolean("humanWon") ?: false
             val rawCoinDelta = backStackEntry.arguments?.getInt("coinDelta") ?: Int.MIN_VALUE
-            val coinDelta = rawCoinDelta.takeIf { it != Int.MIN_VALUE }
+            val coinDeltaArg = rawCoinDelta.takeIf { it != Int.MIN_VALUE }
+
+            LaunchedEffect(matchId) {
+                UnityAdsManager.clearStatusNotice()
+            }
+
+            val isMatchTrackedInVm = matchId.isNotBlank() && (
+                matchId == matchUiState.lastCompletedMatchId ||
+                    matchId == matchUiState.pendingSettlementMatchId ||
+                    matchId == matchUiState.pendingBonusMatchId
+                )
+            val resolvedCoinDelta = if (isMatchTrackedInVm && matchUiState.lastSettledCoinDelta != null) {
+                matchUiState.lastSettledCoinDelta
+            } else {
+                coinDeltaArg
+            }
+            val resolvedWalletError = if (isMatchTrackedInVm) {
+                matchUiState.walletErrorMessage
+            } else {
+                null
+            }
 
             val isComputerLoss = mode == ResultGameMode.LUDO_AI && !humanWon
-            val canWatchWinnerBonus = mode == ResultGameMode.LUDO_AI &&
-                humanWon &&
-                matchId.isNotBlank() &&
-                matchId !in settings.claimedResultBonusMatchIds
+            val alreadyClaimed = matchId.isNotBlank() && matchId in settings.claimedResultBonusMatchIds
+            val canWatchResultBonus = matchId.isNotBlank() && !alreadyClaimed
 
             GameResultScreen(
                 winnerColor = winnerColor,
@@ -342,14 +368,21 @@ fun LudoNavGraph(
                 secondaryStatLabel = if (mode == ResultGameMode.SNAKES_AND_LADDERS) "Ladders" else "Captures",
                 coinsBalance = settings.coinsBalance,
                 rewardStatusMessage = adsUiState.statusNotice,
-                onWatchRewardedAd = if (canWatchWinnerBonus) {
+                onWatchRewardedAd = if (canWatchResultBonus) {
                     { viewModel.watchWinnerBonusAd(activity = activity, matchId = matchId) }
                 } else {
                     null
                 },
                 isHumanLossAgainstComputer = isComputerLoss,
-                coinDelta = coinDelta,
+                coinDelta = resolvedCoinDelta,
                 isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
+                bonusAlreadyClaimed = alreadyClaimed,
+                walletErrorMessage = resolvedWalletError,
+                onRetryWallet = if (resolvedWalletError != null) {
+                    { viewModel.retryPendingWalletTransactions() }
+                } else {
+                    null
+                },
                 onPlayAgain = {
                     viewModel.maybeShowInterstitialAtBreak(activity) {
                         when (mode) {

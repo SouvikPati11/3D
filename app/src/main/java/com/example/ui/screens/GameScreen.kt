@@ -80,7 +80,9 @@ import com.example.game.PlayerColor
 import com.example.game.PlayerState
 import com.example.game.TurnPhase
 import com.example.ui.components.BoardVerticalSide
-import com.example.ui.components.Dice3DView
+import com.example.ui.components.ComputerLandscapeSidePane
+import com.example.ui.components.ComputerSideDiceSlot
+import com.example.ui.components.ComputerSkipTurnBar
 import com.example.ui.components.LocalLandscapeCornerPane
 import com.example.ui.components.LocalSideDiceSlot
 import com.example.ui.components.LudoBoardCanvas
@@ -159,9 +161,9 @@ fun GameScreen(
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        val isLandscapeLocal = gameState.isLocalMultiplayer && maxWidth >= 720.dp && maxWidth > maxHeight
+        val isLandscapeWide = maxWidth >= 720.dp && maxWidth > maxHeight
         val isCompactHeight = maxHeight < 680.dp
-        val outerMaxWidth = if (isLandscapeLocal) 1120.dp else 620.dp
+        val outerMaxWidth = if (isLandscapeWide) 1120.dp else 620.dp
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -379,7 +381,7 @@ fun GameScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             if (gameState.isLocalMultiplayer) {
-                if (isLandscapeLocal) {
+                if (isLandscapeWide) {
                     // Expanded Landscape Local Multiplayer: Left (Green/Red) + Stationary Board + Right (Yellow/Blue)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -413,6 +415,8 @@ fun GameScreen(
                                 animatedToken = uiState.animatedToken,
                                 captureBurst = uiState.captureBurst,
                                 baseDeployEffect = uiState.baseDeployEffect,
+                                safeLandingEffect = uiState.safeLandingEffect,
+                                homeFinishEffect = uiState.homeFinishEffect,
                                 onTokenTap = onTokenTap,
                                 modifier = Modifier.size(boardSide)
                             )
@@ -460,6 +464,8 @@ fun GameScreen(
                             animatedToken = uiState.animatedToken,
                             captureBurst = uiState.captureBurst,
                             baseDeployEffect = uiState.baseDeployEffect,
+                            safeLandingEffect = uiState.safeLandingEffect,
+                            homeFinishEffect = uiState.homeFinishEffect,
                             onTokenTap = onTokenTap,
                             modifier = Modifier.size(boardSide)
                         )
@@ -478,173 +484,128 @@ fun GameScreen(
                     )
                 }
             } else {
-                // Computer Ludo: Preserved stationary board + bottom dice & Skip Turn dock
-                BoxWithConstraints(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    val boardSide = minOf(maxWidth, maxHeight)
-                    LudoBoardCanvas(
+                // Computer Ludo: Dynamic Dice Slot moves smoothly between Human (Bottom) & Bot (Top/Side) while keeping board stationary
+                val canSkipTurn = activePlayer.isHuman &&
+                    gameState.skipsRemaining > 0 &&
+                    !uiState.isDiceRolling &&
+                    !gameState.isPaused &&
+                    !isRewardedAdBusy &&
+                    gameState.winner == null &&
+                    (gameState.turnPhase == TurnPhase.AWAITING_ROLL ||
+                        gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION)
+
+                if (isLandscapeWide) {
+                    val humanPlayers = gameState.players.filter { it.isHuman }
+                    val botPlayers = gameState.players.filter { !it.isHuman }
+                    val leftBots = botPlayers.take(1)
+                    val rightBots = botPlayers.drop(1)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        ComputerLandscapeSidePane(
+                            players = leftBots + humanPlayers,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canHumanRoll = canHumanRoll,
+                            onRollDice = onRollDice,
+                            modifier = Modifier
+                                .weight(0.28f)
+                                .widthIn(min = 210.dp, max = 270.dp)
+                                .padding(vertical = 8.dp)
+                        )
+
+                        BoxWithConstraints(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(0.44f)
+                                .fillMaxHeight()
+                        ) {
+                            val boardSide = minOf(maxWidth, maxHeight)
+                            LudoBoardCanvas(
+                                gameState = gameState,
+                                animatedToken = uiState.animatedToken,
+                                captureBurst = uiState.captureBurst,
+                                baseDeployEffect = uiState.baseDeployEffect,
+                                safeLandingEffect = uiState.safeLandingEffect,
+                                homeFinishEffect = uiState.homeFinishEffect,
+                                onTokenTap = onTokenTap,
+                                modifier = Modifier.size(boardSide)
+                            )
+                        }
+
+                        ComputerLandscapeSidePane(
+                            players = rightBots,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canHumanRoll = canHumanRoll,
+                            onRollDice = onRollDice,
+                            modifier = Modifier
+                                .weight(0.28f)
+                                .widthIn(min = 210.dp, max = 270.dp)
+                                .padding(vertical = 8.dp)
+                        )
+                    }
+                } else {
+                    val sideSlotHeight = if (isCompactHeight) 92.dp else 108.dp
+                    val boardGap = if (isCompactHeight) 4.dp else 6.dp
+
+                    ComputerSideDiceSlot(
+                        slotSide = BoardVerticalSide.TOP,
                         gameState = gameState,
-                        animatedToken = uiState.animatedToken,
-                        captureBurst = uiState.captureBurst,
-                        baseDeployEffect = uiState.baseDeployEffect,
-                        onTokenTap = onTokenTap,
-                        modifier = Modifier.size(boardSide)
+                        uiState = uiState,
+                        canHumanRoll = canHumanRoll,
+                        onRollDice = onRollDice,
+                        slotHeight = sideSlotHeight,
+                        compactMode = isCompactHeight
+                    )
+
+                    Spacer(modifier = Modifier.height(boardGap))
+
+                    BoxWithConstraints(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        val boardSide = minOf(maxWidth, maxHeight)
+                        LudoBoardCanvas(
+                            gameState = gameState,
+                            animatedToken = uiState.animatedToken,
+                            captureBurst = uiState.captureBurst,
+                            baseDeployEffect = uiState.baseDeployEffect,
+                            safeLandingEffect = uiState.safeLandingEffect,
+                            homeFinishEffect = uiState.homeFinishEffect,
+                            onTokenTap = onTokenTap,
+                            modifier = Modifier.size(boardSide)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(boardGap))
+
+                    ComputerSideDiceSlot(
+                        slotSide = BoardVerticalSide.BOTTOM,
+                        gameState = gameState,
+                        uiState = uiState,
+                        canHumanRoll = canHumanRoll,
+                        onRollDice = onRollDice,
+                        slotHeight = sideSlotHeight,
+                        compactMode = isCompactHeight
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                    border = BorderStroke(1.6.dp, activeUiAccent.copy(alpha = 0.85f)),
-                    colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Dice3DView(
-                                faceValue = if (uiState.isDiceRolling) uiState.rollingFacePreview else gameState.diceValue,
-                                isRolling = uiState.isDiceRolling,
-                                canRoll = canHumanRoll,
-                                activeColor = activePlayer.color,
-                                onRollClick = onRollDice,
-                                size = 68.dp
-                            )
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = when {
-                                        gameState.winner != null -> "${activePlayer.name} Wins!"
-                                        !activePlayer.isHuman -> "${activePlayer.name} Thinking..."
-                                        gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION -> "Pick a Highlighted Token"
-                                        uiState.isDiceRolling -> "Rolling Dice..."
-                                        gameState.consecutiveSixes > 0 -> "Bonus Roll Ready!"
-                                        else -> "Your Turn!"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = themeColors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        text = "6s Streak:",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = themeColors.textSecondary
-                                    )
-                                    repeat(3) { idx ->
-                                        val filled = idx < gameState.consecutiveSixes
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (filled) themeColors.accent else themeColors.cardBorder
-                                                )
-                                        )
-                                    }
-                                    Text(
-                                        text = "• Turn ${gameState.turnCount}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = themeColors.textSecondary
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            LudoGameButton(
-                                onClick = onRollDice,
-                                enabled = canHumanRoll,
-                                containerColor = activePalette.base,
-                                contentColor = activePalette.onBase,
-                                borderColor = activePalette.dark.copy(alpha = 0.7f),
-                                modifier = Modifier.testTag("roll_dice_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Casino,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Roll",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
-
-                        // Computer Ludo exclusive: Optional Skip Turn via Rewarded Ad (max 2 per match)
-                        if (gameState.winner == null) {
-                            val canSkipTurn = activePlayer.isHuman &&
-                                gameState.skipsRemaining > 0 &&
-                                !uiState.isDiceRolling &&
-                                !gameState.isPaused &&
-                                !isRewardedAdBusy &&
-                                (gameState.turnPhase == TurnPhase.AWAITING_ROLL ||
-                                    gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION)
-
-                            HorizontalDivider(color = themeColors.cardBorder.copy(alpha = 0.7f))
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = "Skips Remaining: ${gameState.skipsRemaining}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (gameState.skipsRemaining > 0) themeColors.accentText else themeColors.textSecondary,
-                                    modifier = Modifier.testTag("skip_turn_remaining_text")
-                                )
-
-                                LudoGameButton(
-                                    onClick = onSkipTurnWithAd,
-                                    enabled = canSkipTurn,
-                                    containerColor = themeColors.accentMutedBg,
-                                    contentColor = themeColors.accentText,
-                                    borderColor = themeColors.accentBorder,
-                                    modifier = Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("skip_turn_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.SkipNext,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = if (isRewardedAdBusy) {
-                                            "Loading Ad..."
-                                        } else {
-                                            "Skip Turn — Watch Ad"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                if (gameState.winner == null) {
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
+                    ComputerSkipTurnBar(
+                        skipsRemaining = gameState.skipsRemaining,
+                        canSkipTurn = canSkipTurn,
+                        isRewardedAdBusy = isRewardedAdBusy,
+                        onSkipTurnWithAd = onSkipTurnWithAd
+                    )
                 }
             }
         }

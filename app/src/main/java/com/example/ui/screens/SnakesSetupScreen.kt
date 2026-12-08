@@ -67,7 +67,7 @@ fun SnakesSetupScreen(
     val themeColors = LudoTheme.colors
     var playerCount by remember { mutableIntStateOf(2) }
     val playerNames = remember {
-        mutableStateListOf("Player 1", "Player 2", "Player 3", "Player 4")
+        mutableStateListOf("You", "Bot 1", "Bot 2", "Bot 3")
     }
     val activeColors = remember(playerCount) {
         PlayerColor.entries.take(playerCount)
@@ -130,7 +130,7 @@ fun SnakesSetupScreen(
                         color = themeColors.textPrimary
                     )
                     Text(
-                        text = "Classic 1–100 Tabletop Adventure",
+                        text = "1 Human vs Computer Bots (1–100)",
                         style = MaterialTheme.typography.labelMedium,
                         color = themeColors.accentText
                     )
@@ -228,7 +228,7 @@ fun SnakesSetupScreen(
                                         color = if (selected) themeColors.accentText else themeColors.textPrimary
                                     )
                                     Text(
-                                        text = "Pass & Play",
+                                        text = if (count == 2) "1 You + 1 Bot" else "1 You + ${count - 1} Bots",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = themeColors.textSecondary
                                     )
@@ -238,14 +238,15 @@ fun SnakesSetupScreen(
                     }
                 }
 
-                // Editable Player Names
+                // Editable Human Name & Computer Opponents
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Player Tokens",
+                        text = "Player & Computer Opponents",
                         style = MaterialTheme.typography.titleMedium,
                         color = themeColors.textPrimary
                     )
                     activeColors.forEachIndexed { idx, color ->
+                        val isHumanSlot = idx == 0
                         val palette = color.palette()
                         val uiAccent = palette.uiAccent(themeColors.isDark)
                         Row(
@@ -265,8 +266,8 @@ fun SnakesSetupScreen(
                                     .border(2.dp, uiAccent, CircleShape)
                             ) {
                                 Text(
-                                    text = "${idx + 1}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    text = if (isHumanSlot) "YOU" else "BOT",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = palette.onBase
                                 )
                             }
@@ -279,7 +280,15 @@ fun SnakesSetupScreen(
                                     }
                                 },
                                 singleLine = true,
-                                label = { Text("${color.displayName} Token") },
+                                label = {
+                                    Text(
+                                        if (isHumanSlot) {
+                                            "Human (${color.displayName})"
+                                        } else {
+                                            "Computer $idx (${color.displayName})"
+                                        }
+                                    )
+                                },
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = uiAccent,
                                     unfocusedBorderColor = themeColors.cardBorder,
@@ -291,7 +300,7 @@ fun SnakesSetupScreen(
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("snakes_player_name_$idx")
+                                    .testTag(if (isHumanSlot) "snakes_player_name_0" else "snakes_player_name_$idx")
                             )
                         }
                     }
@@ -306,7 +315,9 @@ fun SnakesSetupScreen(
                 LudoGameButton(
                     onClick = {
                         val specs = activeColors.mapIndexed { idx, color ->
-                            val clean = playerNames[idx].trim().ifBlank { "Player ${idx + 1}" }
+                            val clean = playerNames[idx].trim().ifBlank {
+                                if (idx == 0) "You" else "Bot $idx"
+                            }
                             color to clean
                         }
                         onStartMatch(specs)

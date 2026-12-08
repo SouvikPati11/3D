@@ -140,6 +140,9 @@ object LudoRulesEngine {
     }
 
     fun evaluateDiceRoll(state: LudoGameState, rolledValue: Int): DiceEvaluation {
+        require(state.winner == null && state.turnPhase != TurnPhase.GAME_OVER) {
+            "Cannot roll dice after match has ended"
+        }
         require(rolledValue in 1..6) { "Dice value must be between 1 and 6" }
         val activePlayer = state.currentPlayer
 
@@ -199,11 +202,17 @@ object LudoRulesEngine {
     }
 
     fun executeMove(state: LudoGameState, tokenId: Int): MoveExecutionResult {
+        require(state.winner == null && state.turnPhase != TurnPhase.GAME_OVER) {
+            "Cannot move token after match has ended"
+        }
         require(tokenId in state.validTokenIds) {
             "Illegal move: token $tokenId is not in validTokenIds=${state.validTokenIds}"
         }
         val activePlayer = state.currentPlayer
         val movingToken = activePlayer.tokens.first { it.id == tokenId }
+        require(!movingToken.isFinished) {
+            "Finished token $tokenId cannot move again"
+        }
         val fromProgress = movingToken.progress
         val toProgress = if (fromProgress < 0) 0 else fromProgress + state.diceValue
 
