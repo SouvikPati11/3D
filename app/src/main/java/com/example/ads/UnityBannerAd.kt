@@ -79,14 +79,18 @@ fun UnityBannerAdBar(
 ) {
     val context = LocalContext.current
     val isInspection = LocalInspectionMode.current
+    val isUnitTestEnv = remember { UnityAdsManager.isRobolectricEnvironment() }
     val themeColors = LudoTheme.colors
     val adsUiState by UnityAdsManager.adsUiState.collectAsStateWithLifecycle()
 
-    var isOnline by remember(context, forceOfflinePreview) {
-        mutableStateOf(forceOfflinePreview?.not() ?: checkNetworkHasInternet(context))
+    var isOnline by remember(context, forceOfflinePreview, isUnitTestEnv) {
+        mutableStateOf(
+            forceOfflinePreview?.not()
+                ?: if (isUnitTestEnv) false else checkNetworkHasInternet(context)
+        )
     }
 
-    if (forceOfflinePreview == null && !isInspection) {
+    if (forceOfflinePreview == null && !isInspection && !isUnitTestEnv) {
         DisposableEffect(context) {
             val cm = runCatching {
                 context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager

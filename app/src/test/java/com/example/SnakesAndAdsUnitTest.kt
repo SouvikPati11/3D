@@ -24,6 +24,9 @@ import kotlin.random.Random
 
 class SnakesAndAdsUnitTest {
 
+    @get:org.junit.Rule
+    val timeoutRule: org.junit.rules.TestRule = MainThreadTimeoutRule(15)
+
     // ---------- Local Multiplayer Ludo Tests ----------
 
     @Test

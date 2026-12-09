@@ -64,7 +64,14 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
-        it.maxHeapSize = "2048m"
+        it.maxHeapSize = "1536m"
+        it.testLogging {
+          events("started", "passed", "skipped", "failed")
+          exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+          showExceptions = true
+          showCauses = true
+          showStackTraces = true
+        }
         it.systemProperty("robolectric.dependency.repo.id", "central")
         it.systemProperty(
             "robolectric.dependency.repo.url",

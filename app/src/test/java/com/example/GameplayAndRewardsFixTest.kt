@@ -58,6 +58,9 @@ import org.robolectric.annotation.Config
 class GameplayAndRewardsFixTest {
 
     @get:Rule
+    val timeoutRule: org.junit.rules.TestRule = MainThreadTimeoutRule(45)
+
+    @get:Rule
     val composeTestRule = createComposeRule()
 
     // ---------- 1. Ludo Computer: Dynamic Dice Position & Stationary Board ----------
@@ -287,17 +290,26 @@ class GameplayAndRewardsFixTest {
     @Test
     fun `snakes ViewModel ignores manual Human roll while paused and initializes 1 Human plus Bots`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val vm = SnakesViewModel(app)
-        vm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
+        val vmStore = androidx.lifecycle.ViewModelStore()
+        try {
+            val vm = androidx.lifecycle.ViewModelProvider(
+                vmStore,
+                androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[SnakesViewModel::class.java]
+            vm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
 
-        val before = vm.uiState.value.gameState!!
-        assertTrue(before.currentPlayer.isHuman)
-        assertFalse(before.players[1].isHuman)
+            val before = vm.uiState.value.gameState!!
+            assertTrue(before.currentPlayer.isHuman)
+            assertFalse(before.players[1].isHuman)
 
-        vm.pauseGame()
-        assertTrue(vm.uiState.value.gameState!!.isPaused)
-        vm.onRollDice()
-        assertEquals(SnakesTurnPhase.AWAITING_ROLL, vm.uiState.value.gameState!!.turnPhase)
+            vm.pauseGame()
+            assertTrue(vm.uiState.value.gameState!!.isPaused)
+            vm.onRollDice()
+            assertEquals(SnakesTurnPhase.AWAITING_ROLL, vm.uiState.value.gameState!!.turnPhase)
+            vm.exitToHome()
+        } finally {
+            vmStore.clear()
+        }
     }
 
     // ---------- 4. Wallet, Coin Settlement, Rewarded Ads & Restart Persistence ----------

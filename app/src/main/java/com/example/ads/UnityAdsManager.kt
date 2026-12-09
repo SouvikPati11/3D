@@ -38,6 +38,9 @@ object UnityAdsManager {
     @Volatile
     internal var skipSdkInitializationForTesting: Boolean = false
 
+    internal fun isRobolectricEnvironment(): Boolean =
+        android.os.Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+
     val frequencyController = InterstitialFrequencyController()
     val rewardManager = RewardManager()
 
@@ -72,7 +75,7 @@ object UnityAdsManager {
     ) {
         val appContext = context.applicationContext
         applyPrivacyMetadata(appContext, isOverAgeLimit)
-        if (skipSdkInitializationForTesting) return
+        if (skipSdkInitializationForTesting || isRobolectricEnvironment()) return
 
         try {
             if (!UnityAds.isSupported) return

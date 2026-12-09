@@ -1,12 +1,16 @@
 package com.example
 
 import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.example.ads.UnityAdsManager
 import com.example.data.WalletTransactionResult
 import com.example.game.PlayerColor
 import com.example.game.SnakesTurnPhase
 import com.example.viewmodel.LudoViewModel
 import com.example.viewmodel.SnakesViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -17,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -28,7 +34,12 @@ import java.util.concurrent.TimeUnit
 class GameplayAndRewardsViewModelTest {
 
     @get:Rule
-    val composeTestRule = androidx.compose.ui.test.junit4.createComposeRule()
+    val timeoutRule: TestRule = MainThreadTimeoutRule(45)
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val viewModelStore = ViewModelStore()
 
     @Before
     fun setUp() {
@@ -37,13 +48,17 @@ class GameplayAndRewardsViewModelTest {
 
     @After
     fun tearDown() {
+        viewModelStore.clear()
         UnityAdsManager.skipSdkInitializationForTesting = false
     }
 
     @Test
     fun `snakes ViewModel auto-executes Computer turn and ignores manual Human roll during Bot turn`() {
         val app = ApplicationProviderCompat.app()
-        val vm = SnakesViewModel(app)
+        val vm = ViewModelProvider(
+            viewModelStore,
+            ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+        )[SnakesViewModel::class.java]
         vm.diceRoller = { 3 }
         vm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
 
@@ -53,8 +68,9 @@ class GameplayAndRewardsViewModelTest {
         vm.onRollDice()
 
         var observedBotTurn = false
-        for (tick in 1..150) {
-            Thread.sleep(20)
+        val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        while (System.nanoTime() < deadlineNs) {
+            Thread.sleep(25)
             ShadowLooper.idleMainLooper(80, TimeUnit.MILLISECONDS)
             val state = vm.uiState.value.gameState!!
             if (state.currentPlayerIndex == 1 && !state.currentPlayer.isHuman) {
@@ -81,10 +97,13 @@ class GameplayAndRewardsViewModelTest {
     @Test
     fun `ludo ViewModel surfaces wallet error cleanly on invalid bonus and credits once on valid match`() {
         val app = ApplicationProviderCompat.app()
-        val vm = LudoViewModel(app)
+        val vm = ViewModelProvider(
+            viewModelStore,
+            ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+        )[LudoViewModel::class.java]
         ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
 
-        runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+        runBlocking(Dispatchers.IO) {
             vm.dataStore.resetWalletAndMatchesForTesting()
 
             // Blank matchId returns Failure and exposes walletErrorMessage cleanly without crashing

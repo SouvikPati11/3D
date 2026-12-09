@@ -50,6 +50,9 @@ import org.robolectric.annotation.Config
 class ComprehensiveUpdateTest {
 
     @get:Rule
+    val timeoutRule: org.junit.rules.TestRule = MainThreadTimeoutRule(45)
+
+    @get:Rule
     val composeTestRule = createComposeRule()
 
     @Test

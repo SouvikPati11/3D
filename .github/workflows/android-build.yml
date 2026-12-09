@@ -11,6 +11,7 @@ jobs:
   build:
     name: Build, Test & Package APK/AAB
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -66,7 +67,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository
-          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle.kts', 'app/src/test/**/*.kt') }}
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/build.gradle.kts') }}
           restore-keys: |
             ${{ runner.os }}-robolectric-
 
@@ -112,8 +113,16 @@ jobs:
           echo "DEBUG_CERT_SHA256=$debug_sha256_hex" >> "$GITHUB_ENV"
           echo "Verified alias 'androiddebugkey' in debug.keystore (SHA-256: $debug_sha256_colon)."
 
-      - name: Run Clean, Unit Tests & Debug APK Build
-        run: ./gradlew --init-script .github/ci-signing.init.gradle clean testDebugUnitTest assembleDebug
+      - name: Clean project
+        run: ./gradlew --init-script .github/ci-signing.init.gradle --no-configuration-cache clean
+
+      - name: Run unit tests
+        timeout-minutes: 15
+        run: ./gradlew --init-script .github/ci-signing.init.gradle testDebugUnitTest --stacktrace --console=plain
+
+      - name: Build Debug APK
+        timeout-minutes: 15
+        run: ./gradlew --init-script .github/ci-signing.init.gradle assembleDebug --stacktrace --console=plain
 
       - name: Stage and Verify Debug APK
         run: |
@@ -207,13 +216,23 @@ jobs:
           echo "PROD_CERT_SHA256=$prod_sha256_hex" >> "$GITHUB_ENV"
           echo "Validated production upload keystore (SHA-256: $prod_sha256_colon)."
 
-      - name: Build Production-Signed Release APK & Release AAB
+      - name: Build signed Release APK
+        timeout-minutes: 15
         env:
           REQUIRE_PRODUCTION_SIGNING: "true"
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --init-script .github/ci-signing.init.gradle assembleRelease bundleRelease
+        run: ./gradlew --init-script .github/ci-signing.init.gradle assembleRelease --stacktrace --console=plain
+
+      - name: Build signed Release AAB
+        timeout-minutes: 15
+        env:
+          REQUIRE_PRODUCTION_SIGNING: "true"
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --init-script .github/ci-signing.init.gradle bundleRelease --stacktrace --console=plain
 
       - name: Collect and Verify Production Release APK & Release AAB
         run: |

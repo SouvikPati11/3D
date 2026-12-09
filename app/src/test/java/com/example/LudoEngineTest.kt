@@ -20,6 +20,9 @@ import kotlin.random.Random
 
 class LudoEngineTest {
 
+    @get:org.junit.Rule
+    val timeoutRule: org.junit.rules.TestRule = MainThreadTimeoutRule(15)
+
     @Test
     fun `two player mode assigns opposite corners`() {
         val state = LudoRulesEngine.createNewGame(

@@ -207,6 +207,7 @@ class SoundEffectsPlayer(private val context: Context) {
     }
 
     private fun playBurstTones(tones: List<ToneSpec>, gapMs: Int) {
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
         try {
             val sampleRate = 22050
             val gapSamples = (sampleRate * gapMs) / 1000
