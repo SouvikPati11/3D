@@ -43,6 +43,11 @@ import com.example.ui.theme.LudoTheme
 import kotlin.math.PI
 import kotlin.math.sin
 
+private class LockedFaceCache {
+    var rollId: Long = 0L
+    var lockedFace: Int? = null
+}
+
 @Composable
 fun Dice3DView(
     faceValue: Int,
@@ -53,11 +58,28 @@ fun Dice3DView(
     modifier: Modifier = Modifier,
     size: Dp = 74.dp,
     tag: String? = "dice_button",
-    rollId: Long = 0L
+    rollId: Long = 0L,
+    isFinalFaceLocked: Boolean = false,
+    lockedFinalFace: Int? = null
 ) {
     val palette = activeColor.palette()
     val themeColors = LudoTheme.colors
     val showReadyAttention = canRoll && !isRolling
+
+    val lockCache = remember { LockedFaceCache() }
+    val displayedFace = if (rollId > 0L && isFinalFaceLocked) {
+        if (lockCache.rollId != rollId || lockCache.lockedFace == null) {
+            lockCache.rollId = rollId
+            lockCache.lockedFace = (lockedFinalFace ?: faceValue).coerceIn(1, 6)
+        }
+        lockCache.lockedFace ?: faceValue.coerceIn(1, 6)
+    } else {
+        if (lockCache.rollId == rollId && !isFinalFaceLocked) {
+            lockCache.rollId = 0L
+            lockCache.lockedFace = null
+        }
+        faceValue.coerceIn(1, 6)
+    }
 
     // Idle ready pulse runs only when waiting for human tap; read in Draw/Layer phase to avoid recomposition
     val readyWaveState = if (showReadyAttention) {
@@ -148,9 +170,9 @@ fun Dice3DView(
             .size(size)
             .semantics {
                 contentDescription = if (canRoll) {
-                    "Roll dice for ${activeColor.displayName}, current face $faceValue"
+                    "Roll dice for ${activeColor.displayName}, current face $displayedFace"
                 } else {
-                    "Dice showing $faceValue"
+                    "Dice showing $displayedFace"
                 }
                 if (!showReadyAttention) {
                     disabled()
@@ -305,7 +327,7 @@ fun Dice3DView(
             // Active border / chamfer edge
             val borderColor = when {
                 canRoll -> themeColors.accentBorder
-                faceValue == 6 && !isRolling -> GoldAccent
+                displayedFace == 6 && !isRolling -> GoldAccent
                 else -> Color(0xFFB5A280)
             }
             drawRoundRect(
@@ -317,12 +339,12 @@ fun Dice3DView(
             )
 
             // Crisp Carved Pips (1..6)
-            val pipColor = when (faceValue.coerceIn(1, 6)) {
+            val pipColor = when (displayedFace) {
                 6 -> palette.dark
                 1 -> palette.base
                 else -> Color(0xFF1A2233)
             }
-            val pipRadius = if (faceValue == 1) w * 0.12f else w * 0.090f
+            val pipRadius = if (displayedFace == 1) w * 0.12f else w * 0.090f
             val leftX = w * 0.27f
             val midX = w * 0.50f
             val rightX = w * 0.73f
@@ -330,7 +352,7 @@ fun Dice3DView(
             val midY = h * 0.45f
             val botY = h * 0.665f
 
-            val pipCoords = when (faceValue.coerceIn(1, 6)) {
+            val pipCoords = when (displayedFace) {
                 1 -> listOf(Offset(midX, midY))
                 2 -> listOf(Offset(leftX, topY), Offset(rightX, botY))
                 3 -> listOf(Offset(leftX, topY), Offset(midX, midY), Offset(rightX, botY))

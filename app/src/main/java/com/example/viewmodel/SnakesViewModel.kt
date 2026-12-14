@@ -47,6 +47,8 @@ data class SnakesUiState(
     val animatedToken: SnakesAnimatedToken? = null,
     val isDiceRolling: Boolean = false,
     val rollId: Long = 0L,
+    val activeRollResult: Int? = null,
+    val isFinalFaceLocked: Boolean = false,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
     val turnHistory: List<SnakesHistoryEntry> = emptyList()
@@ -141,6 +143,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             ui.copy(
                 gameState = recovered,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 animatedToken = null,
                 rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
             )
@@ -162,6 +166,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             ui.copy(
                 gameState = recovered,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 animatedToken = null
             )
         }
@@ -184,6 +190,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 ui.copy(
                     gameState = recovered,
                     isDiceRolling = false,
+                    activeRollResult = null,
+                    isFinalFaceLocked = false,
                     animatedToken = null,
                     rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
                 )
@@ -201,6 +209,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 gameState = null,
                 animatedToken = null,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 turnHistory = emptyList()
             )
         }
@@ -256,36 +266,63 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         var committed = false
         try {
             soundPlayer.playDiceRoll()
+            val rolled = diceRoller().coerceIn(1, 6)
             val rollId = nextRollId()
             _uiState.update {
                 it.copy(
                     isDiceRolling = true,
                     rollId = rollId,
+                    activeRollResult = rolled,
+                    isFinalFaceLocked = false,
                     gameState = preState.copy(turnPhase = SnakesTurnPhase.ROLLING_DICE)
                 )
             }
 
-            val rolled = diceRoller().coerceIn(1, 6)
-            val shuffleDelays = longArrayOf(45L, 50L, 55L, 62L, 72L, 84L, 96L, 108L, 120L)
+            // Early/mid spinning shuffle (0..368ms); lock to immutable final result before ease-out settle (368..692ms)
+            val shuffleDelays = longArrayOf(45L, 50L, 55L, 62L, 72L, 84L)
             var lastPreview = _uiState.value.rollingFacePreview
             for (stepDelay in shuffleDelays) {
                 var next = Random.nextInt(1, 7)
                 if (next == lastPreview) next = (next % 6) + 1
                 lastPreview = next
-                _uiState.update { it.copy(rollingFacePreview = next) }
+                _uiState.update { ui ->
+                    if (ui.rollId == rollId && ui.isDiceRolling && !ui.isFinalFaceLocked) {
+                        ui.copy(rollingFacePreview = next)
+                    } else {
+                        ui
+                    }
+                }
                 delay(stepDelay)
             }
 
-            val result = SnakesAndLaddersEngine.executeRoll(preState, rolled)
+            val lockedResult = _uiState.value.activeRollResult ?: rolled
+            _uiState.update { ui ->
+                if (ui.rollId == rollId && ui.isDiceRolling) {
+                    ui.copy(
+                        rollingFacePreview = lockedResult,
+                        isFinalFaceLocked = true
+                    )
+                } else {
+                    ui
+                }
+            }
+            for (settleDelay in longArrayOf(96L, 108L, 120L)) {
+                delay(settleDelay)
+            }
+
+            val finalResult = _uiState.value.activeRollResult ?: lockedResult
+            val result = SnakesAndLaddersEngine.executeRoll(preState, finalResult)
             val outcome = result.outcome
 
-            // Commit exact rolled diceValue atomically when stopping dice animation
+            // Commit exact locked diceValue atomically when stopping dice animation
             _uiState.update {
                 it.copy(
-                    rollingFacePreview = rolled,
+                    rollingFacePreview = finalResult,
+                    activeRollResult = finalResult,
+                    isFinalFaceLocked = true,
                     isDiceRolling = false,
                     gameState = preState.copy(
-                        diceValue = rolled,
+                        diceValue = finalResult,
                         turnPhase = if (outcome.overshootBlocked) SnakesTurnPhase.ROLLING_DICE else SnakesTurnPhase.ANIMATING_MOVE
                     )
                 )
@@ -402,6 +439,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         ui.copy(
                             isDiceRolling = false,
+                            activeRollResult = null,
+                            isFinalFaceLocked = false,
                             animatedToken = null,
                             rollingFacePreview = reverted?.diceValue ?: preState.diceValue,
                             gameState = reverted

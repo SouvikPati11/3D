@@ -185,15 +185,22 @@ fun SnakesComputerPlayerAreaCard(
 
             if (isActiveTurn) {
                 Spacer(modifier = Modifier.width(6.dp))
+                val displayedBotDice = when {
+                    uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
+                    uiState.isDiceRolling -> uiState.rollingFacePreview
+                    else -> gameState.diceValue
+                }
                 Dice3DView(
-                    faceValue = if (uiState.isDiceRolling) uiState.rollingFacePreview else gameState.diceValue,
+                    faceValue = displayedBotDice,
                     isRolling = uiState.isDiceRolling,
                     canRoll = false,
                     activeColor = bot.color,
                     onRollClick = {},
                     size = diceSize,
                     tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
-                    rollId = uiState.rollId
+                    rollId = uiState.rollId,
+                    isFinalFaceLocked = uiState.isFinalFaceLocked,
+                    lockedFinalFace = uiState.activeRollResult
                 )
             }
         }
@@ -250,19 +257,22 @@ fun SnakesHumanDicePanel(
                 .testTag("snakes_human_dice_panel")
                 .padding(horizontal = 14.dp, vertical = if (compactMode) 8.dp else 10.dp)
         ) {
+            val displayedHumanDice = when {
+                isHumanTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
+                isHumanTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
+                else -> gameState.diceValue
+            }
             Dice3DView(
-                faceValue = if (isHumanTurn && uiState.isDiceRolling) {
-                    uiState.rollingFacePreview
-                } else {
-                    gameState.diceValue
-                },
+                faceValue = displayedHumanDice,
                 isRolling = isHumanTurn && uiState.isDiceRolling,
                 canRoll = canHumanRoll,
                 activeColor = human.color,
                 onRollClick = onRollDice,
                 size = diceSize,
                 tag = "dice_button",
-                rollId = if (isHumanTurn) uiState.rollId else 0L
+                rollId = if (isHumanTurn) uiState.rollId else 0L,
+                isFinalFaceLocked = isHumanTurn && uiState.isFinalFaceLocked,
+                lockedFinalFace = if (isHumanTurn) uiState.activeRollResult else null
             )
 
             Spacer(modifier = Modifier.width(12.dp))

@@ -329,6 +329,8 @@ class FixesVerificationTest {
             val settledLudo = ludoVm.matchUiState.value
             assertFalse(settledLudo.isDiceRolling)
             assertEquals(initialRollId + 1L, settledLudo.rollId)
+            assertEquals(6, settledLudo.activeRollResult)
+            assertTrue(settledLudo.isFinalFaceLocked)
             assertEquals(6, settledLudo.rollingFacePreview)
             assertEquals(6, settledLudo.gameState?.diceValue)
             ludoVm.onHumanTokenSelected(0)
@@ -346,12 +348,15 @@ class FixesVerificationTest {
             ludoVm.pauseGame()
             val pausedLudo = ludoVm.matchUiState.value
             assertFalse(pausedLudo.isDiceRolling)
+            assertFalse(pausedLudo.isFinalFaceLocked)
+            assertNull(pausedLudo.activeRollResult)
             assertEquals(interruptedRollId, pausedLudo.rollId)
             assertTrue(pausedLudo.gameState?.isPaused == true)
             assertEquals(TurnPhase.AWAITING_ROLL, pausedLudo.gameState?.turnPhase)
             ludoVm.resumeFromPause()
             val resumedLudo = ludoVm.matchUiState.value
             assertFalse(resumedLudo.isDiceRolling)
+            assertFalse(resumedLudo.isFinalFaceLocked)
             assertEquals(interruptedRollId, resumedLudo.rollId)
             assertFalse(resumedLudo.gameState?.isPaused == true)
             ludoVm.exitMatchToHome()
@@ -373,11 +378,14 @@ class FixesVerificationTest {
             val settledSnakes = snakesVm.uiState.value
             assertFalse(settledSnakes.isDiceRolling)
             assertEquals(snakesInitialRollId + 1L, settledSnakes.rollId)
+            assertEquals(5, settledSnakes.activeRollResult)
+            assertTrue(settledSnakes.isFinalFaceLocked)
             assertEquals(5, settledSnakes.rollingFacePreview)
             assertEquals(5, settledSnakes.gameState?.diceValue)
 
             snakesVm.onAppBackgrounded()
             assertFalse(snakesVm.uiState.value.isDiceRolling)
+            assertFalse(snakesVm.uiState.value.isFinalFaceLocked)
             assertEquals(snakesInitialRollId + 1L, snakesVm.uiState.value.rollId)
             snakesVm.resumeFromPause()
             assertFalse(snakesVm.uiState.value.isDiceRolling)
@@ -389,10 +397,97 @@ class FixesVerificationTest {
     }
 
     @Test
+    fun `final dice result is generated once, locked before landing, and immune to final-frame flicker`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vmStore = ViewModelStore()
+        try {
+            val ludoVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[LudoViewModel::class.java]
+            ludoVm.diceRoller = { 5 }
+
+            // Local Multiplayer emission trace
+            ludoVm.startLocalMultiplayerGame(listOf(PlayerColor.RED to "P1", PlayerColor.YELLOW to "P2"))
+            val ludoEmissions = mutableListOf<MatchUiState>()
+            val ludoCollector = CoroutineScope(Dispatchers.Main.immediate).launch {
+                ludoVm.matchUiState.collect { ludoEmissions.add(it) }
+            }
+            try {
+                ludoVm.onHumanRollDice()
+                awaitMainLooperCondition(timeoutMs = 15_000L) {
+                    val ui = ludoVm.matchUiState.value
+                    !ui.isDiceRolling && ui.gameState?.turnPhase != TurnPhase.ROLLING_DICE &&
+                        ui.gameState?.turnCount?.let { it >= 1 } == true &&
+                        ludoEmissions.any { it.isDiceRolling }
+                }
+            } finally {
+                ludoCollector.cancel()
+            }
+
+            val rollingEmissions = ludoEmissions.filter { it.isDiceRolling }
+            assertTrue("Expected rolling emissions", rollingEmissions.isNotEmpty())
+            assertTrue(
+                "Final result must be stored immutably on every rolling frame",
+                rollingEmissions.all { it.activeRollResult == 5 }
+            )
+            val lockIdx = rollingEmissions.indexOfFirst { it.isFinalFaceLocked }
+            assertTrue("Final face must lock BEFORE isDiceRolling becomes false", lockIdx >= 0)
+            val lockedRollingTail = rollingEmissions.drop(lockIdx)
+            assertTrue(
+                "Locked final frames must stay locked to 5 with zero preview flicker",
+                lockedRollingTail.all { it.isFinalFaceLocked && it.rollingFacePreview == 5 }
+            )
+            assertEquals(5, ludoVm.matchUiState.value.gameState?.diceValue)
+            assertEquals(5, ludoVm.matchUiState.value.rollingFacePreview)
+            assertTrue(ludoVm.matchUiState.value.isFinalFaceLocked)
+            ludoVm.exitMatchToHome()
+
+            // Snakes & Ladders emission trace
+            val snakesVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[SnakesViewModel::class.java]
+            snakesVm.diceRoller = { 4 }
+            snakesVm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
+            val snakesEmissions = mutableListOf<com.example.viewmodel.SnakesUiState>()
+            val snakesCollector = CoroutineScope(Dispatchers.Main.immediate).launch {
+                snakesVm.uiState.collect { snakesEmissions.add(it) }
+            }
+            try {
+                snakesVm.onRollDice()
+                awaitMainLooperCondition(timeoutMs = 15_000L) {
+                    val ui = snakesVm.uiState.value
+                    !ui.isDiceRolling && ui.turnHistory.isNotEmpty()
+                }
+            } finally {
+                snakesCollector.cancel()
+            }
+
+            val snakesRolling = snakesEmissions.filter { it.isDiceRolling }
+            assertTrue(snakesRolling.isNotEmpty())
+            assertTrue(snakesRolling.all { it.activeRollResult == 4 })
+            val snakesLockIdx = snakesRolling.indexOfFirst { it.isFinalFaceLocked }
+            assertTrue("Snakes final face must lock BEFORE isDiceRolling stops", snakesLockIdx >= 0)
+            assertTrue(
+                "Snakes locked rolling tail must hold 4 without flickering",
+                snakesRolling.drop(snakesLockIdx).all { it.isFinalFaceLocked && it.rollingFacePreview == 4 }
+            )
+            assertEquals(4, snakesVm.uiState.value.gameState?.diceValue)
+            assertEquals(4, snakesVm.uiState.value.rollingFacePreview)
+            snakesVm.exitToHome()
+        } finally {
+            vmStore.clear()
+        }
+    }
+
+    @Test
     fun `Dice3DView completes single continuous roll across recompositions and interrupted stop`() {
         var rolling by mutableStateOf(true)
         var rollId by mutableStateOf(1L)
         var face by mutableStateOf(3)
+        var isLocked by mutableStateOf(false)
+        var lockedFinalFace by mutableStateOf<Int?>(5)
 
         composeTestRule.setContent {
             LudoMaster3DTheme {
@@ -402,35 +497,47 @@ class FixesVerificationTest {
                     canRoll = !rolling,
                     activeColor = PlayerColor.RED,
                     onRollClick = {},
-                    rollId = rollId
+                    rollId = rollId,
+                    isFinalFaceLocked = isLocked,
+                    lockedFinalFace = lockedFinalFace
                 )
             }
         }
 
-        // Simulate rollingFacePreview recompositions mid-roll while rollId stays constant
-        val previews = listOf(2, 5, 1, 4, 6)
-        for (preview in previews) {
+        // Early/mid previews while unlocked
+        for (preview in listOf(2, 6, 1)) {
             composeTestRule.runOnUiThread { face = preview }
-            composeTestRule.mainClock.advanceTimeBy(140L)
+            composeTestRule.mainClock.advanceTimeBy(110L)
         }
 
+        // Lock final face to 5; subsequent stale previews (6, 2) must NEVER overwrite 5
         composeTestRule.runOnUiThread {
-            face = 6
+            isLocked = true
+            face = 5
+        }
+        composeTestRule.mainClock.advanceTimeBy(160L)
+        composeTestRule.runOnUiThread { face = 6 }
+        composeTestRule.mainClock.advanceTimeBy(160L)
+        composeTestRule.runOnUiThread {
+            face = 2
             rolling = false
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Roll dice for Red, current face 6").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Roll dice for Red, current face 5").assertIsDisplayed()
 
-        // Second roll interrupted mid-way (e.g. pause/background) must finish cleanly without hanging
+        // Second roll interrupted mid-way (e.g. pause/background) unlocks cleanly and finishes without hanging
         composeTestRule.runOnUiThread {
             rollId = 2L
+            isLocked = false
+            lockedFinalFace = 4
             face = 2
             rolling = true
         }
         composeTestRule.mainClock.advanceTimeBy(260L)
         composeTestRule.runOnUiThread {
             face = 4
+            isLocked = false
             rolling = false
         }
         composeTestRule.waitForIdle()

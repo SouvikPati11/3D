@@ -322,15 +322,22 @@ fun ActiveComputerModeDicePanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val displayedDiceFace = when {
+                    uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
+                    uiState.isDiceRolling -> uiState.rollingFacePreview
+                    else -> gameState.diceValue
+                }
                 Dice3DView(
-                    faceValue = if (uiState.isDiceRolling) uiState.rollingFacePreview else gameState.diceValue,
+                    faceValue = displayedDiceFace,
                     isRolling = uiState.isDiceRolling,
                     canRoll = canHumanRoll,
                     activeColor = activePlayer.color,
                     onRollClick = onRollDice,
                     size = diceSize,
                     tag = "dice_button",
-                    rollId = uiState.rollId
+                    rollId = uiState.rollId,
+                    isFinalFaceLocked = uiState.isFinalFaceLocked,
+                    lockedFinalFace = uiState.activeRollResult
                 )
 
                 Spacer(modifier = Modifier.width(10.dp))

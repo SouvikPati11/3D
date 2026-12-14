@@ -94,6 +94,8 @@ data class MatchUiState(
     val homeFinishEffect: HomeFinishEffect? = null,
     val isDiceRolling: Boolean = false,
     val rollId: Long = 0L,
+    val activeRollResult: Int? = null,
+    val isFinalFaceLocked: Boolean = false,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
     val turnHistory: List<TurnHistoryEntry> = emptyList(),
@@ -412,6 +414,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 gameState = nextState,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 animatedToken = null,
                 turnHistory = (listOf(entry) + it.turnHistory).take(30)
             )
@@ -546,6 +550,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             ui.copy(
                 gameState = recovered,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 animatedToken = null,
                 rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
             )
@@ -568,6 +574,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             ui.copy(
                 gameState = recovered,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 animatedToken = null
             )
         }
@@ -596,6 +604,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 ui.copy(
                     gameState = recovered,
                     isDiceRolling = false,
+                    activeRollResult = null,
+                    isFinalFaceLocked = false,
                     animatedToken = null,
                     rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
                 )
@@ -617,6 +627,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 safeLandingEffect = null,
                 homeFinishEffect = null,
                 isDiceRolling = false,
+                activeRollResult = null,
+                isFinalFaceLocked = false,
                 turnHistory = emptyList()
             )
         }
@@ -725,12 +737,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     isDiceRolling = true,
                     rollId = rollId,
+                    activeRollResult = rolled,
+                    isFinalFaceLocked = false,
                     gameState = baseState.copy(turnPhase = TurnPhase.ROLLING_DICE)
                 )
             }
 
-            // Smooth ~0.69s ease-out shuffle cadence synced with Dice3DView Animatable spin
-            val shuffleDelays = longArrayOf(45L, 50L, 55L, 62L, 72L, 84L, 96L, 108L, 120L)
+            // Early/mid spinning shuffle (0..368ms); lock to immutable final result before ease-out settle (368..692ms)
+            val shuffleDelays = longArrayOf(45L, 50L, 55L, 62L, 72L, 84L)
             var lastPreview = _matchUiState.value.rollingFacePreview
             for (stepDelay in shuffleDelays) {
                 var nextPreview = Random.nextInt(1, 7)
@@ -738,19 +752,44 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     nextPreview = (nextPreview % 6) + 1
                 }
                 lastPreview = nextPreview
-                _matchUiState.update { it.copy(rollingFacePreview = nextPreview) }
+                _matchUiState.update { ui ->
+                    if (ui.rollId == rollId && ui.isDiceRolling && !ui.isFinalFaceLocked) {
+                        ui.copy(rollingFacePreview = nextPreview)
+                    } else {
+                        ui
+                    }
+                }
                 delay(stepDelay)
             }
 
+            // Transition smoothly to the immutable final face while still rotating, and lock it immediately
+            val lockedResult = _matchUiState.value.activeRollResult ?: rolled
+            _matchUiState.update { ui ->
+                if (ui.rollId == rollId && ui.isDiceRolling) {
+                    ui.copy(
+                        rollingFacePreview = lockedResult,
+                        isFinalFaceLocked = true
+                    )
+                } else {
+                    ui
+                }
+            }
+            for (settleDelay in longArrayOf(96L, 108L, 120L)) {
+                delay(settleDelay)
+            }
+
+            val finalResult = _matchUiState.value.activeRollResult ?: lockedResult
             val rollingPlayer = baseState.currentPlayer
-            val eval = LudoRulesEngine.evaluateDiceRoll(baseState, rolled)
+            val eval = LudoRulesEngine.evaluateDiceRoll(baseState, finalResult)
 
             when (eval) {
                 is DiceEvaluation.ValidMovesAvailable -> {
-                    // Atomic commit: preview, stopped flag, and evaluated gameState.diceValue all match identically
+                    // Atomic commit: preview, locked final face, stopped flag, and gameState.diceValue all match identically
                     _matchUiState.update {
                         it.copy(
-                            rollingFacePreview = rolled,
+                            rollingFacePreview = finalResult,
+                            activeRollResult = finalResult,
+                            isFinalFaceLocked = true,
                             isDiceRolling = false,
                             gameState = eval.nextState
                         )
@@ -765,12 +804,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         turnNumber = baseState.turnCount,
                         playerColor = rollingPlayer.color,
                         playerName = rollingPlayer.name,
-                        diceValue = rolled,
+                        diceValue = finalResult,
                         summary = "3 consecutive 6s — Turn forfeited"
                     )
                     _matchUiState.update {
                         it.copy(
-                            rollingFacePreview = rolled,
+                            rollingFacePreview = finalResult,
+                            activeRollResult = finalResult,
+                            isFinalFaceLocked = true,
                             isDiceRolling = false,
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
@@ -787,12 +828,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         turnNumber = baseState.turnCount,
                         playerColor = rollingPlayer.color,
                         playerName = rollingPlayer.name,
-                        diceValue = rolled,
-                        summary = "Rolled $rolled — No valid moves"
+                        diceValue = finalResult,
+                        summary = "Rolled $finalResult — No valid moves"
                     )
                     _matchUiState.update {
                         it.copy(
-                            rollingFacePreview = rolled,
+                            rollingFacePreview = finalResult,
+                            activeRollResult = finalResult,
+                            isFinalFaceLocked = true,
                             isDiceRolling = false,
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
@@ -815,6 +858,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         ui.copy(
                             isDiceRolling = false,
+                            activeRollResult = null,
+                            isFinalFaceLocked = false,
                             rollingFacePreview = reverted?.diceValue ?: baseState.diceValue,
                             gameState = reverted
                         )
