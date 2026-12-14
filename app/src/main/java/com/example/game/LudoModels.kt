@@ -87,7 +87,8 @@ data class GameSettings(
     val ageGateCompleted: Boolean = false,
     val isOverAgeLimit: Boolean = false,
     val processedMatchIds: Set<String> = emptySet(),
-    val claimedResultBonusMatchIds: Set<String> = emptySet()
+    val claimedResultBonusMatchIds: Set<String> = emptySet(),
+    val chargedEntryMatchIds: Set<String> = emptySet()
 )
 
 data class LudoGameState(

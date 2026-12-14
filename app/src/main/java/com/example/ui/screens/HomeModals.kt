@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.ads.AdConstants
 import com.example.game.AiDifficulty
@@ -391,7 +392,7 @@ fun HomeModalsHost(
                             color = themeColors.textSecondary
                         )
                         Text(
-                            text = "Version 1.0.0",
+                            text = "Version ${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelMedium,
                             color = themeColors.accentText
                         )

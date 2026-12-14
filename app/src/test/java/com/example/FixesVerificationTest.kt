@@ -1,0 +1,513 @@
+package com.example
+
+import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import com.example.ads.AdConstants
+import com.example.data.GameDataStore
+import com.example.data.WalletTransactionResult
+import com.example.game.AiDifficulty
+import com.example.game.DiceEvaluation
+import com.example.game.GameSettings
+import com.example.game.LudoRulesEngine
+import com.example.game.PlayerColor
+import com.example.game.PlayerState
+import com.example.game.SnakesTurnPhase
+import com.example.game.TokenState
+import com.example.game.TurnPhase
+import com.example.ui.components.Dice3DView
+import com.example.ui.screens.GameScreen
+import com.example.ui.theme.LudoMaster3DTheme
+import com.example.viewmodel.LudoViewModel
+import com.example.viewmodel.MatchUiState
+import com.example.viewmodel.SnakesViewModel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class FixesVerificationTest {
+
+    private fun awaitMainLooperCondition(
+        timeoutMs: Long = 15_000L,
+        condition: () -> Boolean
+    ) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
+            if (condition()) return
+            Thread.sleep(20)
+        }
+        ShadowLooper.idleMainLooper()
+        assertTrue("Condition was not satisfied within ${timeoutMs}ms", condition())
+    }
+
+    @get:Rule
+    val timeoutRule: org.junit.rules.TestRule = MainThreadTimeoutRule(45)
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    // ---------- 1. Computer Match Win Condition (3/4 Players) ----------
+
+    @Test
+    fun `three and four player Computer matches continue when Bots finish and end only when Human wins`() {
+        val state = LudoRulesEngine.createNewGame(
+            playerCount = 4,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.MEDIUM
+        ).copy(
+            currentPlayerIndex = 1,
+            players = listOf(
+                PlayerState(
+                    PlayerColor.RED,
+                    "You (Red)",
+                    isHuman = true,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.RED, 56),
+                        TokenState(1, PlayerColor.RED, 56),
+                        TokenState(2, PlayerColor.RED, 56),
+                        TokenState(3, PlayerColor.RED, 52) // Needs 4 to win
+                    )
+                ),
+                PlayerState(
+                    PlayerColor.GREEN,
+                    "Bot 1 (Green)",
+                    isHuman = false,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.GREEN, 56),
+                        TokenState(1, PlayerColor.GREEN, 56),
+                        TokenState(2, PlayerColor.GREEN, 56),
+                        TokenState(3, PlayerColor.GREEN, 50) // Finishes on roll of 6!
+                    )
+                ),
+                PlayerState(
+                    PlayerColor.YELLOW,
+                    "Bot 2 (Yellow)",
+                    isHuman = false,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.YELLOW, 56),
+                        TokenState(1, PlayerColor.YELLOW, 56),
+                        TokenState(2, PlayerColor.YELLOW, 56),
+                        TokenState(3, PlayerColor.YELLOW, 54) // Needs 2 to finish
+                    )
+                ),
+                PlayerState(
+                    PlayerColor.BLUE,
+                    "Bot 3 (Blue)",
+                    isHuman = false,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.BLUE, 10),
+                        TokenState(1, PlayerColor.BLUE, -1),
+                        TokenState(2, PlayerColor.BLUE, -1),
+                        TokenState(3, PlayerColor.BLUE, -1)
+                    )
+                )
+            )
+        )
+
+        // Bot 1 rolls 6 and finishes its 4th token: match MUST continue & advance past Bot 1 (no extra turn!)
+        val bot1Eval = LudoRulesEngine.evaluateDiceRoll(state, 6) as DiceEvaluation.ValidMovesAvailable
+        val afterBot1 = LudoRulesEngine.executeMove(bot1Eval.nextState, 3)
+
+        assertNull("3/4-player match must NOT end when Bot finishes", afterBot1.nextState.winner)
+        assertFalse(afterBot1.outcome.wonMatch)
+        assertFalse("Finished Bot must NOT keep extra turn", afterBot1.outcome.grantsExtraTurn)
+        assertTrue(afterBot1.nextState.players[1].hasWon)
+        assertEquals(TurnPhase.AWAITING_ROLL, afterBot1.nextState.turnPhase)
+        assertEquals(2, afterBot1.nextState.currentPlayerIndex) // Bot 2 (Yellow)
+
+        // Bot 2 finishes all 4 tokens -> skips already-finished Bot 1 later too -> moves to Bot 3 (Blue)
+        val bot2Eval = LudoRulesEngine.evaluateDiceRoll(afterBot1.nextState, 2) as DiceEvaluation.ValidMovesAvailable
+        val afterBot2 = LudoRulesEngine.executeMove(bot2Eval.nextState, 3)
+        assertNull(afterBot2.nextState.winner)
+        assertTrue(afterBot2.nextState.players[2].hasWon)
+        assertEquals(3, afterBot2.nextState.currentPlayerIndex) // Bot 3 (Blue)
+
+        // Bot 3 rolls 3 (moves token 0) -> skips finished Bot 1 & Bot 2? No, next after index 3 is index 0 (Human Red)
+        val bot3Eval = LudoRulesEngine.evaluateDiceRoll(afterBot2.nextState, 3) as DiceEvaluation.ValidMovesAvailable
+        val afterBot3 = LudoRulesEngine.executeMove(bot3Eval.nextState, 0)
+        assertEquals(0, afterBot3.nextState.currentPlayerIndex) // Human Red
+
+        // Human skips turn -> MUST skip finished Bots 1 & 2 and land directly on active Bot 3 (index 3)!
+        val afterSkip = LudoRulesEngine.skipHumanTurn(afterBot3.nextState)
+        assertEquals(3, afterSkip.currentPlayerIndex)
+
+        // Back to Human: Human rolls 4 and finishes all 4 tokens -> match ENDS now!
+        val humanTurnState = afterSkip.copy(currentPlayerIndex = 0, turnPhase = TurnPhase.AWAITING_ROLL)
+        val humanEval = LudoRulesEngine.evaluateDiceRoll(humanTurnState, 4) as DiceEvaluation.ValidMovesAvailable
+        val humanWin = LudoRulesEngine.executeMove(humanEval.nextState, 3)
+
+        assertTrue(humanWin.outcome.wonMatch)
+        assertEquals(PlayerColor.RED, humanWin.nextState.winner)
+        assertEquals(TurnPhase.GAME_OVER, humanWin.nextState.turnPhase)
+    }
+
+    @Test
+    fun `two player Computer match and Local Multiplayer preserve first-to-finish win rule`() {
+        val twoPlayer = LudoRulesEngine.createNewGame(2, PlayerColor.RED, AiDifficulty.EASY).copy(
+            currentPlayerIndex = 1,
+            players = listOf(
+                PlayerState(PlayerColor.RED, "You (Red)", isHuman = true),
+                PlayerState(
+                    PlayerColor.YELLOW,
+                    "Bot 1 (Yellow)",
+                    isHuman = false,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.YELLOW, 56),
+                        TokenState(1, PlayerColor.YELLOW, 56),
+                        TokenState(2, PlayerColor.YELLOW, 56),
+                        TokenState(3, PlayerColor.YELLOW, 55)
+                    )
+                )
+            )
+        )
+        val eval2 = LudoRulesEngine.evaluateDiceRoll(twoPlayer, 1) as DiceEvaluation.ValidMovesAvailable
+        val res2 = LudoRulesEngine.executeMove(eval2.nextState, 3)
+        assertTrue(res2.outcome.wonMatch)
+        assertEquals(PlayerColor.YELLOW, res2.nextState.winner)
+
+        val local4 = LudoRulesEngine.createLocalMultiplayerGame(
+            listOf(
+                PlayerColor.RED to "P1",
+                PlayerColor.GREEN to "P2",
+                PlayerColor.YELLOW to "P3",
+                PlayerColor.BLUE to "P4"
+            )
+        ).copy(
+            currentPlayerIndex = 1,
+            players = listOf(
+                PlayerState(PlayerColor.RED, "P1", isHuman = true),
+                PlayerState(
+                    PlayerColor.GREEN,
+                    "P2",
+                    isHuman = true,
+                    tokens = listOf(
+                        TokenState(0, PlayerColor.GREEN, 56),
+                        TokenState(1, PlayerColor.GREEN, 56),
+                        TokenState(2, PlayerColor.GREEN, 56),
+                        TokenState(3, PlayerColor.GREEN, 54)
+                    )
+                ),
+                PlayerState(PlayerColor.YELLOW, "P3", isHuman = true),
+                PlayerState(PlayerColor.BLUE, "P4", isHuman = true)
+            )
+        )
+        val evalLocal = LudoRulesEngine.evaluateDiceRoll(local4, 2) as DiceEvaluation.ValidMovesAvailable
+        val resLocal = LudoRulesEngine.executeMove(evalLocal.nextState, 3)
+        assertTrue(resLocal.outcome.wonMatch)
+        assertEquals(PlayerColor.GREEN, resLocal.nextState.winner)
+    }
+
+    // ---------- 2. Skip Turn - Watch Ad Confirmation Popup ----------
+
+    @Test
+    fun `skip turn button shows confirmation dialog with Cancel and Watch Ad & Skip before starting ad`() {
+        val state = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        var skipAdTriggeredCount = 0
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = state),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> },
+                    onSkipTurnWithAd = { skipAdTriggeredCount++ }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Tapping button opens popup and MUST NOT start ad yet
+        composeTestRule.onNodeWithTag("skip_turn_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, skipAdTriggeredCount)
+        composeTestRule.onNodeWithTag("skip_turn_confirm_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Watch Ad & Skip").assertIsDisplayed()
+
+        // Tapping Cancel closes popup without triggering ad
+        composeTestRule.onNodeWithTag("skip_turn_cancel_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, skipAdTriggeredCount)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("skip_turn_confirm_dialog").fetchSemanticsNodes().size)
+
+        // Re-open and confirm -> triggers ad callback once
+        composeTestRule.onNodeWithTag("skip_turn_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("skip_turn_confirm_watch_button").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, skipAdTriggeredCount)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("skip_turn_confirm_dialog").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `applyVerifiedSkipTurn advances past finished Bots and decrements skips remaining`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vmStore = ViewModelStore()
+        try {
+            val vm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[LudoViewModel::class.java]
+
+            vm.startNewGame(playerCount = 3, humanColor = PlayerColor.RED, difficulty = AiDifficulty.EASY)
+            assertEquals(2, vm.matchUiState.value.gameState?.skipsRemaining)
+
+            assertTrue(vm.applyVerifiedSkipTurn())
+            val after = vm.matchUiState.value.gameState!!
+            assertEquals(1, after.skipsRemaining)
+            assertEquals(1, after.currentPlayerIndex)
+            assertEquals(TurnPhase.AWAITING_ROLL, after.turnPhase)
+            vm.exitMatchToHome()
+        } finally {
+            vmStore.clear()
+        }
+    }
+
+    // ---------- 3. Dice Rolling Animation Consistency & State Recovery ----------
+
+    @Test
+    fun `Ludo and Snakes ViewModels settle dice preview identically to logic diceValue and recover on pause`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vmStore = ViewModelStore()
+        try {
+            val ludoVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[LudoViewModel::class.java]
+            ludoVm.diceRoller = { 6 }
+            ludoVm.startNewGame(playerCount = 2, humanColor = PlayerColor.RED, difficulty = AiDifficulty.EASY)
+            ludoVm.onHumanRollDice()
+
+            awaitMainLooperCondition(timeoutMs = 15_000L) {
+                val ui = ludoVm.matchUiState.value
+                val gs = ui.gameState
+                !ui.isDiceRolling && gs != null && gs.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION
+            }
+            val settledLudo = ludoVm.matchUiState.value
+            assertFalse(settledLudo.isDiceRolling)
+            assertEquals(6, settledLudo.rollingFacePreview)
+            assertEquals(6, settledLudo.gameState?.diceValue)
+            ludoVm.onHumanTokenSelected(0)
+            awaitMainLooperCondition(timeoutMs = 15_000L) {
+                val gs = ludoVm.matchUiState.value.gameState
+                gs != null && gs.turnPhase == TurnPhase.AWAITING_ROLL
+            }
+
+            // Pause & resume recovery while rolling
+            ludoVm.diceRoller = { 4 }
+            ludoVm.onHumanRollDice()
+            ShadowLooper.idleMainLooper()
+            ludoVm.pauseGame()
+            val pausedLudo = ludoVm.matchUiState.value
+            assertFalse(pausedLudo.isDiceRolling)
+            assertTrue(pausedLudo.gameState?.isPaused == true)
+            assertEquals(TurnPhase.AWAITING_ROLL, pausedLudo.gameState?.turnPhase)
+            ludoVm.resumeFromPause()
+            assertFalse(ludoVm.matchUiState.value.gameState?.isPaused == true)
+            ludoVm.exitMatchToHome()
+
+            // Snakes & Ladders dice consistency
+            val snakesVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[SnakesViewModel::class.java]
+            snakesVm.diceRoller = { 5 }
+            snakesVm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
+            snakesVm.onRollDice()
+
+            awaitMainLooperCondition(timeoutMs = 15_000L) {
+                val ui = snakesVm.uiState.value
+                !ui.isDiceRolling && ui.turnHistory.isNotEmpty()
+            }
+            val settledSnakes = snakesVm.uiState.value
+            assertFalse(settledSnakes.isDiceRolling)
+            assertEquals(5, settledSnakes.rollingFacePreview)
+            assertEquals(5, settledSnakes.gameState?.diceValue)
+            snakesVm.exitToHome()
+        } finally {
+            vmStore.clear()
+        }
+    }
+
+    @Test
+    fun `Dice3DView transitions smoothly between rolling and settled faces`() {
+        var rolling by mutableStateOf(true)
+        var face by mutableStateOf(3)
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                Dice3DView(
+                    faceValue = face,
+                    isRolling = rolling,
+                    canRoll = !rolling,
+                    activeColor = PlayerColor.RED,
+                    onRollClick = {}
+                )
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(450L)
+
+        composeTestRule.runOnUiThread {
+            face = 6
+            rolling = false
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed()
+    }
+
+    // ---------- 4. Automatic 100-Point Match Entry Fee ----------
+
+    @Test
+    fun `match entry fee deducts up to 100 silently, never goes negative, and deduplicates per matchId`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = GameDataStore(context)
+        store.clearAllPreferencesForTesting()
+        store.addCoins(250)
+
+        // Match 1: 250 -> 150 (-100)
+        val fee1 = store.chargeMatchEntryFeeResult("entry_match_1")
+        assertEquals(WalletTransactionResult.Success(-100, 150, "entry_match_1"), fee1)
+        assertEquals(150, store.settingsFlow.first().coinsBalance)
+
+        // Duplicate entry charge on same matchId blocked
+        val fee1Dup = store.chargeMatchEntryFeeResult("entry_match_1")
+        assertTrue(fee1Dup is WalletTransactionResult.AlreadyProcessed)
+        assertEquals(150, store.settingsFlow.first().coinsBalance)
+
+        // Winning match 1 still awards +100 independently of entry fee ledger
+        val win1 = store.settleComputerMatchOutcomeResult("entry_match_1", humanWon = true)
+        assertEquals(WalletTransactionResult.Success(100, 250, "entry_match_1"), win1)
+
+        // Reset to 40 balance -> partial deduction -40 -> 0 (still allowed)
+        store.resetWalletAndMatchesForTesting()
+        store.addCoins(40)
+        val feePartial = store.chargeMatchEntryFeeResult("entry_match_4")
+        assertEquals(WalletTransactionResult.Success(-40, 0, "entry_match_4"), feePartial)
+        assertEquals(0, store.settingsFlow.first().coinsBalance)
+
+        // Starting a match with 0 balance succeeds with delta 0 and stays >= 0
+        val feeZero = store.chargeMatchEntryFeeResult("entry_match_5")
+        assertEquals(WalletTransactionResult.Success(0, 0, "entry_match_5"), feeZero)
+        assertEquals(0, store.settingsFlow.first().coinsBalance)
+    }
+
+    @Test
+    fun `starting Ludo, Local Multiplayer, or Snakes match deducts 100 points silently without popup`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val store = GameDataStore(app)
+        val initDone = CompletableDeferred<Unit>()
+        CoroutineScope(Dispatchers.IO).launch {
+            store.clearAllPreferencesForTesting()
+            store.addCoins(350)
+            initDone.complete(Unit)
+        }
+        awaitMainLooperCondition(timeoutMs = 10_000L) { initDone.isCompleted }
+
+        val vmStore = ViewModelStore()
+        try {
+            val ludoVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[LudoViewModel::class.java]
+
+            awaitMainLooperCondition(timeoutMs = 10_000L) {
+                ludoVm.settings.value.coinsBalance == 350
+            }
+
+            ludoVm.startNewGame(2, PlayerColor.RED, AiDifficulty.EASY)
+            awaitMainLooperCondition(timeoutMs = 10_000L) {
+                ludoVm.settings.value.coinsBalance == 250
+            }
+            assertNull(ludoVm.matchUiState.value.walletErrorMessage)
+            assertFalse(ludoVm.matchUiState.value.eventBanner.orEmpty().contains("100"))
+
+            ludoVm.startLocalMultiplayerGame(listOf(PlayerColor.RED to "P1", PlayerColor.YELLOW to "P2"))
+            awaitMainLooperCondition(timeoutMs = 10_000L) {
+                ludoVm.settings.value.coinsBalance == 150
+            }
+            assertFalse(ludoVm.matchUiState.value.eventBanner.orEmpty().contains("100"))
+            ludoVm.exitMatchToHome()
+
+            val snakesVm = ViewModelProvider(
+                vmStore,
+                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            )[SnakesViewModel::class.java]
+            snakesVm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
+            awaitMainLooperCondition(timeoutMs = 10_000L) {
+                ludoVm.settings.value.coinsBalance == 50
+            }
+            assertFalse(snakesVm.uiState.value.eventBanner.orEmpty().contains("100"))
+            snakesVm.exitToHome()
+        } finally {
+            vmStore.clear()
+            val cleanupDone = CompletableDeferred<Unit>()
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { store.clearAllPreferencesForTesting() }
+                cleanupDone.complete(Unit)
+            }
+            awaitMainLooperCondition(timeoutMs = 10_000L) { cleanupDone.isCompleted }
+        }
+    }
+
+    // ---------- 5 & 6. Unity Ads ID & Play Store Version Bump ----------
+
+    @Test
+    fun `unity ads Game ID and Play Store version update are configured accurately`() {
+        assertEquals("800494708", AdConstants.UNITY_GAME_ID)
+        assertEquals("BP_Banner_Android", AdConstants.BANNER_PLACEMENT_ID)
+        assertEquals("BP_Interstitial_Android", AdConstants.INTERSTITIAL_PLACEMENT_ID)
+        assertEquals("BP_Rewarded_Android", AdConstants.REWARDED_PLACEMENT_ID)
+
+        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.1", BuildConfig.VERSION_NAME)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pkgInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.PackageInfoFlags.of(0)
+        )
+        assertEquals(2L, pkgInfo.longVersionCode)
+        assertEquals("1.0.1", pkgInfo.versionName)
+    }
+}

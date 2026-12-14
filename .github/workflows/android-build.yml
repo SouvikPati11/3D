@@ -152,7 +152,7 @@ jobs:
 
           badging="$("$AAPT2" dump badging "$OUT_DIR/app-debug.apk")"
           echo "$badging" | grep -q "package: name='com.souvikpatil.ludomaster3d'"
-          echo "$badging" | grep -q "versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "versionCode='2' versionName='1.0.1'"
           echo "$badging" | grep -q "minSdkVersion:'24'"
           echo "$badging" | grep -q "targetSdkVersion:'36'"
           echo "$badging" | grep -q "application-label:'Ludo Master 3D'"
@@ -271,7 +271,7 @@ jobs:
 
           badging="$("$AAPT2" dump badging "$OUT_DIR/app-release.apk")"
           echo "$badging" | grep -q "package: name='com.souvikpatil.ludomaster3d'"
-          echo "$badging" | grep -q "versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "versionCode='2' versionName='1.0.1'"
           echo "$badging" | grep -q "minSdkVersion:'24'"
           echo "$badging" | grep -q "targetSdkVersion:'36'"
           echo "$badging" | grep -q "application-label:'Ludo Master 3D'"

@@ -60,16 +60,6 @@ fun Dice3DView(
     val themeColors = LudoTheme.colors
     val infiniteTransition = rememberInfiniteTransition(label = "dice_idle_or_roll")
 
-    val rollCycle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 390, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "dice_roll_cycle"
-    )
-
     val readyWave by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -82,38 +72,60 @@ fun Dice3DView(
 
     val showReadyAttention = canRoll && !isRolling
 
-    // Landing bounce + golden settle flash when a roll finishes onto the real result
-    var wasRolling by remember { mutableStateOf(false) }
     val settleBounce = remember { Animatable(1f) }
     val landFlash = remember { Animatable(0f) }
+    var wasRolling by remember { mutableStateOf(false) }
 
     LaunchedEffect(isRolling) {
         if (isRolling) {
             wasRolling = true
             landFlash.snapTo(0f)
+            settleBounce.snapTo(1f)
         } else {
-            val startBounce = if (wasRolling) 1.24f else 1.08f
+            val hadRolled = wasRolling
             wasRolling = false
+            val startBounce = if (hadRolled) 1.22f else 1.08f
             settleBounce.snapTo(startBounce)
             settleBounce.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.42f, stiffness = 460f)
+                animationSpec = spring(dampingRatio = 0.44f, stiffness = 440f)
             )
-            landFlash.snapTo(1f)
-            landFlash.animateTo(0f, tween(durationMillis = 360, easing = FastOutSlowInEasing))
+            if (hadRolled) {
+                landFlash.snapTo(1f)
+                landFlash.animateTo(0f, tween(durationMillis = 340, easing = FastOutSlowInEasing))
+            }
         }
     }
 
-    val readyScale = 1.0f + 0.09f * readyWave
+    // Scoped InfiniteTransition starts cleanly from 0° each roll and integrates with Compose InfiniteAnimationPolicy
+    val rollAngleDeg = if (isRolling) {
+        val rollTransition = rememberInfiniteTransition(label = "dice_active_roll")
+        val angle by rollTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 360, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "dice_roll_angle"
+        )
+        angle
+    } else {
+        0f
+    }
+
+    val rollRad = (rollAngleDeg * PI / 180.0).toFloat()
+    val rollBob = kotlin.math.abs(sin(rollRad))
+    val readyScale = 1.0f + 0.08f * readyWave
     val targetScale = when {
-        isRolling -> 1.16f + 0.08f * sin(rollCycle * PI).toFloat()
+        isRolling -> 1.15f + 0.07f * rollBob
         showReadyAttention -> readyScale
         else -> 0.96f
     }
 
     val animatedScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 460f),
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 440f),
         label = "dice_scale"
     )
 
@@ -122,12 +134,11 @@ fun Dice3DView(
         showReadyAttention -> readyScale
         else -> animatedScale * settleBounce.value
     }
-    val rollAngleRad = rollCycle * 2f * PI.toFloat()
-    val rotZ = if (isRolling) rollCycle * 360f + sin(rollAngleRad) * 18f else 0f
-    val rotX = if (isRolling) sin(rollAngleRad * 1.5f) * 34f else 0f
-    val rotY = if (isRolling) cos(rollAngleRad) * 28f else 0f
+    val rotZ = if (isRolling) rollAngleDeg + sin(rollRad) * 14f else 0f
+    val rotX = if (isRolling) sin(rollRad * 1.5f) * 28f else 0f
+    val rotY = if (isRolling) cos(rollRad) * 24f else 0f
     val liftHeightPx = when {
-        isRolling -> sin(rollCycle * PI).toFloat().coerceAtLeast(0f) * 10f
+        isRolling -> rollBob * 10f
         showReadyAttention -> readyWave * 3.8f
         else -> 0f
     }

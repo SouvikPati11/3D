@@ -103,6 +103,17 @@ object LudoRulesEngine {
         )
     }
 
+    fun nextActivePlayerIndex(players: List<PlayerState>, currentIndex: Int): Int {
+        if (players.isEmpty()) return 0
+        for (offset in 1..players.size) {
+            val candidate = (currentIndex + offset) % players.size
+            if (!players[candidate].hasWon) {
+                return candidate
+            }
+        }
+        return (currentIndex + 1) % players.size
+    }
+
     fun skipHumanTurn(state: LudoGameState): LudoGameState {
         require(!state.isLocalMultiplayer) { "Skip Turn is only supported in Computer Ludo." }
         require(state.winner == null) { "Cannot skip turn after match has finished." }
@@ -110,7 +121,7 @@ object LudoRulesEngine {
         require(activePlayer.isHuman) { "Skip Turn is only available on the human player's turn." }
         require(state.skipsRemaining > 0) { "No skips remaining for this match." }
 
-        val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+        val nextIdx = nextActivePlayerIndex(state.players, state.currentPlayerIndex)
         val nextPlayer = state.players[nextIdx]
         return state.copy(
             currentPlayerIndex = nextIdx,
@@ -145,10 +156,11 @@ object LudoRulesEngine {
         }
         require(rolledValue in 1..6) { "Dice value must be between 1 and 6" }
         val activePlayer = state.currentPlayer
+        require(!activePlayer.hasWon) { "Completed player cannot roll dice" }
 
         // Rule 15: Three consecutive 6s forfeits the turn
         if (rolledValue == 6 && state.consecutiveSixes >= 2) {
-            val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+            val nextIdx = nextActivePlayerIndex(state.players, state.currentPlayerIndex)
             val nextPlayer = state.players[nextIdx]
             val msg = "Three 6s in a row! ${activePlayer.name}'s turn forfeited."
             return DiceEvaluation.TurnForfeitedTripleSix(
@@ -167,7 +179,7 @@ object LudoRulesEngine {
 
         val validIds = getValidTokenIds(activePlayer, rolledValue)
         if (validIds.isEmpty()) {
-            val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
+            val nextIdx = nextActivePlayerIndex(state.players, state.currentPlayerIndex)
             val nextPlayer = state.players[nextIdx]
             val msg = "${activePlayer.name} rolled $rolledValue — no valid moves."
             return DiceEvaluation.NoValidMoves(
@@ -209,6 +221,7 @@ object LudoRulesEngine {
             "Illegal move: token $tokenId is not in validTokenIds=${state.validTokenIds}"
         }
         val activePlayer = state.currentPlayer
+        require(!activePlayer.hasWon) { "Completed player cannot move tokens" }
         val movingToken = activePlayer.tokens.first { it.id == tokenId }
         require(!movingToken.isFinished) {
             "Finished token $tokenId cannot move again"
@@ -248,22 +261,31 @@ object LudoRulesEngine {
         }
 
         val updatedActivePlayer = updatedPlayers[state.currentPlayerIndex]
-        val wonMatch = updatedActivePlayer.hasWon
+        val playerJustFinishedAll = updatedActivePlayer.hasWon
+        val isMultiPlayerComputerMatch = !state.isLocalMultiplayer && updatedPlayers.size >= 3
+        val wonMatch = if (isMultiPlayerComputerMatch) {
+            updatedActivePlayer.isHuman && playerJustFinishedAll
+        } else {
+            playerJustFinishedAll
+        }
         val reachedHome = toProgress == LudoBoardGeometry.FINISH_PROGRESS
         val rolledSix = state.diceValue == 6
         val capturedAny = capturedTokens.isNotEmpty()
-        val grantsExtraTurn = !wonMatch && (rolledSix || capturedAny)
+        // If a player just finished all 4 tokens (e.g., a Bot in 3/4-player mode), do not grant another roll
+        val grantsExtraTurn = !wonMatch && !playerJustFinishedAll && (rolledSix || capturedAny)
 
         val nextPlayerIndex = if (grantsExtraTurn || wonMatch) {
             state.currentPlayerIndex
         } else {
-            (state.currentPlayerIndex + 1) % updatedPlayers.size
+            nextActivePlayerIndex(updatedPlayers, state.currentPlayerIndex)
         }
 
         val nextConsecutiveSixes = if (rolledSix && grantsExtraTurn) state.consecutiveSixes else 0
 
         val bannerMessage = when {
             wonMatch -> "${activePlayer.name} wins the match!"
+            playerJustFinishedAll ->
+                "${activePlayer.name} finished! ${updatedPlayers[nextPlayerIndex].name}'s turn!"
             capturedAny && rolledSix ->
                 "${activePlayer.color.displayName} captured ${capturedTokens.first().color.displayName}! Bonus roll!"
             capturedAny ->

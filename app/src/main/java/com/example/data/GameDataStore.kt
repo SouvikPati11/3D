@@ -393,6 +393,7 @@ class GameDataStore(private val context: Context) {
     companion object {
         const val MATCH_WIN_COINS = 100
         const val MATCH_LOSS_COINS_PENALTY = 100
+        const val MATCH_ENTRY_FEE_COINS = 100
     }
 
     private object Keys {
@@ -415,6 +416,8 @@ class GameDataStore(private val context: Context) {
         val PROCESSED_MATCH_IDS = stringPreferencesKey("processed_match_ids")
         val PROCESSED_MATCH_LEDGER = stringPreferencesKey("processed_match_ledger")
         val CLAIMED_BONUS_MATCH_IDS = stringPreferencesKey("claimed_bonus_match_ids")
+        val CHARGED_ENTRY_MATCH_IDS = stringPreferencesKey("charged_entry_match_ids")
+        val ENTRY_FEE_LEDGER = stringPreferencesKey("entry_fee_ledger")
     }
 
     val settingsFlow: Flow<GameSettings> = context.ludoDataStore.data.map { prefs ->
@@ -437,6 +440,11 @@ class GameDataStore(private val context: Context) {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toSet()
+        val chargedEntrySet = (prefs[Keys.CHARGED_ENTRY_MATCH_IDS] ?: "")
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
 
         GameSettings(
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
@@ -452,7 +460,8 @@ class GameDataStore(private val context: Context) {
             ageGateCompleted = prefs[Keys.AGE_GATE_COMPLETED] ?: false,
             isOverAgeLimit = prefs[Keys.IS_OVER_AGE_LIMIT] ?: false,
             processedMatchIds = processedSet,
-            claimedResultBonusMatchIds = claimedBonusSet
+            claimedResultBonusMatchIds = claimedBonusSet,
+            chargedEntryMatchIds = chargedEntrySet
         )
     }
 
@@ -510,6 +519,77 @@ class GameDataStore(private val context: Context) {
             prefs.remove(Keys.PROCESSED_MATCH_IDS)
             prefs.remove(Keys.PROCESSED_MATCH_LEDGER)
             prefs.remove(Keys.CLAIMED_BONUS_MATCH_IDS)
+            prefs.remove(Keys.CHARGED_ENTRY_MATCH_IDS)
+            prefs.remove(Keys.ENTRY_FEE_LEDGER)
+        }
+    }
+
+    internal suspend fun clearAllPreferencesForTesting() {
+        context.ludoDataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+
+    /**
+     * Automatically deducts up to [entryFee] (default 100) Points when a new match starts.
+     * - Deducts only the available balance if balance < entryFee.
+     * - Allows starting with 0 balance without blocking and never produces a negative balance.
+     * - Enforces idempotency per [matchId] so duplicate calls for the same match are ignored.
+     */
+    suspend fun chargeMatchEntryFeeResult(
+        matchId: String,
+        entryFee: Int = MATCH_ENTRY_FEE_COINS
+    ): WalletTransactionResult {
+        if (matchId.isBlank() || entryFee <= 0) {
+            return WalletTransactionResult.Failure("Invalid match entry fee request.")
+        }
+        return try {
+            var feeResult: WalletTransactionResult? = null
+            context.ludoDataStore.edit { prefs ->
+                val ledgerMap = parseLedger(prefs[Keys.ENTRY_FEE_LEDGER])
+                val existingIds = (prefs[Keys.CHARGED_ENTRY_MATCH_IDS] ?: "")
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toMutableList()
+                val currentBalance = (prefs[Keys.COINS_BALANCE] ?: 0).coerceAtLeast(0)
+
+                if (matchId in existingIds || matchId in ledgerMap) {
+                    val recorded = ledgerMap[matchId] ?: 0
+                    feeResult = WalletTransactionResult.AlreadyProcessed(
+                        recordedDelta = recorded,
+                        currentBalance = currentBalance,
+                        matchId = matchId
+                    )
+                    return@edit
+                }
+
+                existingIds.add(matchId)
+                val trimmedIds = if (existingIds.size > 80) existingIds.takeLast(80) else existingIds
+                prefs[Keys.CHARGED_ENTRY_MATCH_IDS] = trimmedIds.joinToString(",")
+
+                val deduction = minOf(currentBalance, entryFee).coerceAtLeast(0)
+                val newBalance = (currentBalance - deduction).coerceAtLeast(0)
+                val appliedDelta = newBalance - currentBalance
+                prefs[Keys.COINS_BALANCE] = newBalance
+
+                ledgerMap[matchId] = appliedDelta
+                val trimmedLedger = ledgerMap.entries.toList().takeLast(80)
+                prefs[Keys.ENTRY_FEE_LEDGER] = trimmedLedger.joinToString(",") { "${it.key}:${it.value}" }
+
+                feeResult = WalletTransactionResult.Success(
+                    delta = appliedDelta,
+                    newBalance = newBalance,
+                    matchId = matchId
+                )
+            }
+            feeResult ?: WalletTransactionResult.Failure("Match entry fee update did not complete.")
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            WalletTransactionResult.Failure(
+                message = t.message ?: "Unable to deduct match entry fee.",
+                cause = t
+            )
         }
     }
 

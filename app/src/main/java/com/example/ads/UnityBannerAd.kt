@@ -140,10 +140,11 @@ fun UnityBannerAdBar(
     val canInstantiateSdkBanner = remember(
         context,
         isInspection,
+        isUnitTestEnv,
         isOnline,
         adsUiState.isSdkInitialized
     ) {
-        if (isInspection || !isOnline) {
+        if (isInspection || isUnitTestEnv || !isOnline) {
             false
         } else {
             runCatching { UnityAds.isSupported && UnityAds.isInitialized }.getOrDefault(false)

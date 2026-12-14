@@ -467,9 +467,9 @@ private fun ComputerWaitingPlayersRow(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "Wait",
+                        text = if (player.hasWon) "Done" else "Wait",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = uiAccent.copy(alpha = 0.9f),
+                        color = if (player.hasWon) com.example.ui.theme.GoldAccent else uiAccent.copy(alpha = 0.9f),
                         maxLines = 1
                     )
                 }
@@ -488,7 +488,7 @@ fun ComputerSkipTurnBar(
 ) {
     val themeColors = LudoTheme.colors
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = themeColors.cardSurface,
         shadowElevation = 2.dp,
         border = BorderStroke(1.dp, themeColors.cardBorder),
@@ -499,7 +499,7 @@ fun ComputerSkipTurnBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
                 text = "Skips Remaining: $skipsRemaining",
@@ -514,20 +514,21 @@ fun ComputerSkipTurnBar(
                 containerColor = themeColors.accentMutedBg,
                 contentColor = themeColors.accentText,
                 borderColor = themeColors.accentBorder,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                minHeight = 38.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
+                    .defaultMinSize(minHeight = 38.dp)
                     .testTag("skip_turn_button")
             ) {
                 Icon(
                     imageVector = Icons.Filled.SkipNext,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (isRewardedAdBusy) "Loading Ad..." else "Skip Turn — Watch Ad",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                    text = if (isRewardedAdBusy) "Loading Ad..." else "Skip Turn - Watch Ad",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }
         }

@@ -117,9 +117,12 @@ fun GameScreen(
     val themeColors = LudoTheme.colors
     var showRestartConfirm by remember { mutableStateOf(false) }
     var showTurnHistory by remember { mutableStateOf(false) }
+    var showSkipTurnConfirm by remember { mutableStateOf(false) }
 
     BackHandler(enabled = gameState.winner == null) {
-        if (showTurnHistory) {
+        if (showSkipTurnConfirm) {
+            showSkipTurnConfirm = false
+        } else if (showTurnHistory) {
             showTurnHistory = false
         } else if (gameState.isPaused) {
             onResumeFromPause()
@@ -598,13 +601,19 @@ fun GameScreen(
                     )
                 }
 
+                LaunchedEffect(canSkipTurn, gameState.isPaused, gameState.winner) {
+                    if (!canSkipTurn || gameState.isPaused || gameState.winner != null) {
+                        showSkipTurnConfirm = false
+                    }
+                }
+
                 if (gameState.winner == null) {
                     Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
                     ComputerSkipTurnBar(
                         skipsRemaining = gameState.skipsRemaining,
                         canSkipTurn = canSkipTurn,
                         isRewardedAdBusy = isRewardedAdBusy,
-                        onSkipTurnWithAd = onSkipTurnWithAd
+                        onSkipTurnWithAd = { showSkipTurnConfirm = true }
                     )
                 }
             }
@@ -819,6 +828,57 @@ fun GameScreen(
             }
         )
     }
+
+    // Skip Turn Confirmation Dialog
+    if (showSkipTurnConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSkipTurnConfirm = false },
+            containerColor = themeColors.cardElevated,
+            modifier = Modifier.testTag("skip_turn_confirm_dialog"),
+            title = {
+                Text(
+                    text = "Skip Your Turn?",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = themeColors.textPrimary
+                )
+            },
+            text = {
+                val skipNoun = if (gameState.skipsRemaining == 1) "skip" else "skips"
+                Text(
+                    text = "Watch a short rewarded ad to skip your current turn. You have ${gameState.skipsRemaining} $skipNoun remaining in this match.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = themeColors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSkipTurnConfirm = false
+                        onSkipTurnWithAd()
+                    },
+                    modifier = Modifier.testTag("skip_turn_confirm_watch_button")
+                ) {
+                    Text(
+                        text = "Watch Ad & Skip",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = themeColors.accentText
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSkipTurnConfirm = false },
+                    modifier = Modifier.testTag("skip_turn_cancel_button")
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = themeColors.textSecondary
+                    )
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -922,12 +982,17 @@ private fun PlayerTokenHudCard(
                     text = when {
                         isLocalMultiplayer -> player.name
                         player.isHuman -> "You"
+                        player.hasWon -> "Done"
                         else -> player.color.displayName
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
                     ),
-                    color = if (isActiveTurn) uiAccent else themeColors.textPrimary,
+                    color = when {
+                        isActiveTurn -> uiAccent
+                        player.hasWon -> GoldAccent
+                        else -> themeColors.textPrimary
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

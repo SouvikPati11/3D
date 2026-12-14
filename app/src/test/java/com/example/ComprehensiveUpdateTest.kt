@@ -61,6 +61,7 @@ class ComprehensiveUpdateTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dataStore = GameDataStore(context)
+        dataStore.clearAllPreferencesForTesting()
         assertFalse(dataStore.settingsFlow.first().musicEnabled)
 
         dataStore.updateMusicEnabled(true)
@@ -152,6 +153,7 @@ class ComprehensiveUpdateTest {
         // Unlock & insufficient coins protection
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dataStore = GameDataStore(context)
+        dataStore.clearAllPreferencesForTesting()
         val failUnlock = dataStore.unlockAndSelectBoardTheme("golden_crown", 300)
         assertFalse("Insufficient coins must reject unlock", failUnlock)
         assertEquals("classic_wood", dataStore.settingsFlow.first().selectedBoardTheme)
@@ -167,6 +169,7 @@ class ComprehensiveUpdateTest {
     fun `computer Ludo coin settlement awards +100 win, -100 loss clamped at 0, deduplicates, and claims bonus once`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dataStore = GameDataStore(context)
+        dataStore.clearAllPreferencesForTesting()
 
         // Win at 0 coins -> 100 coins
         val winDelta = dataStore.settleComputerMatchOutcome("match_win_1", humanWon = true)

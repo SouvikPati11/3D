@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.ads.UnityBannerAdBar
 import com.example.game.AiDifficulty
@@ -416,7 +417,7 @@ fun HomeScreen(
                     )
                     HomeMenuGridTile(
                         title = stringResource(id = R.string.about),
-                        subtitle = "v1.0.0 • Privacy",
+                        subtitle = "v${BuildConfig.VERSION_NAME} • Privacy",
                         icon = Icons.Filled.Info,
                         accentColor = LudoRed,
                         onClick = {

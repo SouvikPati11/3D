@@ -13,6 +13,7 @@ import com.example.game.SnakesGameState
 import com.example.game.SnakesJumpType
 import com.example.game.SnakesTurnPhase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -88,6 +90,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         )
         scheduleBannerClear()
         viewModelScope.launch {
+            runCatching { dataStore.chargeMatchEntryFeeResult(newGame.matchId) }
             runCatching { dataStore.saveSnakesGameState(newGame) }
         }
         scheduleComputerTurnIfNeeded()
@@ -119,24 +122,66 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun pauseGame() {
         soundPlayer.playButtonClick()
-        aiLoopJob?.cancel()
-        aiLoopJob = null
-        _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = true)) }
+        cancelActionAndAiJobs()
+        _uiState.update { ui ->
+            val recovered = ui.gameState?.let { gs ->
+                val recoveredPhase = if (gs.turnPhase == SnakesTurnPhase.ROLLING_DICE || gs.turnPhase == SnakesTurnPhase.ANIMATING_MOVE) {
+                    SnakesTurnPhase.AWAITING_ROLL
+                } else {
+                    gs.turnPhase
+                }
+                gs.copy(isPaused = true, turnPhase = recoveredPhase)
+            }
+            ui.copy(
+                gameState = recovered,
+                isDiceRolling = false,
+                animatedToken = null,
+                rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
+            )
+        }
         persistCurrentState()
     }
 
     fun resumeFromPause() {
         soundPlayer.playButtonClick()
-        _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = false)) }
+        _uiState.update { ui ->
+            val recovered = ui.gameState?.let { gs ->
+                val recoveredPhase = if (gs.turnPhase == SnakesTurnPhase.ROLLING_DICE || gs.turnPhase == SnakesTurnPhase.ANIMATING_MOVE) {
+                    SnakesTurnPhase.AWAITING_ROLL
+                } else {
+                    gs.turnPhase
+                }
+                gs.copy(isPaused = false, turnPhase = recoveredPhase)
+            }
+            ui.copy(
+                gameState = recovered,
+                isDiceRolling = false,
+                animatedToken = null
+            )
+        }
         scheduleComputerTurnIfNeeded()
     }
 
     fun onAppBackgrounded() {
         val current = _uiState.value.gameState ?: return
         if (current.winner == null && !current.isPaused) {
-            aiLoopJob?.cancel()
-            aiLoopJob = null
-            _uiState.update { it.copy(gameState = it.gameState?.copy(isPaused = true)) }
+            cancelActionAndAiJobs()
+            _uiState.update { ui ->
+                val recovered = ui.gameState?.let { gs ->
+                    val recoveredPhase = if (gs.turnPhase == SnakesTurnPhase.ROLLING_DICE || gs.turnPhase == SnakesTurnPhase.ANIMATING_MOVE) {
+                        SnakesTurnPhase.AWAITING_ROLL
+                    } else {
+                        gs.turnPhase
+                    }
+                    gs.copy(isPaused = true, turnPhase = recoveredPhase)
+                }
+                ui.copy(
+                    gameState = recovered,
+                    isDiceRolling = false,
+                    animatedToken = null,
+                    rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
+                )
+            }
         }
         persistCurrentState()
     }
@@ -202,6 +247,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         isProcessing = true
+        var committed = false
         try {
             soundPlayer.playDiceRoll()
             _uiState.update {
@@ -212,7 +258,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             val rolled = diceRoller().coerceIn(1, 6)
-            val shuffleDelays = longArrayOf(34L, 42L, 50L, 60L, 72L, 84L)
+            val shuffleDelays = longArrayOf(45L, 50L, 55L, 62L, 72L, 84L, 96L, 108L, 120L)
             var lastPreview = _uiState.value.rollingFacePreview
             for (stepDelay in shuffleDelays) {
                 var next = Random.nextInt(1, 7)
@@ -329,9 +375,32 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     turnHistory = (listOf(historyEntry) + it.turnHistory).take(30)
                 )
             }
+            committed = true
             showBanner(outcome.bannerMessage)
-            runCatching { dataStore.saveSnakesGameState(result.nextState) }
+            viewModelScope.launch {
+                runCatching { dataStore.saveSnakesGameState(result.nextState) }
+            }
         } finally {
+            if (!committed) {
+                withContext(NonCancellable) {
+                    _uiState.update { ui ->
+                        val gs = ui.gameState
+                        val reverted = if (gs != null && gs.matchId == preState.matchId &&
+                            (gs.turnPhase == SnakesTurnPhase.ROLLING_DICE || gs.turnPhase == SnakesTurnPhase.ANIMATING_MOVE)
+                        ) {
+                            preState
+                        } else {
+                            gs
+                        }
+                        ui.copy(
+                            isDiceRolling = false,
+                            animatedToken = null,
+                            rollingFacePreview = reverted?.diceValue ?: preState.diceValue,
+                            gameState = reverted
+                        )
+                    }
+                }
+            }
             isProcessing = false
         }
     }
@@ -412,11 +481,16 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun cancelJobs() {
+    private fun cancelActionAndAiJobs() {
         actionJob?.cancel()
         actionJob = null
         aiLoopJob?.cancel()
         aiLoopJob = null
+        isProcessing = false
+    }
+
+    private fun cancelJobs() {
+        cancelActionAndAiJobs()
         bannerJob?.cancel()
         bannerJob = null
     }

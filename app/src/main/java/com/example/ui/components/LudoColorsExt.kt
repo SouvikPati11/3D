@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.game.LudoBoardGeometry
 import com.example.game.PlayerColor
@@ -107,6 +108,7 @@ fun LudoGameButton(
     containerColor: Color = LudoTheme.colors.accent,
     contentColor: Color = LudoTheme.colors.onAccent,
     borderColor: Color? = null,
+    minHeight: Dp = 50.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     content: @Composable () -> Unit
 ) {
@@ -153,7 +155,7 @@ fun LudoGameButton(
         ),
         contentPadding = contentPadding,
         modifier = modifier
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minHeight = minHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

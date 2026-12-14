@@ -598,5 +598,6 @@ class ExampleRobolectricTest {
         assertEquals(5, loaded?.turnCount)
         dataStore.clearSavedSnakesGame()
         assertEquals(null, dataStore.savedSnakesGameFlow.first())
+        dataStore.clearAllPreferencesForTesting()
     }
 }
