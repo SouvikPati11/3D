@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,7 +41,6 @@ import com.example.game.PlayerColor
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoTheme
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -54,93 +52,91 @@ fun Dice3DView(
     onRollClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 74.dp,
-    tag: String? = "dice_button"
+    tag: String? = "dice_button",
+    rollId: Long = 0L
 ) {
     val palette = activeColor.palette()
     val themeColors = LudoTheme.colors
-    val infiniteTransition = rememberInfiniteTransition(label = "dice_idle_or_roll")
-
-    val readyWave by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 660, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dice_ready_wave"
-    )
-
     val showReadyAttention = canRoll && !isRolling
 
+    // Idle ready pulse runs only when waiting for human tap; read in Draw/Layer phase to avoid recomposition
+    val readyWaveState = if (showReadyAttention) {
+        val readyTransition = rememberInfiniteTransition(label = "dice_ready_attention")
+        readyTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 660, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dice_ready_wave"
+        )
+    } else {
+        null
+    }
+
+    val restingScaleState = animateFloatAsState(
+        targetValue = if (canRoll) 1f else 0.96f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "dice_resting_scale"
+    )
+
+    val rollRotation = remember { Animatable(0f) }
     val settleBounce = remember { Animatable(1f) }
     val landFlash = remember { Animatable(0f) }
     var wasRolling by remember { mutableStateOf(false) }
+    var lastStartedRollId by remember { mutableStateOf(0L) }
 
-    LaunchedEffect(isRolling) {
+    LaunchedEffect(isRolling, rollId) {
         if (isRolling) {
+            if (rollId > 0L && lastStartedRollId == rollId) {
+                return@LaunchedEffect
+            }
+            if (rollId > 0L) {
+                lastStartedRollId = rollId
+            }
             wasRolling = true
             landFlash.snapTo(0f)
             settleBounce.snapTo(1f)
+            rollRotation.snapTo(0f)
+            rollRotation.animateTo(
+                targetValue = 720f,
+                animationSpec = tween(
+                    durationMillis = 680,
+                    easing = FastOutSlowInEasing
+                )
+            )
         } else {
             val hadRolled = wasRolling
             wasRolling = false
-            val startBounce = if (hadRolled) 1.22f else 1.08f
-            settleBounce.snapTo(startBounce)
-            settleBounce.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.44f, stiffness = 440f)
-            )
             if (hadRolled) {
+                val currentDeg = rollRotation.value
+                val remainder = currentDeg % 360f
+                if (remainder > 1f && remainder < 359f) {
+                    val remainingDeg = 360f - remainder
+                    val finishMs = ((remainingDeg / 360f) * 160f).toInt().coerceIn(45, 160)
+                    rollRotation.animateTo(
+                        targetValue = currentDeg + remainingDeg,
+                        animationSpec = tween(
+                            durationMillis = finishMs,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+                }
+                rollRotation.snapTo(0f)
+                settleBounce.snapTo(1.16f)
+                settleBounce.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.48f, stiffness = 460f)
+                )
                 landFlash.snapTo(1f)
-                landFlash.animateTo(0f, tween(durationMillis = 340, easing = FastOutSlowInEasing))
+                landFlash.animateTo(0f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+            } else {
+                rollRotation.snapTo(0f)
+                settleBounce.snapTo(1f)
+                landFlash.snapTo(0f)
             }
         }
-    }
-
-    // Scoped InfiniteTransition starts cleanly from 0° each roll and integrates with Compose InfiniteAnimationPolicy
-    val rollAngleDeg = if (isRolling) {
-        val rollTransition = rememberInfiniteTransition(label = "dice_active_roll")
-        val angle by rollTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 360, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "dice_roll_angle"
-        )
-        angle
-    } else {
-        0f
-    }
-
-    val rollRad = (rollAngleDeg * PI / 180.0).toFloat()
-    val rollBob = kotlin.math.abs(sin(rollRad))
-    val readyScale = 1.0f + 0.08f * readyWave
-    val targetScale = when {
-        isRolling -> 1.15f + 0.07f * rollBob
-        showReadyAttention -> readyScale
-        else -> 0.96f
-    }
-
-    val animatedScale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 440f),
-        label = "dice_scale"
-    )
-
-    val finalScale = when {
-        isRolling -> animatedScale
-        showReadyAttention -> readyScale
-        else -> animatedScale * settleBounce.value
-    }
-    val rotZ = if (isRolling) rollAngleDeg + sin(rollRad) * 14f else 0f
-    val rotX = if (isRolling) sin(rollRad * 1.5f) * 28f else 0f
-    val rotY = if (isRolling) cos(rollRad) * 24f else 0f
-    val liftHeightPx = when {
-        isRolling -> rollBob * 10f
-        showReadyAttention -> readyWave * 3.8f
-        else -> 0f
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -161,12 +157,29 @@ fun Dice3DView(
                 }
             }
             .graphicsLayer {
-                scaleX = finalScale
-                scaleY = finalScale
+                val deg = rollRotation.value
+                val isSpinning = isRolling || deg > 0.5f
+                val p = (deg / 720f).coerceIn(0f, 1f)
+                val airArc = sin(p * PI).toFloat()
+                val readyWave = readyWaveState?.value ?: 0f
+
+                val scale = when {
+                    isSpinning -> 1f + airArc * 0.22f
+                    showReadyAttention -> 1f + 0.06f * readyWave
+                    else -> restingScaleState.value * settleBounce.value
+                }
+                val liftHeightPx = when {
+                    isSpinning -> airArc * 11f
+                    showReadyAttention -> readyWave * 3.5f
+                    else -> 0f
+                }
+
+                scaleX = scale
+                scaleY = scale
                 translationY = -liftHeightPx * density
-                rotationZ = rotZ
-                rotationX = rotX
-                rotationY = rotY
+                rotationZ = deg
+                rotationX = if (isSpinning) airArc * 20f else 0f
+                rotationY = if (isSpinning) airArc * 12f else 0f
                 cameraDistance = 14f * density
             }
             .then(
@@ -187,10 +200,22 @@ fun Dice3DView(
             val h = this.size.height
             val corner = w * 0.25f
 
+            val deg = rollRotation.value
+            val isSpinning = isRolling || deg > 0.5f
+            val p = (deg / 720f).coerceIn(0f, 1f)
+            val airArc = sin(p * PI).toFloat()
+            val readyWave = readyWaveState?.value ?: 0f
+            val liftHeightPx = when {
+                isSpinning -> airArc * 11f
+                showReadyAttention -> readyWave * 3.5f
+                else -> 0f
+            }
+            val flashAlpha = landFlash.value
+
             // Ready glow prompt or rolling / landing flash halo
             val auraAlpha = when {
                 isRolling -> 0.26f
-                landFlash.value > 0.02f -> landFlash.value * 0.55f
+                flashAlpha > 0.02f -> flashAlpha * 0.55f
                 showReadyAttention -> 0.24f + 0.44f * readyWave
                 else -> 0f
             }
@@ -223,7 +248,7 @@ fun Dice3DView(
             }
 
             // Grounded 3D cast shadow (shifts and softens while airborne)
-            val liftNorm = (liftHeightPx / 10f).coerceIn(0f, 1f)
+            val liftNorm = (liftHeightPx / 11f).coerceIn(0f, 1f)
             val shadowDrop = h * (0.10f + liftNorm * 0.08f)
             drawRoundRect(
                 color = if (themeColors.isDark) {

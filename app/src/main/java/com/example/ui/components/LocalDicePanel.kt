@@ -359,7 +359,8 @@ fun ActiveLocalDiceRollPanel(
                     canRoll = canHumanRoll,
                     activeColor = activePlayer.color,
                     onRollClick = onRollDice,
-                    size = diceSize
+                    size = diceSize,
+                    rollId = uiState.rollId
                 )
 
                 Spacer(modifier = Modifier.width(10.dp))

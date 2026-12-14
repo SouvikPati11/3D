@@ -329,7 +329,8 @@ fun ActiveComputerModeDicePanel(
                     activeColor = activePlayer.color,
                     onRollClick = onRollDice,
                     size = diceSize,
-                    tag = "dice_button"
+                    tag = "dice_button",
+                    rollId = uiState.rollId
                 )
 
                 Spacer(modifier = Modifier.width(10.dp))

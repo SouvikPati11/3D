@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -317,6 +318,7 @@ class FixesVerificationTest {
             )[LudoViewModel::class.java]
             ludoVm.diceRoller = { 6 }
             ludoVm.startNewGame(playerCount = 2, humanColor = PlayerColor.RED, difficulty = AiDifficulty.EASY)
+            val initialRollId = ludoVm.matchUiState.value.rollId
             ludoVm.onHumanRollDice()
 
             awaitMainLooperCondition(timeoutMs = 15_000L) {
@@ -326,6 +328,7 @@ class FixesVerificationTest {
             }
             val settledLudo = ludoVm.matchUiState.value
             assertFalse(settledLudo.isDiceRolling)
+            assertEquals(initialRollId + 1L, settledLudo.rollId)
             assertEquals(6, settledLudo.rollingFacePreview)
             assertEquals(6, settledLudo.gameState?.diceValue)
             ludoVm.onHumanTokenSelected(0)
@@ -334,26 +337,33 @@ class FixesVerificationTest {
                 gs != null && gs.turnPhase == TurnPhase.AWAITING_ROLL
             }
 
-            // Pause & resume recovery while rolling
+            // Pause & resume recovery while rolling must preserve rollId and NOT replay roll
             ludoVm.diceRoller = { 4 }
             ludoVm.onHumanRollDice()
             ShadowLooper.idleMainLooper()
+            val interruptedRollId = ludoVm.matchUiState.value.rollId
+            assertEquals(initialRollId + 2L, interruptedRollId)
             ludoVm.pauseGame()
             val pausedLudo = ludoVm.matchUiState.value
             assertFalse(pausedLudo.isDiceRolling)
+            assertEquals(interruptedRollId, pausedLudo.rollId)
             assertTrue(pausedLudo.gameState?.isPaused == true)
             assertEquals(TurnPhase.AWAITING_ROLL, pausedLudo.gameState?.turnPhase)
             ludoVm.resumeFromPause()
-            assertFalse(ludoVm.matchUiState.value.gameState?.isPaused == true)
+            val resumedLudo = ludoVm.matchUiState.value
+            assertFalse(resumedLudo.isDiceRolling)
+            assertEquals(interruptedRollId, resumedLudo.rollId)
+            assertFalse(resumedLudo.gameState?.isPaused == true)
             ludoVm.exitMatchToHome()
 
-            // Snakes & Ladders dice consistency
+            // Snakes & Ladders dice consistency & rollId + background/resume recovery
             val snakesVm = ViewModelProvider(
                 vmStore,
                 ViewModelProvider.AndroidViewModelFactory.getInstance(app)
             )[SnakesViewModel::class.java]
             snakesVm.diceRoller = { 5 }
             snakesVm.startNewMatch(listOf(PlayerColor.RED to "You", PlayerColor.GREEN to "Bot 1"))
+            val snakesInitialRollId = snakesVm.uiState.value.rollId
             snakesVm.onRollDice()
 
             awaitMainLooperCondition(timeoutMs = 15_000L) {
@@ -362,8 +372,16 @@ class FixesVerificationTest {
             }
             val settledSnakes = snakesVm.uiState.value
             assertFalse(settledSnakes.isDiceRolling)
+            assertEquals(snakesInitialRollId + 1L, settledSnakes.rollId)
             assertEquals(5, settledSnakes.rollingFacePreview)
             assertEquals(5, settledSnakes.gameState?.diceValue)
+
+            snakesVm.onAppBackgrounded()
+            assertFalse(snakesVm.uiState.value.isDiceRolling)
+            assertEquals(snakesInitialRollId + 1L, snakesVm.uiState.value.rollId)
+            snakesVm.resumeFromPause()
+            assertFalse(snakesVm.uiState.value.isDiceRolling)
+            assertEquals(snakesInitialRollId + 1L, snakesVm.uiState.value.rollId)
             snakesVm.exitToHome()
         } finally {
             vmStore.clear()
@@ -371,8 +389,9 @@ class FixesVerificationTest {
     }
 
     @Test
-    fun `Dice3DView transitions smoothly between rolling and settled faces`() {
+    fun `Dice3DView completes single continuous roll across recompositions and interrupted stop`() {
         var rolling by mutableStateOf(true)
+        var rollId by mutableStateOf(1L)
         var face by mutableStateOf(3)
 
         composeTestRule.setContent {
@@ -382,11 +401,18 @@ class FixesVerificationTest {
                     isRolling = rolling,
                     canRoll = !rolling,
                     activeColor = PlayerColor.RED,
-                    onRollClick = {}
+                    onRollClick = {},
+                    rollId = rollId
                 )
             }
         }
-        composeTestRule.mainClock.advanceTimeBy(450L)
+
+        // Simulate rollingFacePreview recompositions mid-roll while rollId stays constant
+        val previews = listOf(2, 5, 1, 4, 6)
+        for (preview in previews) {
+            composeTestRule.runOnUiThread { face = preview }
+            composeTestRule.mainClock.advanceTimeBy(140L)
+        }
 
         composeTestRule.runOnUiThread {
             face = 6
@@ -394,6 +420,21 @@ class FixesVerificationTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Roll dice for Red, current face 6").assertIsDisplayed()
+
+        // Second roll interrupted mid-way (e.g. pause/background) must finish cleanly without hanging
+        composeTestRule.runOnUiThread {
+            rollId = 2L
+            face = 2
+            rolling = true
+        }
+        composeTestRule.mainClock.advanceTimeBy(260L)
+        composeTestRule.runOnUiThread {
+            face = 4
+            rolling = false
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Roll dice for Red, current face 4").assertIsDisplayed()
     }
 
     // ---------- 4. Automatic 100-Point Match Entry Fee ----------

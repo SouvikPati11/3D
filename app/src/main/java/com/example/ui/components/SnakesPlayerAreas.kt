@@ -192,7 +192,8 @@ fun SnakesComputerPlayerAreaCard(
                     activeColor = bot.color,
                     onRollClick = {},
                     size = diceSize,
-                    tag = "snakes_computer_dice_${bot.color.name.lowercase()}"
+                    tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
+                    rollId = uiState.rollId
                 )
             }
         }
@@ -260,7 +261,8 @@ fun SnakesHumanDicePanel(
                 activeColor = human.color,
                 onRollClick = onRollDice,
                 size = diceSize,
-                tag = "dice_button"
+                tag = "dice_button",
+                rollId = if (isHumanTurn) uiState.rollId else 0L
             )
 
             Spacer(modifier = Modifier.width(12.dp))

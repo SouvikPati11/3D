@@ -93,6 +93,7 @@ data class MatchUiState(
     val safeLandingEffect: SafeLandingEffect? = null,
     val homeFinishEffect: HomeFinishEffect? = null,
     val isDiceRolling: Boolean = false,
+    val rollId: Long = 0L,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
     val turnHistory: List<TurnHistoryEntry> = emptyList(),
@@ -135,6 +136,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private var aiLoopJob: Job? = null
     private var bannerClearJob: Job? = null
     private var isProcessingAction = false
+    private var rollSequence = 0L
+
+    private fun nextRollId(): Long = ++rollSequence
 
     internal var diceRoller: () -> Int = { Random.nextInt(1, 7) }
 
@@ -452,6 +456,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         _setupConfig.value = SetupConfig(playerCount, difficulty, humanColor)
         _matchUiState.value = MatchUiState(
             gameState = newGame,
+            rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
             eventBanner = "Match Started!"
         )
@@ -476,6 +481,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val newGame = LudoRulesEngine.createLocalMultiplayerGame(playerSpecs)
         _matchUiState.value = MatchUiState(
             gameState = newGame,
+            rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
             eventBanner = "Pass & Play Started!"
         )
@@ -500,6 +506,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
         _matchUiState.value = MatchUiState(
             gameState = normalized,
+            rollId = _matchUiState.value.rollId,
             rollingFacePreview = normalized.diceValue,
             eventBanner = "Match Resumed!"
         )
@@ -713,9 +720,11 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         try {
             soundPlayer.playDiceRoll()
             val rolled = diceRoller().coerceIn(1, 6)
+            val rollId = nextRollId()
             _matchUiState.update {
                 it.copy(
                     isDiceRolling = true,
+                    rollId = rollId,
                     gameState = baseState.copy(turnPhase = TurnPhase.ROLLING_DICE)
                 )
             }

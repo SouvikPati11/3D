@@ -46,6 +46,7 @@ data class SnakesUiState(
     val gameState: SnakesGameState? = null,
     val animatedToken: SnakesAnimatedToken? = null,
     val isDiceRolling: Boolean = false,
+    val rollId: Long = 0L,
     val rollingFacePreview: Int = 6,
     val eventBanner: String? = null,
     val turnHistory: List<SnakesHistoryEntry> = emptyList()
@@ -70,6 +71,9 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     private var aiLoopJob: Job? = null
     private var bannerJob: Job? = null
     private var isProcessing = false
+    private var rollSequence = 0L
+
+    private fun nextRollId(): Long = ++rollSequence
 
     internal var diceRoller: () -> Int = { SnakesAndLaddersEngine.rollDice() }
 
@@ -85,6 +89,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         val newGame = SnakesAndLaddersEngine.createNewGame(playerSpecs)
         _uiState.value = SnakesUiState(
             gameState = newGame,
+            rollId = _uiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
             eventBanner = "Snakes & Ladders Started!"
         )
@@ -107,6 +112,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         lastPlayerSpecs = saved.players.map { it.color to it.name }
         _uiState.value = SnakesUiState(
             gameState = saved,
+            rollId = _uiState.value.rollId,
             rollingFacePreview = saved.diceValue,
             eventBanner = "Match Resumed!"
         )
@@ -250,9 +256,11 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         var committed = false
         try {
             soundPlayer.playDiceRoll()
+            val rollId = nextRollId()
             _uiState.update {
                 it.copy(
                     isDiceRolling = true,
+                    rollId = rollId,
                     gameState = preState.copy(turnPhase = SnakesTurnPhase.ROLLING_DICE)
                 )
             }
