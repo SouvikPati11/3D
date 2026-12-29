@@ -72,6 +72,7 @@ import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.PlayerColor
 import com.example.game.TurnPhase
+import com.example.ui.components.BoardHorizontalSide
 import com.example.ui.components.BoardVerticalSide
 import com.example.ui.components.ComputerLandscapeSidePane
 import com.example.ui.components.ComputerSideDiceSlot
@@ -81,6 +82,7 @@ import com.example.ui.components.LocalSideDiceSlot
 import com.example.ui.components.LudoBoardCanvas
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.palette
+import com.example.ui.components.resolveLudoCornerColors
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.MatchUiState
@@ -357,8 +359,9 @@ fun GameScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             if (gameState.isLocalMultiplayer) {
+                val localCorners = resolveLudoCornerColors(gameState, isLocalMultiplayer = true)
                 if (isLandscapeWide) {
-                    // Expanded Landscape Local Multiplayer: Left (Red Top-Left / Blue Bottom-Left) + Board + Right (Green Top-Right / Yellow Bottom-Right)
+                    // Expanded Landscape Local Multiplayer: Left (Green Top-Left / Red Bottom-Left) + Board + Right (Yellow Top-Right / Blue Bottom-Right)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -367,15 +370,16 @@ fun GameScreen(
                             .fillMaxWidth()
                     ) {
                         LocalLandscapeCornerPane(
-                            topColor = PlayerColor.RED,
-                            bottomColor = PlayerColor.BLUE,
+                            topColor = localCorners.topLeft,
+                            bottomColor = localCorners.bottomLeft,
+                            horizontalSide = BoardHorizontalSide.LEFT,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
                             onRollDice = onRollDice,
                             modifier = Modifier
                                 .weight(0.28f)
-                                .widthIn(min = 210.dp, max = 270.dp)
+                                .widthIn(min = 160.dp, max = 230.dp)
                                 .padding(vertical = 8.dp)
                         )
 
@@ -399,21 +403,22 @@ fun GameScreen(
                         }
 
                         LocalLandscapeCornerPane(
-                            topColor = PlayerColor.GREEN,
-                            bottomColor = PlayerColor.YELLOW,
+                            topColor = localCorners.topRight,
+                            bottomColor = localCorners.bottomRight,
+                            horizontalSide = BoardHorizontalSide.RIGHT,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
                             onRollDice = onRollDice,
                             modifier = Modifier
                                 .weight(0.28f)
-                                .widthIn(min = 210.dp, max = 270.dp)
+                                .widthIn(min = 160.dp, max = 230.dp)
                                 .padding(vertical = 8.dp)
                         )
                     }
                 } else {
                     // Portrait Local Multiplayer: 4 independent corner Dice Display Areas around the stationary board
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 102.dp
+                    val sideSlotHeight = if (isCompactHeight) 92.dp else 104.dp
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
 
                     LocalSideDiceSlot(
@@ -470,6 +475,7 @@ fun GameScreen(
                     (gameState.turnPhase == TurnPhase.AWAITING_ROLL ||
                         gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION)
 
+                val computerCorners = resolveLudoCornerColors(gameState, isLocalMultiplayer = false)
                 if (isLandscapeWide) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -479,15 +485,16 @@ fun GameScreen(
                             .fillMaxWidth()
                     ) {
                         ComputerLandscapeSidePane(
-                            topColor = PlayerColor.RED,
-                            bottomColor = PlayerColor.BLUE,
+                            topColor = computerCorners.topLeft,
+                            bottomColor = computerCorners.bottomLeft,
+                            horizontalSide = BoardHorizontalSide.LEFT,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
                             onRollDice = onRollDice,
                             modifier = Modifier
                                 .weight(0.28f)
-                                .widthIn(min = 210.dp, max = 270.dp)
+                                .widthIn(min = 160.dp, max = 230.dp)
                                 .padding(vertical = 8.dp)
                         )
 
@@ -511,20 +518,21 @@ fun GameScreen(
                         }
 
                         ComputerLandscapeSidePane(
-                            topColor = PlayerColor.GREEN,
-                            bottomColor = PlayerColor.YELLOW,
+                            topColor = computerCorners.topRight,
+                            bottomColor = computerCorners.bottomRight,
+                            horizontalSide = BoardHorizontalSide.RIGHT,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
                             onRollDice = onRollDice,
                             modifier = Modifier
                                 .weight(0.28f)
-                                .widthIn(min = 210.dp, max = 270.dp)
+                                .widthIn(min = 160.dp, max = 230.dp)
                                 .padding(vertical = 8.dp)
                         )
                     }
                 } else {
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 102.dp
+                    val sideSlotHeight = if (isCompactHeight) 92.dp else 104.dp
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
 
                     ComputerSideDiceSlot(

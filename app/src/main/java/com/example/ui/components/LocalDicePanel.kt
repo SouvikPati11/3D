@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,7 +37,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,33 +66,106 @@ data class BoardQuadrantPosition(
     val quadrantLabel: String
 )
 
+data class ResolvedBoardCorners(
+    val topLeft: PlayerColor? = null,
+    val topRight: PlayerColor? = null,
+    val bottomLeft: PlayerColor? = null,
+    val bottomRight: PlayerColor? = null
+) {
+    fun colorAt(vertical: BoardVerticalSide, horizontal: BoardHorizontalSide): PlayerColor? =
+        when (vertical) {
+            BoardVerticalSide.TOP -> if (horizontal == BoardHorizontalSide.LEFT) topLeft else topRight
+            BoardVerticalSide.BOTTOM -> if (horizontal == BoardHorizontalSide.LEFT) bottomLeft else bottomRight
+        }
+}
+
 /**
- * Maps each Ludo color to its assigned corner Dice Display Area around the board:
- * - Red: Top-Left
- * - Green: Top-Right
- * - Blue: Bottom-Left
- * - Yellow: Bottom-Right
+ * Maps each Ludo color to its board-consistent corner around the 15x15 Ludo board:
+ * - Red (default human "You"): Bottom-Left
+ * - Green: Top-Left
+ * - Yellow: Top-Right
+ * - Blue: Bottom-Right
  */
 fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
     PlayerColor.RED -> BoardQuadrantPosition(
+        verticalSide = BoardVerticalSide.BOTTOM,
+        horizontalSide = BoardHorizontalSide.LEFT,
+        quadrantLabel = "Bottom-Left"
+    )
+    PlayerColor.GREEN -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Top-Left"
     )
-    PlayerColor.GREEN -> BoardQuadrantPosition(
+    PlayerColor.YELLOW -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Top-Right"
     )
     PlayerColor.BLUE -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.BOTTOM,
-        horizontalSide = BoardHorizontalSide.LEFT,
-        quadrantLabel = "Bottom-Left"
-    )
-    PlayerColor.YELLOW -> BoardQuadrantPosition(
-        verticalSide = BoardVerticalSide.BOTTOM,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Bottom-Right"
+    )
+}
+
+private val CLOCKWISE_COLOR_ORDER = listOf(
+    PlayerColor.RED,
+    PlayerColor.GREEN,
+    PlayerColor.YELLOW,
+    PlayerColor.BLUE
+)
+
+/**
+ * Resolves the 4 independent corner Dice Display Areas around the board.
+ *
+ * - In Local Multiplayer: matches exact physical board corners (Red BL, Green TL, Yellow TR, Blue BR).
+ * - In Computer Ludo: ALWAYS anchors the real human player ("You") at Bottom-Left, and maps the
+ *   remaining opponents clockwise to Top-Left, Top-Right, and Bottom-Right (so when Human is Red,
+ *   all 4 corners match the physical board exactly).
+ */
+fun resolveLudoCornerColors(
+    gameState: LudoGameState,
+    isLocalMultiplayer: Boolean
+): ResolvedBoardCorners {
+    val present = gameState.players.map { it.color }.toSet()
+    if (isLocalMultiplayer) {
+        return ResolvedBoardCorners(
+            topLeft = PlayerColor.GREEN.takeIf { it in present },
+            topRight = PlayerColor.YELLOW.takeIf { it in present },
+            bottomLeft = PlayerColor.RED.takeIf { it in present },
+            bottomRight = PlayerColor.BLUE.takeIf { it in present }
+        )
+    }
+
+    val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
+        ?: return ResolvedBoardCorners()
+    val humanIdx = CLOCKWISE_COLOR_ORDER.indexOf(human.color).coerceAtLeast(0)
+
+    var topLeft: PlayerColor? = null
+    var topRight: PlayerColor? = null
+    var bottomRight: PlayerColor? = null
+
+    val opponents = gameState.players.filter { it.color != human.color }
+    if (opponents.size == 1) {
+        topRight = opponents.first().color
+    } else {
+        opponents.forEach { opponent ->
+            val oppIdx = CLOCKWISE_COLOR_ORDER.indexOf(opponent.color).coerceAtLeast(0)
+            val offset = (oppIdx - humanIdx + 4) % 4
+            when (offset) {
+                1 -> topLeft = opponent.color
+                2 -> topRight = opponent.color
+                3 -> bottomRight = opponent.color
+            }
+        }
+    }
+
+    return ResolvedBoardCorners(
+        topLeft = topLeft,
+        topRight = topRight,
+        bottomLeft = human.color,
+        bottomRight = bottomRight
     )
 }
 
@@ -100,8 +180,9 @@ fun LocalSideDiceSlot(
     compactMode: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val leftColor = if (slotSide == BoardVerticalSide.TOP) PlayerColor.RED else PlayerColor.BLUE
-    val rightColor = if (slotSide == BoardVerticalSide.TOP) PlayerColor.GREEN else PlayerColor.YELLOW
+    val corners = resolveLudoCornerColors(gameState, isLocalMultiplayer = true)
+    val leftColor = corners.colorAt(slotSide, BoardHorizontalSide.LEFT)
+    val rightColor = corners.colorAt(slotSide, BoardHorizontalSide.RIGHT)
     val slotTag = if (slotSide == BoardVerticalSide.TOP) "local_dice_slot_top" else "local_dice_slot_bottom"
 
     CornerDicePairRow(
@@ -122,8 +203,9 @@ fun LocalSideDiceSlot(
 
 @Composable
 fun LocalLandscapeCornerPane(
-    topColor: PlayerColor,
-    bottomColor: PlayerColor,
+    topColor: PlayerColor?,
+    bottomColor: PlayerColor?,
+    horizontalSide: BoardHorizontalSide,
     gameState: LudoGameState,
     uiState: MatchUiState,
     canHumanRoll: Boolean,
@@ -131,55 +213,60 @@ fun LocalLandscapeCornerPane(
     modifier: Modifier = Modifier
 ) {
     val activePlayer = gameState.currentPlayer
-    val topPlayer = gameState.players.firstOrNull { it.color == topColor }
-    val bottomPlayer = gameState.players.firstOrNull { it.color == bottomColor }
+    val topPlayer = topColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
+    val bottomPlayer = bottomColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
 
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End,
         modifier = modifier.fillMaxHeight()
     ) {
         Box(
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopStart else Alignment.TopEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("local_dice_corner_${topColor.name.lowercase()}")
+                .let {
+                    if (topColor != null) it.testTag("local_dice_corner_${topColor.name.lowercase()}") else it
+                }
         ) {
             if (topPlayer != null) {
-                val isActive = activePlayer.color == topColor
+                val isActive = activePlayer.color == topPlayer.color
                 CornerDiceDisplayCard(
                     player = topPlayer,
                     isActive = isActive,
                     isLocalMultiplayer = true,
-                    horizontalSide = topColor.boardQuadrant().horizontalSide,
+                    horizontalSide = horizontalSide,
                     gameState = gameState,
                     uiState = uiState,
                     canRoll = canHumanRoll && isActive,
                     onRollDice = onRollDice,
                     compactMode = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
                 )
             }
         }
 
         Box(
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomStart else Alignment.BottomEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("local_dice_corner_${bottomColor.name.lowercase()}")
+                .let {
+                    if (bottomColor != null) it.testTag("local_dice_corner_${bottomColor.name.lowercase()}") else it
+                }
         ) {
             if (bottomPlayer != null) {
-                val isActive = activePlayer.color == bottomColor
+                val isActive = activePlayer.color == bottomPlayer.color
                 CornerDiceDisplayCard(
                     player = bottomPlayer,
                     isActive = isActive,
                     isLocalMultiplayer = true,
-                    horizontalSide = bottomColor.boardQuadrant().horizontalSide,
+                    horizontalSide = horizontalSide,
                     gameState = gameState,
                     uiState = uiState,
                     canRoll = canHumanRoll && isActive,
                     onRollDice = onRollDice,
                     compactMode = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
                 )
             }
         }
@@ -187,15 +274,15 @@ fun LocalLandscapeCornerPane(
 }
 
 /**
- * Shared corner pair row that anchors two independent Dice Display Areas at opposite
- * corners of the board (Top-Left/Top-Right or Bottom-Left/Bottom-Right) with open
- * space between them so players never appear grouped together in a single row.
+ * Shared corner pair row that anchors two independent compact Dice Display Areas at opposite
+ * corners of the board (Top-Left/Top-Right or Bottom-Left/Bottom-Right) with open space
+ * between them so players never appear grouped together in a single row.
  */
 @Composable
 internal fun CornerDicePairRow(
     slotSide: BoardVerticalSide,
-    leftColor: PlayerColor,
-    rightColor: PlayerColor,
+    leftColor: PlayerColor?,
+    rightColor: PlayerColor?,
     gameState: LudoGameState,
     uiState: MatchUiState,
     canHumanRoll: Boolean,
@@ -207,8 +294,8 @@ internal fun CornerDicePairRow(
     modifier: Modifier = Modifier
 ) {
     val activePlayer = gameState.currentPlayer
-    val leftPlayer = gameState.players.firstOrNull { it.color == leftColor }
-    val rightPlayer = gameState.players.firstOrNull { it.color == rightColor }
+    val leftPlayer = leftColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
+    val rightPlayer = rightColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
 
     val leftCornerTag = if (slotSide == BoardVerticalSide.TOP) "corner_slot_top_left" else "corner_slot_bottom_left"
     val rightCornerTag = if (slotSide == BoardVerticalSide.TOP) "corner_slot_top_right" else "corner_slot_bottom_right"
@@ -217,11 +304,11 @@ internal fun CornerDicePairRow(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .height(slotHeight)
+            .defaultMinSize(minHeight = slotHeight)
             .testTag(rowTag)
     ) {
-        val cornerMaxWidth = (maxWidth * 0.45f).coerceIn(132.dp, 188.dp)
-        val useCompactCard = compactMode || maxWidth < 390.dp
+        val cornerMaxWidth = (maxWidth * 0.48f).coerceIn(144.dp, 196.dp)
+        val useCompactCard = compactMode || maxWidth < 380.dp
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -231,8 +318,7 @@ internal fun CornerDicePairRow(
             Box(
                 contentAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.BottomStart else Alignment.TopStart,
                 modifier = Modifier
-                    .widthIn(min = 128.dp, max = cornerMaxWidth)
-                    .fillMaxHeight()
+                    .widthIn(min = 112.dp, max = cornerMaxWidth)
                     .testTag(leftCornerTag)
             ) {
                 if (leftPlayer != null) {
@@ -247,7 +333,7 @@ internal fun CornerDicePairRow(
                         canRoll = canHumanRoll && isActive,
                         onRollDice = onRollDice,
                         compactMode = useCompactCard,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.wrapContentWidth(Alignment.Start)
                     )
                 }
             }
@@ -255,8 +341,7 @@ internal fun CornerDicePairRow(
             Box(
                 contentAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.BottomEnd else Alignment.TopEnd,
                 modifier = Modifier
-                    .widthIn(min = 128.dp, max = cornerMaxWidth)
-                    .fillMaxHeight()
+                    .widthIn(min = 112.dp, max = cornerMaxWidth)
                     .testTag(rightCornerTag)
             ) {
                 if (rightPlayer != null) {
@@ -271,7 +356,7 @@ internal fun CornerDicePairRow(
                         canRoll = canHumanRoll && isActive,
                         onRollDice = onRollDice,
                         compactMode = useCompactCard,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.wrapContentWidth(Alignment.End)
                     )
                 }
             }
@@ -280,14 +365,12 @@ internal fun CornerDicePairRow(
 }
 
 /**
- * Independent corner Dice Display Area used for all 4 Ludo corners:
- * - Red: Top-Left
- * - Green: Top-Right
- * - Blue: Bottom-Left
- * - Yellow: Bottom-Right
+ * Independent, compact, high-depth corner Dice Display Area used around the Ludo board:
+ * - Human ("You") anchored at Bottom-Left in Computer Ludo (and Red at Bottom-Left in Local).
+ * - Remaining players anchored cleanly at Top-Left, Top-Right, and Bottom-Right.
  *
- * Preserves continuous one-direction Dice3DView spin, final-face locking,
- * conditional Yellow3DTurnArrow indicator, and accessible 48.dp touch targets.
+ * Features larger prominent 3D dice, layered gradient depth, subtle active-turn glow halo,
+ * beveled border, animated Yellow3DTurnArrow indicator, and accessible 48.dp touch targets.
  */
 @Composable
 fun CornerDiceDisplayCard(
@@ -305,18 +388,25 @@ fun CornerDiceDisplayCard(
     val themeColors = LudoTheme.colors
     val palette = player.color.palette()
     val uiAccent = palette.uiAccent(themeColors.isDark)
+    val showRollControl = isLocalMultiplayer || player.isHuman
 
-    val containerColor by animateColorAsState(
-        targetValue = if (isActive) {
-            palette.selectedTint(themeColors.isDark)
-        } else {
-            themeColors.cardSurface.copy(alpha = 0.90f)
-        },
-        animationSpec = tween(220),
-        label = "corner_dice_card_bg"
-    )
+    val targetTopBg = if (isActive) {
+        palette.selectedTint(themeColors.isDark)
+    } else if (themeColors.isDark) {
+        themeColors.cardElevated
+    } else {
+        Color.White
+    }
+    val targetBottomBg = if (isActive) {
+        palette.base.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f)
+    } else {
+        themeColors.cardSurface
+    }
+
+    val topBg by animateColorAsState(targetTopBg, tween(220), label = "corner_dice_top_bg")
+    val bottomBg by animateColorAsState(targetBottomBg, tween(220), label = "corner_dice_bottom_bg")
     val borderColor by animateColorAsState(
-        targetValue = if (isActive) uiAccent else themeColors.cardBorder,
+        targetValue = if (isActive) uiAccent else palette.base.copy(alpha = if (themeColors.isDark) 0.42f else 0.30f),
         animationSpec = tween(220),
         label = "corner_dice_card_border"
     )
@@ -328,8 +418,13 @@ fun CornerDiceDisplayCard(
         else -> uiState.playerDiceValues[player.color] ?: gameState.diceValue
     }
 
-    val diceSize = if (compactMode) 44.dp else 50.dp
-    val arrowSize = if (compactMode) 18.dp else 22.dp
+    val diceSize = when {
+        showRollControl && compactMode -> 48.dp
+        showRollControl -> 54.dp
+        compactMode -> 46.dp
+        else -> 52.dp
+    }
+    val arrowSize = if (compactMode) 19.dp else 23.dp
     val activePanelTag = if (isLocalMultiplayer) "local_active_dice_panel" else "computer_active_dice_panel"
 
     val diceTag = if (isLocalMultiplayer) {
@@ -362,48 +457,71 @@ fun CornerDiceDisplayCard(
         else -> "Playing..."
     }
 
-    val showRollControl = isLocalMultiplayer || player.isHuman
+    val cardShape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
             .alpha(if (isActive || !player.hasWon) 1f else 0.72f)
+            .drawBehind {
+                if (isActive) {
+                    val glowPad = 4.dp.toPx()
+                    drawRoundRect(
+                        color = uiAccent.copy(alpha = 0.24f),
+                        topLeft = Offset(-glowPad, -glowPad),
+                        size = Size(size.width + glowPad * 2f, size.height + glowPad * 2f),
+                        cornerRadius = CornerRadius(22.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = GoldAccent.copy(alpha = 0.34f),
+                        topLeft = Offset(-glowPad * 0.45f, -glowPad * 0.45f),
+                        size = Size(size.width + glowPad * 0.9f, size.height + glowPad * 0.9f),
+                        cornerRadius = CornerRadius(20.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
             .testTag("dice_area_${player.color.name.lowercase()}")
     ) {
         Card(
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 6.dp else 2.dp),
-            border = BorderStroke(if (isActive) 2.2.dp else 1.dp, borderColor),
-            colors = CardDefaults.cardColors(containerColor = containerColor),
+            shape = cardShape,
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 8.dp else 4.dp),
+            border = BorderStroke(if (isActive) 2.2.dp else 1.25.dp, borderColor),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             modifier = Modifier
-                .fillMaxWidth()
                 .let { if (isActive) it.testTag(activePanelTag) else it }
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = if (compactMode) 7.dp else 9.dp, vertical = if (compactMode) 5.dp else 7.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(topBg, bottomBg)
+                        )
+                    )
+                    .padding(horizontal = if (compactMode) 7.dp else 9.dp, vertical = if (compactMode) 5.dp else 6.dp)
             ) {
-                // Header: Player color dot + concise label (no Bot labels)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
+                        Alignment.Start
+                    } else {
+                        Alignment.End
+                    }
                 ) {
+                    // Compact player identity header + inline status pill when needed (no Bot labels)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(if (player.isHuman && !isLocalMultiplayer) 15.dp else 11.dp)
+                                .size(if (player.isHuman && !isLocalMultiplayer) 16.dp else 11.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.radialGradient(
                                         colors = listOf(palette.light, palette.base, palette.dark)
                                     )
                                 )
-                                .border(1.dp, palette.dark.copy(alpha = 0.65f), CircleShape)
+                                .border(1.dp, palette.dark.copy(alpha = 0.72f), CircleShape)
                                 .let { if (isActive) it.testTag("active_panel_color_indicator") else it }
                         ) {
                             if (player.isHuman && !isLocalMultiplayer) {
@@ -415,7 +533,6 @@ fun CornerDiceDisplayCard(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = headerLabel,
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -426,93 +543,86 @@ fun CornerDiceDisplayCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = if (isActive) Modifier.testTag("active_panel_color_turn_label") else Modifier
                         )
+                        if (showRollControl && (!canRoll || (isActive && gameState.consecutiveSixes > 0))) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium
+                                ),
+                                color = if (player.hasWon) GoldAccent else if (isActive) uiAccent else themeColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = if (isActive) Modifier.testTag("active_panel_turn_title") else Modifier
+                            )
+                        }
                     }
 
-                    if (showRollControl && (!canRoll || (isActive && gameState.consecutiveSixes > 0))) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (player.hasWon) GoldAccent else if (isActive) uiAccent else themeColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = if (isActive) Modifier.testTag("active_panel_turn_title") else Modifier
-                        )
-                    }
-                }
+                    Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
 
-                Spacer(modifier = Modifier.height(if (compactMode) 4.dp else 5.dp))
+                    // Snug Dice + Arrow + Roll/Status row (zero wasted middle gap)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (horizontalSide == BoardHorizontalSide.LEFT) {
+                            DiceWithOptionalArrow(
+                                displayedFace = displayedFace,
+                                isThisDiceRolling = isThisDiceRolling,
+                                canRoll = canRoll,
+                                color = player.color,
+                                onRollDice = onRollDice,
+                                diceSize = diceSize,
+                                diceTag = diceTag,
+                                rollId = if (isActive) uiState.rollId else 0L,
+                                isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
+                                lockedFinalFace = if (isActive) uiState.activeRollResult else null,
+                                arrowOnRight = true,
+                                arrowSize = arrowSize
+                            )
 
-                // Body: Dice + conditional yellow 3D turn arrow + Roll trigger (mirrored per side)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (horizontalSide == BoardHorizontalSide.LEFT) {
-                        DiceWithOptionalArrow(
-                            displayedFace = displayedFace,
-                            isThisDiceRolling = isThisDiceRolling,
-                            canRoll = canRoll,
-                            color = player.color,
-                            onRollDice = onRollDice,
-                            diceSize = diceSize,
-                            diceTag = diceTag,
-                            rollId = if (isActive) uiState.rollId else 0L,
-                            isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
-                            lockedFinalFace = if (isActive) uiState.activeRollResult else null,
-                            arrowOnRight = true,
-                            arrowSize = arrowSize
-                        )
+                            CornerActionOrStatus(
+                                showRollControl = showRollControl,
+                                canRoll = canRoll,
+                                isActive = isActive,
+                                palette = palette,
+                                uiAccent = uiAccent,
+                                statusText = statusText,
+                                hasWon = player.hasWon,
+                                onRollDice = onRollDice,
+                                rollButtonTag = rollButtonTag,
+                                compactMode = compactMode,
+                                isBonus = isActive && gameState.consecutiveSixes > 0
+                            )
+                        } else {
+                            CornerActionOrStatus(
+                                showRollControl = showRollControl,
+                                canRoll = canRoll,
+                                isActive = isActive,
+                                palette = palette,
+                                uiAccent = uiAccent,
+                                statusText = statusText,
+                                hasWon = player.hasWon,
+                                onRollDice = onRollDice,
+                                rollButtonTag = rollButtonTag,
+                                compactMode = compactMode,
+                                isBonus = isActive && gameState.consecutiveSixes > 0
+                            )
 
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        CornerActionOrStatus(
-                            showRollControl = showRollControl,
-                            canRoll = canRoll,
-                            isActive = isActive,
-                            palette = palette,
-                            uiAccent = uiAccent,
-                            statusText = statusText,
-                            hasWon = player.hasWon,
-                            onRollDice = onRollDice,
-                            rollButtonTag = rollButtonTag,
-                            compactMode = compactMode,
-                            modifier = Modifier.weight(1f)
-                        )
-                    } else {
-                        CornerActionOrStatus(
-                            showRollControl = showRollControl,
-                            canRoll = canRoll,
-                            isActive = isActive,
-                            palette = palette,
-                            uiAccent = uiAccent,
-                            statusText = statusText,
-                            hasWon = player.hasWon,
-                            onRollDice = onRollDice,
-                            rollButtonTag = rollButtonTag,
-                            compactMode = compactMode,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        DiceWithOptionalArrow(
-                            displayedFace = displayedFace,
-                            isThisDiceRolling = isThisDiceRolling,
-                            canRoll = canRoll,
-                            color = player.color,
-                            onRollDice = onRollDice,
-                            diceSize = diceSize,
-                            diceTag = diceTag,
-                            rollId = if (isActive) uiState.rollId else 0L,
-                            isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
-                            lockedFinalFace = if (isActive) uiState.activeRollResult else null,
-                            arrowOnRight = false,
-                            arrowSize = arrowSize
-                        )
+                            DiceWithOptionalArrow(
+                                displayedFace = displayedFace,
+                                isThisDiceRolling = isThisDiceRolling,
+                                canRoll = canRoll,
+                                color = player.color,
+                                onRollDice = onRollDice,
+                                diceSize = diceSize,
+                                diceTag = diceTag,
+                                rollId = if (isActive) uiState.rollId else 0L,
+                                isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
+                                lockedFinalFace = if (isActive) uiState.activeRollResult else null,
+                                arrowOnRight = false,
+                                arrowSize = arrowSize
+                            )
+                        }
                     }
                 }
             }
@@ -575,58 +685,70 @@ private fun CornerActionOrStatus(
     canRoll: Boolean,
     isActive: Boolean,
     palette: PlayerPalette,
-    uiAccent: androidx.compose.ui.graphics.Color,
+    uiAccent: Color,
     statusText: String,
     hasWon: Boolean,
     onRollDice: () -> Unit,
     rollButtonTag: String,
     compactMode: Boolean,
-    modifier: Modifier = Modifier
+    isBonus: Boolean
 ) {
     val themeColors = LudoTheme.colors
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-    ) {
-        if (showRollControl) {
-            LudoGameButton(
-                onClick = { if (canRoll) onRollDice() },
-                enabled = canRoll,
-                containerColor = palette.base,
-                contentColor = palette.onBase,
-                borderColor = palette.dark.copy(alpha = 0.8f),
-                minHeight = 48.dp,
-                contentPadding = PaddingValues(horizontal = if (compactMode) 6.dp else 10.dp, vertical = 6.dp),
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .testTag(rollButtonTag)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Casino,
-                    contentDescription = "Roll dice",
-                    modifier = Modifier.size(16.dp)
-                )
-                if (!compactMode) {
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "Roll",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1
-                    )
-                }
-            }
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    if (showRollControl) {
+        LudoGameButton(
+            onClick = { if (canRoll) onRollDice() },
+            enabled = canRoll,
+            containerColor = palette.base,
+            contentColor = palette.onBase,
+            borderColor = palette.dark.copy(alpha = 0.85f),
+            minHeight = 48.dp,
+            contentPadding = PaddingValues(
+                horizontal = if (compactMode) 6.dp else 10.dp,
+                vertical = 6.dp
+            ),
+            modifier = Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag(rollButtonTag)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Casino,
+                contentDescription = "Roll dice",
+                modifier = Modifier.size(16.dp)
+            )
+            if (!compactMode) {
+                Spacer(modifier = Modifier.width(3.dp))
                 Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium
-                    ),
-                    color = if (hasWon) GoldAccent else if (isActive) uiAccent else themeColors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "Roll",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1
                 )
             }
+        }
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (isActive) uiAccent.copy(alpha = if (themeColors.isDark) 0.22f else 0.12f)
+                    else themeColors.cardSurface.copy(alpha = 0.65f)
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (isActive) uiAccent.copy(alpha = 0.55f) else themeColors.cardBorder.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .padding(horizontal = 7.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold
+                ),
+                color = if (hasWon) GoldAccent else if (isActive) uiAccent else themeColors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

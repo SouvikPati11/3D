@@ -396,11 +396,19 @@ fun SnakesBoardCanvas(
                 color = player.color,
                 isActive = idx == gameState.currentPlayerIndex,
                 isSelectable = isHumanDecisionActive && idx == gameState.currentPlayerIndex && player.isHuman,
-                pulseProgress = pulseWaveState?.value ?: 0f
+                pulseProgress = pulseWaveState?.value ?: 0f,
+                hopElevation = anim?.hopElevation ?: 0f
             )
         }
     }
 }
+
+private fun boostSnakesTokenTone(color: Color, lift: Float): Color = Color(
+    red = (color.red + (1f - color.red) * lift).coerceIn(0f, 1f),
+    green = (color.green + (1f - color.green) * lift).coerceIn(0f, 1f),
+    blue = (color.blue + (1f - color.blue) * lift).coerceIn(0f, 1f),
+    alpha = 1f
+)
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnakesToken(
     center: Offset,
@@ -408,51 +416,152 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnakesToken(
     color: PlayerColor,
     isActive: Boolean,
     isSelectable: Boolean = false,
-    pulseProgress: Float = 0f
+    pulseProgress: Float = 0f,
+    hopElevation: Float = 0f
 ) {
     val palette = color.palette()
+    val r = radius
+    val hop = hopElevation.coerceIn(0f, 1.3f)
 
+    // Pulsing selectable golden halo (preserved for 3s human decision window)
     if (isSelectable) {
         drawCircle(
-            color = GoldAccent.copy(alpha = 0.92f - 0.34f * pulseProgress),
-            radius = radius * (1.42f + 0.42f * pulseProgress),
+            color = GoldAccent.copy(alpha = 0.96f - 0.30f * pulseProgress),
+            radius = r * (1.42f + 0.42f * pulseProgress),
             center = center,
-            style = Stroke(width = radius * 0.28f)
+            style = Stroke(width = r * 0.28f)
         )
-    }
-    if (isActive) {
         drawCircle(
-            color = GoldAccent.copy(alpha = if (isSelectable) 0.62f else 0.50f),
-            radius = radius * 1.38f,
+            color = Color.White.copy(alpha = 0.52f),
+            radius = r * 1.28f,
+            center = center
+        )
+    } else if (isActive) {
+        drawCircle(
+            color = GoldAccent.copy(alpha = 0.58f),
+            radius = r * 1.36f,
             center = center
         )
     }
 
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.34f),
-        radius = radius * 1.04f,
-        center = Offset(center.x + radius * 0.08f, center.y + radius * 0.16f)
+    // Soft two-layer grounded cast shadow that responds naturally to hop elevation
+    val shadowOffsetY = r * (0.30f + hop * 0.52f)
+    val outerShadowW = r * (2.28f - hop * 0.22f)
+    val outerShadowH = r * (1.80f - hop * 0.18f)
+    drawOval(
+        color = Color.Black.copy(alpha = (0.24f - hop * 0.06f).coerceAtLeast(0.07f)),
+        topLeft = Offset(center.x - outerShadowW / 2f + r * 0.08f, center.y - outerShadowH / 2f + shadowOffsetY),
+        size = Size(outerShadowW, outerShadowH)
+    )
+    val coreShadowW = r * (1.90f - hop * 0.26f)
+    val coreShadowH = r * (1.44f - hop * 0.22f)
+    drawOval(
+        color = Color.Black.copy(alpha = (0.42f - hop * 0.12f).coerceAtLeast(0.12f)),
+        topLeft = Offset(center.x - coreShadowW / 2f + r * 0.05f, center.y - coreShadowH / 2f + shadowOffsetY * 0.88f),
+        size = Size(coreShadowW, coreShadowH)
     )
 
+    // Crisp dark outer contour rim & bright pearl-ivory pedestal base
+    val baseCenter = Offset(center.x, center.y + r * 0.10f)
     drawCircle(
-        color = Color.White,
-        radius = radius,
-        center = center
+        color = Color(0xFF0B1220).copy(alpha = 0.86f),
+        radius = r * 1.09f,
+        center = baseCenter
     )
+    drawCircle(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3EFE2), Color(0xFFDCD3BE)),
+            startY = baseCenter.y - r * 1.00f,
+            endY = baseCenter.y + r * 1.00f
+        ),
+        radius = r * 1.01f,
+        center = baseCenter
+    )
+    drawCircle(
+        color = palette.dark,
+        radius = r * 0.93f,
+        center = Offset(center.x, center.y + r * 0.07f)
+    )
+
+    // Elevated glossy dome body with brightened high-contrast radial gradient
+    val domeCenter = Offset(center.x, center.y - r * 0.06f)
+    val specularTop = boostSnakesTokenTone(palette.light, 0.50f)
+    val vibrantMid = boostSnakesTokenTone(palette.base, 0.16f)
+    val deepRim = palette.dark
 
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(palette.light, palette.base, palette.dark),
-            center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
-            radius = radius * 1.15f
+            colors = listOf(specularTop, vibrantMid, palette.base, deepRim),
+            center = Offset(domeCenter.x - r * 0.31f, domeCenter.y - r * 0.31f),
+            radius = r * 1.46f
         ),
-        radius = radius * 0.84f,
-        center = center
+        radius = r * 0.90f,
+        center = domeCenter
+    )
+    drawCircle(
+        color = Color(0xFF0B1220).copy(alpha = 0.46f),
+        radius = r * 0.90f,
+        center = domeCenter,
+        style = Stroke(width = r * 0.075f)
     )
 
+    // Lower-right bounce rim light for richer 3D curvature
     drawCircle(
-        color = Color.White.copy(alpha = 0.72f),
-        radius = radius * 0.24f,
-        center = Offset(center.x - radius * 0.24f, center.y - radius * 0.26f)
+        color = boostSnakesTokenTone(palette.light, 0.34f).copy(alpha = 0.40f),
+        radius = r * 0.79f,
+        center = Offset(domeCenter.x + r * 0.04f, domeCenter.y + r * 0.05f),
+        style = Stroke(width = r * 0.055f)
+    )
+
+    // Sculpted recessed collar groove & ivory ring
+    drawCircle(
+        color = deepRim.copy(alpha = 0.65f),
+        radius = r * 0.64f,
+        center = Offset(domeCenter.x, domeCenter.y + r * 0.03f),
+        style = Stroke(width = r * 0.11f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.98f),
+        radius = r * 0.56f,
+        center = domeCenter,
+        style = Stroke(width = r * 0.135f)
+    )
+
+    // Raised jewel crown button
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(specularTop, vibrantMid, deepRim),
+            center = Offset(domeCenter.x - r * 0.13f, domeCenter.y - r * 0.13f),
+            radius = r * 0.48f
+        ),
+        radius = r * 0.38f,
+        center = domeCenter
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.64f),
+        radius = r * 0.38f,
+        center = domeCenter,
+        style = Stroke(width = r * 0.05f)
+    )
+
+    // Glossy specular crescent & dual shine reflections
+    drawArc(
+        color = Color.White.copy(alpha = 0.78f),
+        startAngle = 200f,
+        sweepAngle = 72f,
+        useCenter = false,
+        topLeft = Offset(domeCenter.x - r * 0.72f, domeCenter.y - r * 0.72f),
+        size = Size(r * 1.44f, r * 1.44f),
+        style = Stroke(width = r * 0.09f, cap = StrokeCap.Round)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.98f),
+        radius = r * 0.19f,
+        center = Offset(domeCenter.x - r * 0.27f, domeCenter.y - r * 0.29f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.88f),
+        radius = r * 0.085f,
+        center = Offset(domeCenter.x - r * 0.09f, domeCenter.y - r * 0.13f)
     )
 }

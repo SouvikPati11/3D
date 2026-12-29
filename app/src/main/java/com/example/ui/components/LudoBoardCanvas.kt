@@ -908,6 +908,13 @@ private fun DrawScope.drawCenterHomeArea(
     )
 }
 
+private fun boostTokenTone(color: Color, lift: Float): Color = Color(
+    red = (color.red + (1f - color.red) * lift).coerceIn(0f, 1f),
+    green = (color.green + (1f - color.green) * lift).coerceIn(0f, 1f),
+    blue = (color.blue + (1f - color.blue) * lift).coerceIn(0f, 1f),
+    alpha = 1f
+)
+
 private fun DrawScope.draw3dToken(
     rendered: RenderedToken,
     pulseProgress: Float
@@ -918,126 +925,141 @@ private fun DrawScope.draw3dToken(
 
     // Selectable pulsing golden halo
     if (rendered.isSelectable) {
-        val haloRadius = r * (1.34f + 0.36f * pulseProgress)
+        val haloRadius = r * (1.36f + 0.36f * pulseProgress)
         drawCircle(
-            color = GoldAccent.copy(alpha = 0.96f - 0.34f * pulseProgress),
+            color = GoldAccent.copy(alpha = 0.96f - 0.30f * pulseProgress),
             radius = haloRadius,
             center = c,
-            style = Stroke(width = r * 0.27f)
+            style = Stroke(width = r * 0.28f)
         )
         drawCircle(
-            color = Color.White.copy(alpha = 0.48f),
+            color = Color.White.copy(alpha = 0.56f),
             radius = r * 1.24f,
             center = c
         )
     }
 
     // Soft two-layer grounded cast shadow (shifts & shrinks slightly during hop)
-    val shadowOffsetY = r * (0.30f + rendered.hopElevation * 0.50f)
-    val outerShadowW = r * (2.22f - rendered.hopElevation * 0.24f)
-    val outerShadowH = r * (1.76f - rendered.hopElevation * 0.20f)
+    val shadowOffsetY = r * (0.31f + rendered.hopElevation * 0.52f)
+    val outerShadowW = r * (2.30f - rendered.hopElevation * 0.24f)
+    val outerShadowH = r * (1.82f - rendered.hopElevation * 0.20f)
     drawOval(
-        color = Color.Black.copy(alpha = (0.20f - rendered.hopElevation * 0.06f).coerceAtLeast(0.06f)),
+        color = Color.Black.copy(alpha = (0.24f - rendered.hopElevation * 0.06f).coerceAtLeast(0.07f)),
         topLeft = Offset(c.x - outerShadowW / 2f + r * 0.08f, c.y - outerShadowH / 2f + shadowOffsetY),
         size = Size(outerShadowW, outerShadowH)
     )
-    val coreShadowW = r * (1.88f - rendered.hopElevation * 0.28f)
-    val coreShadowH = r * (1.42f - rendered.hopElevation * 0.24f)
+    val coreShadowW = r * (1.92f - rendered.hopElevation * 0.28f)
+    val coreShadowH = r * (1.46f - rendered.hopElevation * 0.24f)
     drawOval(
-        color = Color.Black.copy(alpha = (0.36f - rendered.hopElevation * 0.12f).coerceAtLeast(0.10f)),
+        color = Color.Black.copy(alpha = (0.42f - rendered.hopElevation * 0.12f).coerceAtLeast(0.12f)),
         topLeft = Offset(c.x - coreShadowW / 2f + r * 0.05f, c.y - coreShadowH / 2f + shadowOffsetY * 0.88f),
         size = Size(coreShadowW, coreShadowH)
     )
 
-    // 3D Pawn pedestal base with crisp dark outer contrast rim & bright ivory ledge
+    // 3D Pawn pedestal base with crisp dark outer contrast rim & luminous ivory ledge
     val baseCenter = Offset(c.x, c.y + r * 0.11f)
     drawCircle(
-        color = Color(0xFF101827).copy(alpha = 0.72f),
-        radius = r * 1.07f,
+        color = Color(0xFF0B1220).copy(alpha = 0.86f),
+        radius = r * 1.09f,
         center = baseCenter
     )
     drawCircle(
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFFFFFFF), Color(0xFFE6DEC9)),
-            startY = baseCenter.y - r * 0.98f,
-            endY = baseCenter.y + r * 0.98f
+            colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3EFE2), Color(0xFFDCD3BE)),
+            startY = baseCenter.y - r * 1.00f,
+            endY = baseCenter.y + r * 1.00f
         ),
-        radius = r * 0.99f,
+        radius = r * 1.01f,
         center = baseCenter
     )
     drawCircle(
         color = palette.dark,
-        radius = r * 0.92f,
+        radius = r * 0.93f,
         center = Offset(c.x, c.y + r * 0.08f)
     )
 
-    // Elevated glossy dome body (shifted slightly upward for convincing 3D pawn height)
+    // Elevated glossy jewel dome body (brighter saturation & higher contrast)
     val domeCenter = Offset(c.x, c.y - r * 0.06f)
-    val brighterTop = Color(
-        red = (palette.light.red * 0.72f + 0.28f).coerceIn(0f, 1f),
-        green = (palette.light.green * 0.72f + 0.28f).coerceIn(0f, 1f),
-        blue = (palette.light.blue * 0.72f + 0.28f).coerceIn(0f, 1f),
-        alpha = 1f
-    )
+    val specularTop = boostTokenTone(palette.light, 0.50f)
+    val vibrantMid = boostTokenTone(palette.base, 0.16f)
+    val deepRim = palette.dark
+
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(brighterTop, palette.base, palette.dark),
-            center = Offset(domeCenter.x - r * 0.30f, domeCenter.y - r * 0.30f),
-            radius = r * 1.48f
+            colors = listOf(specularTop, vibrantMid, palette.base, deepRim),
+            center = Offset(domeCenter.x - r * 0.31f, domeCenter.y - r * 0.31f),
+            radius = r * 1.46f
         ),
-        radius = r * 0.89f,
+        radius = r * 0.90f,
         center = domeCenter
     )
 
-    // Crisp outer rim stroke around dome for instant contrast on every board theme
+    // Crisp outer contour rim around dome for high visibility on every board theme
     drawCircle(
-        color = Color(0xFF101827).copy(alpha = 0.38f),
-        radius = r * 0.89f,
+        color = Color(0xFF0B1220).copy(alpha = 0.48f),
+        radius = r * 0.90f,
         center = domeCenter,
-        style = Stroke(width = r * 0.07f)
+        style = Stroke(width = r * 0.075f)
     )
 
-    // Sculpted recessed collar groove & metallic ivory ring
+    // Subtle bottom-right bounce rim light for richer 3D curvature
     drawCircle(
-        color = palette.dark.copy(alpha = 0.55f),
-        radius = r * 0.64f,
+        color = boostTokenTone(palette.light, 0.34f).copy(alpha = 0.40f),
+        radius = r * 0.79f,
+        center = Offset(domeCenter.x + r * 0.04f, domeCenter.y + r * 0.05f),
+        style = Stroke(width = r * 0.055f)
+    )
+
+    // Sculpted recessed collar groove & bright metallic ivory ring
+    drawCircle(
+        color = deepRim.copy(alpha = 0.65f),
+        radius = r * 0.65f,
         center = Offset(domeCenter.x, domeCenter.y + r * 0.03f),
-        style = Stroke(width = r * 0.10f)
+        style = Stroke(width = r * 0.11f)
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.96f),
+        color = Color.White.copy(alpha = 0.98f),
         radius = r * 0.57f,
         center = domeCenter,
-        style = Stroke(width = r * 0.13f)
+        style = Stroke(width = r * 0.135f)
     )
 
-    // Raised jewel crown button
+    // Raised luminous jewel crown button
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(brighterTop, palette.base, palette.dark),
-            center = Offset(domeCenter.x - r * 0.12f, domeCenter.y - r * 0.12f),
-            radius = r * 0.46f
+            colors = listOf(specularTop, vibrantMid, deepRim),
+            center = Offset(domeCenter.x - r * 0.13f, domeCenter.y - r * 0.13f),
+            radius = r * 0.48f
         ),
-        radius = r * 0.37f,
+        radius = r * 0.38f,
         center = domeCenter
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.48f),
-        radius = r * 0.37f,
+        color = Color.White.copy(alpha = 0.65f),
+        radius = r * 0.38f,
         center = domeCenter,
-        style = Stroke(width = r * 0.045f)
+        style = Stroke(width = r * 0.05f)
     )
 
-    // Primary and secondary specular shine highlights
-    drawCircle(
-        color = Color.White.copy(alpha = 0.96f),
-        radius = r * 0.18f,
-        center = Offset(domeCenter.x - r * 0.28f, domeCenter.y - r * 0.30f)
+    // Glossy specular crescent & dual shine highlights
+    drawArc(
+        color = Color.White.copy(alpha = 0.78f),
+        startAngle = 200f,
+        sweepAngle = 72f,
+        useCenter = false,
+        topLeft = Offset(domeCenter.x - r * 0.72f, domeCenter.y - r * 0.72f),
+        size = Size(r * 1.44f, r * 1.44f),
+        style = Stroke(width = r * 0.09f, cap = StrokeCap.Round)
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.82f),
-        radius = r * 0.08f,
-        center = Offset(domeCenter.x - r * 0.10f, domeCenter.y - r * 0.14f)
+        color = Color.White.copy(alpha = 0.98f),
+        radius = r * 0.19f,
+        center = Offset(domeCenter.x - r * 0.27f, domeCenter.y - r * 0.29f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.88f),
+        radius = r * 0.085f,
+        center = Offset(domeCenter.x - r * 0.09f, domeCenter.y - r * 0.13f)
     )
 }
 

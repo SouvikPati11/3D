@@ -84,13 +84,13 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         const val MOVE_DECISION_WINDOW_MS = 3000L
         const val DECISION_TICK_MS = 100L
-        const val WALK_STEPS_PER_SQUARE = 10
+        const val WALK_STEPS_PER_SQUARE = 16
         const val WALK_STEP_DELAY_MS = 30L
-        const val JUMP_ANTICIPATION_DELAY_MS = 240L
-        const val LADDER_STEPS = 20
-        const val LADDER_STEP_DELAY_MS = 30L
-        const val SNAKE_STEPS = 22
-        const val SNAKE_STEP_DELAY_MS = 30L
+        const val JUMP_ANTICIPATION_DELAY_MS = 400L
+        const val LADDER_STEPS = 32
+        const val LADDER_STEP_DELAY_MS = 32L
+        const val SNAKE_STEPS = 36
+        const val SNAKE_STEP_DELAY_MS = 32L
     }
 
     val dataStore = GameDataStore(application.applicationContext)
@@ -816,6 +816,11 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         return true
     }
 
+    private fun easeInOutSmooth(rawT: Float): Float {
+        val t = rawT.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
     private suspend fun animateSegment(
         color: PlayerColor,
         start: BoardPoint,
@@ -825,10 +830,11 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         stepDelayMs: Long
     ) {
         for (i in 1..steps) {
-            val t = i.toFloat() / steps.toFloat()
-            val x = start.x + (end.x - start.x) * t
-            val y = start.y + (end.y - start.y) * t
-            val arc = sin(t * Math.PI).toFloat() * arcMultiplier
+            val rawT = i.toFloat() / steps.toFloat()
+            val easedT = easeInOutSmooth(rawT)
+            val x = start.x + (end.x - start.x) * easedT
+            val y = start.y + (end.y - start.y) * easedT
+            val arc = sin(rawT * Math.PI).toFloat() * arcMultiplier
             _uiState.update {
                 it.copy(
                     animatedToken = SnakesAnimatedToken(
@@ -860,11 +866,12 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         val c2 = BoardPoint(start.x + dx * 0.70f - px * wave, start.y + dy * 0.70f - py * wave)
 
         for (i in 1..steps) {
-            val t = i.toFloat() / steps.toFloat()
+            val rawT = i.toFloat() / steps.toFloat()
+            val t = easeInOutSmooth(rawT)
             val u = 1f - t
             val x = u * u * u * start.x + 3f * u * u * t * c1.x + 3f * u * t * t * c2.x + t * t * t * end.x
             val y = u * u * u * start.y + 3f * u * u * t * c1.y + 3f * u * t * t * c2.y + t * t * t * end.y
-            val arc = sin(t * Math.PI).toFloat() * 0.35f
+            val arc = sin(rawT * Math.PI).toFloat() * 0.38f
             _uiState.update {
                 it.copy(
                     animatedToken = SnakesAnimatedToken(

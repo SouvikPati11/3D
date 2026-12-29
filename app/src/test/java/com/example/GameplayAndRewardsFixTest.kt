@@ -110,15 +110,15 @@ class GameplayAndRewardsFixTest {
         val yellowBounds = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
 
         // All 4 corner dice areas strictly surround the stationary board:
-        // Red Top-Left, Green Top-Right, Blue Bottom-Left, Yellow Bottom-Right
+        // Red (Human) Bottom-Left, Green Top-Left, Yellow Top-Right, Blue Bottom-Right
         assertTrue(topSlotBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
         assertTrue(bottomSlotBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Red must be Top-Left", redBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Green must be Top-Right", greenBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Blue must be Bottom-Left", blueBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Yellow must be Bottom-Right", yellowBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Red must be left of Green", redBounds.right < greenBounds.left)
-        assertTrue("Blue must be left of Yellow", blueBounds.right < yellowBounds.left)
+        assertTrue("Red (Human) must be Bottom-Left", redBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be Top-Left", greenBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Yellow must be Top-Right", yellowBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Blue must be Bottom-Right", blueBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be left of Yellow", greenBounds.right < yellowBounds.left)
+        assertTrue("Red must be left of Blue", redBounds.right < blueBounds.left)
 
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
         assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
@@ -138,7 +138,7 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("dice_button").assertHasNoClickAction()
         assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
 
-        // Return to Human Red (Top-Left) -> controls enable and arrow reappears
+        // Return to Human Red (Bottom-Left) -> controls enable and arrow reappears
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 0, turnPhase = TurnPhase.AWAITING_ROLL)
         }
@@ -274,11 +274,23 @@ class GameplayAndRewardsFixTest {
 
         val boardBounds = composeTestRule.onNodeWithTag("snakes_board_canvas").getBoundsInRoot()
         val humanBounds = composeTestRule.onNodeWithTag("snakes_human_dice_panel").getBoundsInRoot()
-        val botsRowBounds = composeTestRule.onNodeWithTag("snakes_computer_players_row").getBoundsInRoot()
+        val greenBounds = composeTestRule.onNodeWithTag("snakes_computer_area_green").getBoundsInRoot()
+        val yellowBounds = composeTestRule.onNodeWithTag("snakes_computer_area_yellow").getBoundsInRoot()
+        val blueBounds = composeTestRule.onNodeWithTag("snakes_computer_area_blue").getBoundsInRoot()
 
-        assertTrue("Human dice panel must be below Snakes board", humanBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Computer areas must be above Snakes board", botsRowBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
+        // 4 independent corner areas around the stationary board:
+        // Human (You) Bottom-Left, Green Top-Left, Yellow Top-Right, Blue Bottom-Right
+        assertTrue("Human dice panel must be Bottom-Left below Snakes board", humanBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be Top-Left above Snakes board", greenBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Yellow must be Top-Right above Snakes board", yellowBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Blue must be Bottom-Right below Snakes board", blueBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be left of Yellow", greenBounds.right < yellowBounds.left)
+        assertTrue("Human must be left of Blue", humanBounds.right < blueBounds.left)
 
+        composeTestRule.onNodeWithTag("snakes_corner_slot_top_left").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_corner_slot_top_right").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_corner_slot_bottom_left").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_corner_slot_bottom_right").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_green").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_yellow").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_blue").assertIsDisplayed()

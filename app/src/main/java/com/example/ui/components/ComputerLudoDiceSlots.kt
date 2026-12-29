@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SkipNext
@@ -43,8 +44,9 @@ fun ComputerSideDiceSlot(
     compactMode: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val leftColor = if (slotSide == BoardVerticalSide.TOP) PlayerColor.RED else PlayerColor.BLUE
-    val rightColor = if (slotSide == BoardVerticalSide.TOP) PlayerColor.GREEN else PlayerColor.YELLOW
+    val corners = resolveLudoCornerColors(gameState, isLocalMultiplayer = false)
+    val leftColor = corners.colorAt(slotSide, BoardHorizontalSide.LEFT)
+    val rightColor = corners.colorAt(slotSide, BoardHorizontalSide.RIGHT)
     val slotTag = if (slotSide == BoardVerticalSide.TOP) {
         "computer_dice_slot_top"
     } else {
@@ -69,8 +71,9 @@ fun ComputerSideDiceSlot(
 
 @Composable
 fun ComputerLandscapeSidePane(
-    topColor: PlayerColor,
-    bottomColor: PlayerColor,
+    topColor: PlayerColor?,
+    bottomColor: PlayerColor?,
+    horizontalSide: BoardHorizontalSide,
     gameState: LudoGameState,
     uiState: MatchUiState,
     canHumanRoll: Boolean,
@@ -78,55 +81,60 @@ fun ComputerLandscapeSidePane(
     modifier: Modifier = Modifier
 ) {
     val activePlayer = gameState.currentPlayer
-    val topPlayer = gameState.players.firstOrNull { it.color == topColor }
-    val bottomPlayer = gameState.players.firstOrNull { it.color == bottomColor }
+    val topPlayer = topColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
+    val bottomPlayer = bottomColor?.let { c -> gameState.players.firstOrNull { it.color == c } }
 
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End,
         modifier = modifier.fillMaxHeight()
     ) {
         Box(
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopStart else Alignment.TopEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("computer_landscape_player_${topColor.name.lowercase()}")
+                .let {
+                    if (topColor != null) it.testTag("computer_landscape_player_${topColor.name.lowercase()}") else it
+                }
         ) {
             if (topPlayer != null) {
-                val isActive = activePlayer.color == topColor
+                val isActive = activePlayer.color == topPlayer.color
                 CornerDiceDisplayCard(
                     player = topPlayer,
                     isActive = isActive,
                     isLocalMultiplayer = false,
-                    horizontalSide = topColor.boardQuadrant().horizontalSide,
+                    horizontalSide = horizontalSide,
                     gameState = gameState,
                     uiState = uiState,
                     canRoll = canHumanRoll && isActive && topPlayer.isHuman,
                     onRollDice = onRollDice,
                     compactMode = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
                 )
             }
         }
 
         Box(
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomStart else Alignment.BottomEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("computer_landscape_player_${bottomColor.name.lowercase()}")
+                .let {
+                    if (bottomColor != null) it.testTag("computer_landscape_player_${bottomColor.name.lowercase()}") else it
+                }
         ) {
             if (bottomPlayer != null) {
-                val isActive = activePlayer.color == bottomColor
+                val isActive = activePlayer.color == bottomPlayer.color
                 CornerDiceDisplayCard(
                     player = bottomPlayer,
                     isActive = isActive,
                     isLocalMultiplayer = false,
-                    horizontalSide = bottomColor.boardQuadrant().horizontalSide,
+                    horizontalSide = horizontalSide,
                     gameState = gameState,
                     uiState = uiState,
                     canRoll = canHumanRoll && isActive && bottomPlayer.isHuman,
                     onRollDice = onRollDice,
                     compactMode = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
                 )
             }
         }
