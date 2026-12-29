@@ -96,7 +96,8 @@ fun SnakesGameScreen(
     onToggleVibration: () -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onExitToHome: () -> Unit,
-    onMatchFinished: (winner: PlayerColor, winnerName: String, turns: Int, ladders: Int) -> Unit
+    onMatchFinished: (winner: PlayerColor, winnerName: String, turns: Int, ladders: Int) -> Unit,
+    onConfirmMove: () -> Unit = {}
 ) {
     val gameState = uiState.gameState ?: return
     val themeColors = LudoTheme.colors
@@ -129,6 +130,13 @@ fun SnakesGameScreen(
     val canHumanRoll = activePlayer.isHuman &&
         gameState.turnPhase == SnakesTurnPhase.AWAITING_ROLL &&
         !uiState.isDiceRolling &&
+        !uiState.isAwaitingMoveDecision &&
+        !gameState.isPaused &&
+        gameState.winner == null
+    val isHumanDecisionActive = activePlayer.isHuman &&
+        uiState.isAwaitingMoveDecision &&
+        uiState.isHumanDecisionActive &&
+        gameState.turnPhase == SnakesTurnPhase.AWAITING_MOVE_DECISION &&
         !gameState.isPaused &&
         gameState.winner == null
 
@@ -392,6 +400,8 @@ fun SnakesGameScreen(
                             SnakesBoardCanvas(
                                 gameState = gameState,
                                 animatedToken = uiState.animatedToken,
+                                isHumanDecisionActive = isHumanDecisionActive,
+                                onTokenSelect = onConfirmMove,
                                 modifier = Modifier.size(boardSide)
                             )
                         }
@@ -402,7 +412,8 @@ fun SnakesGameScreen(
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
                             compactMode = true,
-                            onRollDice = onRollDice
+                            onRollDice = onRollDice,
+                            onConfirmMove = onConfirmMove
                         )
                     }
 
@@ -445,6 +456,8 @@ fun SnakesGameScreen(
                     SnakesBoardCanvas(
                         gameState = gameState,
                         animatedToken = uiState.animatedToken,
+                        isHumanDecisionActive = isHumanDecisionActive,
+                        onTokenSelect = onConfirmMove,
                         modifier = Modifier.size(boardSide)
                     )
                 }
@@ -457,7 +470,8 @@ fun SnakesGameScreen(
                     uiState = uiState,
                     canHumanRoll = canHumanRoll,
                     compactMode = isCompactHeight,
-                    onRollDice = onRollDice
+                    onRollDice = onRollDice,
+                    onConfirmMove = onConfirmMove
                 )
             }
         }

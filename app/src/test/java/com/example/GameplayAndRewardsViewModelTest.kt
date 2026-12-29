@@ -64,8 +64,15 @@ class GameplayAndRewardsViewModelTest {
 
         assertTrue(vm.uiState.value.gameState!!.currentPlayer.isHuman)
 
-        // Human clicks Roll -> rolls 3 -> moves to square 3 -> turn passes to Bot 1
+        // Human clicks Roll -> rolls 3 -> enters 3s decision window -> confirms move -> passes to Green
         vm.onRollDice()
+        val decisionDeadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (System.nanoTime() < decisionDeadlineNs && !vm.uiState.value.isAwaitingMoveDecision) {
+            Thread.sleep(20)
+            ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS)
+        }
+        assertTrue("Human roll must open the move decision window", vm.uiState.value.isAwaitingMoveDecision)
+        vm.confirmPendingMove()
 
         var observedBotTurn = false
         val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)

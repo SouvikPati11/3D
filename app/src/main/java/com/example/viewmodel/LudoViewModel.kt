@@ -97,6 +97,7 @@ data class MatchUiState(
     val activeRollResult: Int? = null,
     val isFinalFaceLocked: Boolean = false,
     val rollingFacePreview: Int = 6,
+    val playerDiceValues: Map<PlayerColor, Int> = emptyMap(),
     val eventBanner: String? = null,
     val turnHistory: List<TurnHistoryEntry> = emptyList(),
     val lastCompletedMatchId: String = "",
@@ -327,7 +328,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             var pendingId = current.pendingSettlementMatchId
             var pendingWon = current.pendingSettlementHumanWon
             if (pendingId != null && pendingWon != null) {
-                when (val res = dataStore.settleComputerMatchOutcomeResult(pendingId, pendingWon)) {
+                when (val res = dataStore.settleMatchWinOutcomeResult(pendingId, pendingWon)) {
                     is WalletTransactionResult.Success -> {
                         settledDelta = res.delta
                         pendingId = null
@@ -462,6 +463,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = newGame,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
+            playerDiceValues = newGame.players.associate { it.color to newGame.diceValue },
             eventBanner = "Match Started!"
         )
         scheduleBannerClear()
@@ -487,6 +489,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = newGame,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
+            playerDiceValues = newGame.players.associate { it.color to newGame.diceValue },
             eventBanner = "Pass & Play Started!"
         )
         scheduleBannerClear()
@@ -512,6 +515,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = normalized,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = normalized.diceValue,
+            playerDiceValues = normalized.players.associate { it.color to normalized.diceValue },
             eventBanner = "Match Resumed!"
         )
         scheduleBannerClear()
@@ -791,6 +795,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             activeRollResult = finalResult,
                             isFinalFaceLocked = true,
                             isDiceRolling = false,
+                            playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
                             gameState = eval.nextState
                         )
                     }
@@ -813,6 +818,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             activeRollResult = finalResult,
                             isFinalFaceLocked = true,
                             isDiceRolling = false,
+                            playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
@@ -837,6 +843,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                             activeRollResult = finalResult,
                             isFinalFaceLocked = true,
                             isDiceRolling = false,
+                            playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
                             gameState = eval.nextState,
                             turnHistory = (listOf(entry) + it.turnHistory).take(30)
                         )
@@ -952,9 +959,10 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     humanWonMatch = result.nextState.players.any {
                         it.isHuman && it.color == result.nextState.winner
                     }
-                    // Entry fee (-100) was deducted silently at match start; award +100 when Human wins
+                    // Entry fee (-100 if balance > 0, else 0) was deducted silently at match start;
+                    // win awards +200 if entry fee was paid, or +100 if entry fee was 0.
                     if (humanWonMatch) {
-                        when (val tx = dataStore.settleComputerMatchOutcomeResult(
+                        when (val tx = dataStore.settleMatchWinOutcomeResult(
                             matchId = result.nextState.matchId,
                             humanWon = true
                         )) {
@@ -979,6 +987,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 showEventBanner(outcome.bannerMessage)
             } else if (outcome.reachedHome) {
                 soundPlayer.playHomeReached()
+                if (outcome.grantsExtraTurn) {
+                    soundPlayer.playExtraTurn()
+                }
                 triggerHomeFinishEffect(destPoint, activePlayer.color)
                 showEventBanner(outcome.bannerMessage)
             } else {

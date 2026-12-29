@@ -166,42 +166,49 @@ class ComprehensiveUpdateTest {
     }
 
     @Test
-    fun `computer Ludo coin settlement awards +100 win, -100 loss clamped at 0, deduplicates, and claims bonus once`() = runBlocking {
+    fun `unified coin economy handles paid entry +200 win, zero entry +100 win, no extra loss penalty, and ad bonus once`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dataStore = GameDataStore(context)
         dataStore.clearAllPreferencesForTesting()
 
-        // Win at 0 coins -> 100 coins
-        val winDelta = dataStore.settleComputerMatchOutcome("match_win_1", humanWon = true)
-        assertEquals(100, winDelta)
+        // Zero-entry win at 0 coins -> +100 coins
+        dataStore.chargeMatchEntryFeeResult("match_win_zero")
+        val winRes = dataStore.settleMatchWinOutcomeResult("match_win_zero", humanWon = true)
+        assertEquals(100, (winRes as com.example.data.WalletTransactionResult.Success).delta)
         assertEquals(100, dataStore.settingsFlow.first().coinsBalance)
 
-        // Duplicate settlement for same matchId -> 0 delta
-        val dupWin = dataStore.settleComputerMatchOutcome("match_win_1", humanWon = true)
-        assertEquals(0, dupWin)
+        // Duplicate settlement for same matchId -> AlreadyProcessed
+        val dupWin = dataStore.settleMatchWinOutcomeResult("match_win_zero", humanWon = true)
+        assertTrue(dupWin is com.example.data.WalletTransactionResult.AlreadyProcessed)
         assertEquals(100, dataStore.settingsFlow.first().coinsBalance)
 
         // Claim winner bonus ad once -> +100 -> 200 coins
-        assertTrue(dataStore.claimResultBonusForMatch("match_win_1", 100))
+        assertTrue(dataStore.claimResultBonusForMatch("match_win_zero", 100))
         assertEquals(200, dataStore.settingsFlow.first().coinsBalance)
-        assertFalse(dataStore.claimResultBonusForMatch("match_win_1", 100))
+        assertFalse(dataStore.claimResultBonusForMatch("match_win_zero", 100))
         assertEquals(200, dataStore.settingsFlow.first().coinsBalance)
 
-        // Loss with 200 -> 100
-        assertEquals(-100, dataStore.settleComputerMatchOutcome("match_loss_1", humanWon = false))
+        // Paid entry (-100) -> 100 coins -> loss has 0 extra penalty (stays 100)
+        dataStore.chargeMatchEntryFeeResult("match_loss_paid")
+        assertEquals(100, dataStore.settingsFlow.first().coinsBalance)
+        val lossPaidRes = dataStore.settleMatchWinOutcomeResult("match_loss_paid", humanWon = false)
+        assertEquals(0, (lossPaidRes as com.example.data.WalletTransactionResult.Success).delta)
         assertEquals(100, dataStore.settingsFlow.first().coinsBalance)
 
-        // Add 50 -> 150? No, test partial balance clamp: spend 50 via direct deduct/spend:
-        // Wait: 100 -> lose 100 -> 0. Then add 50 -> lose 100 -> clamped to 0 (delta -50).
-        assertEquals(-100, dataStore.settleComputerMatchOutcome("match_loss_2", humanWon = false))
+        // Paid entry (-100) -> 0 coins -> win awards +200 -> 200 coins
+        dataStore.chargeMatchEntryFeeResult("match_win_paid")
         assertEquals(0, dataStore.settingsFlow.first().coinsBalance)
+        val winPaidRes = dataStore.settleMatchWinOutcomeResult("match_win_paid", humanWon = true)
+        assertEquals(200, (winPaidRes as com.example.data.WalletTransactionResult.Success).delta)
+        assertEquals(200, dataStore.settingsFlow.first().coinsBalance)
 
+        // Partial entry fee (50 balance -> deduct -50 -> 0, loss adds 0 extra penalty)
+        dataStore.clearAllPreferencesForTesting()
         dataStore.addCoins(50)
-        assertEquals(-50, dataStore.settleComputerMatchOutcome("match_loss_3", humanWon = false))
+        dataStore.chargeMatchEntryFeeResult("match_partial_loss")
         assertEquals(0, dataStore.settingsFlow.first().coinsBalance)
-
-        // Loss at 0 coins -> stays 0
-        assertEquals(0, dataStore.settleComputerMatchOutcome("match_loss_4", humanWon = false))
+        val lossPartialRes = dataStore.settleMatchWinOutcomeResult("match_partial_loss", humanWon = false)
+        assertEquals(0, (lossPartialRes as com.example.data.WalletTransactionResult.Success).delta)
         assertEquals(0, dataStore.settingsFlow.first().coinsBalance)
     }
 

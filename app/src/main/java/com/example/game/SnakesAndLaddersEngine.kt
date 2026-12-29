@@ -47,7 +47,7 @@ object SnakesAndLaddersEngine {
                 ?: availableColors.first { it !in used }
             used.add(color)
             val isHuman = idx == 0
-            val defaultName = if (isHuman) "You" else "Bot $idx"
+            val defaultName = if (isHuman) "You" else color.displayName
             val name = raw?.second?.trim().orEmpty().ifBlank { defaultName }
             SnakesPlayerState(
                 color = color,
@@ -117,18 +117,19 @@ object SnakesAndLaddersEngine {
         val finalSquare = link?.end ?: candidate
         val jumpType = link?.type ?: SnakesJumpType.NONE
         val wonMatch = finalSquare == WIN_SQUARE
-        val canExtraSix = !wonMatch && rolledValue == 6 && state.consecutiveSixes < 2
+        // Rolling a 6 in Snakes & Ladders does not grant an extra turn.
+        val grantsExtraTurn = false
 
         val updatedPlayers = state.players.mapIndexed { idx, p ->
             if (idx == state.currentPlayerIndex) p.copy(position = finalSquare) else p
         }
 
-        val nextIdx = if (wonMatch || canExtraSix) {
+        val nextIdx = if (wonMatch) {
             state.currentPlayerIndex
         } else {
             (state.currentPlayerIndex + 1) % updatedPlayers.size
         }
-        val nextConsecutiveSixes = if (canExtraSix) state.consecutiveSixes + 1 else 0
+        val nextConsecutiveSixes = 0
 
         val bannerMessage = when {
             wonMatch -> "${activePlayer.name} reached 100 and wins!"
@@ -136,8 +137,6 @@ object SnakesAndLaddersEngine {
                 "${activePlayer.name} climbed ladder $candidate -> $finalSquare!"
             jumpType == SnakesJumpType.SNAKE ->
                 "${activePlayer.name} slid down snake $candidate -> $finalSquare!"
-            canExtraSix ->
-                "${activePlayer.name} rolled 6 — Bonus roll!"
             else ->
                 "${updatedPlayers[nextIdx].name}'s turn — Roll the dice!"
         }
@@ -167,7 +166,7 @@ object SnakesAndLaddersEngine {
                 jumpType = jumpType,
                 overshootBlocked = false,
                 wonMatch = wonMatch,
-                grantsExtraTurn = canExtraSix,
+                grantsExtraTurn = grantsExtraTurn,
                 bannerMessage = bannerMessage
             )
         )

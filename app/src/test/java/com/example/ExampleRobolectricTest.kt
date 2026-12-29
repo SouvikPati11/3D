@@ -5,6 +5,9 @@ import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -155,7 +158,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("restart_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sound_toggle_button").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You (Red)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("You • Red").assertIsDisplayed()
     }
 
     @Test
@@ -273,7 +276,7 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Bonus Roll Ready!").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bonus Roll!").assertIsDisplayed()
         composeTestRule.onNodeWithTag("turn_history_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Turn History").assertIsDisplayed()
@@ -349,11 +352,15 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("player_hud_yellow").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("player_hud_blue").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("player_hud_red").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("player_hud_green").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_yellow").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_blue").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_red").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_green").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("dice_area_yellow").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_area_blue").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_area_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_area_green").assertIsDisplayed()
+        composeTestRule.onNodeWithText("You • Yellow").assertIsDisplayed()
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
     }
 
@@ -508,9 +515,13 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("player_hud_red").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("player_hud_yellow").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Alice's Turn!").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("player_hud_red").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_yellow").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("dice_area_red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_area_yellow").assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Alice") and hasAnyAncestor(hasTestTag("dice_area_red"))
+        ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Bob").assertIsDisplayed()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertDoesNotExist()
     }

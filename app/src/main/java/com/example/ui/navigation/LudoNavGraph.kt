@@ -276,6 +276,7 @@ fun LudoNavGraph(
                 uiState = snakesUiState,
                 settings = settings,
                 onRollDice = { snakesViewModel.onRollDice() },
+                onConfirmMove = { snakesViewModel.confirmPendingMove() },
                 onPauseClick = { snakesViewModel.pauseGame() },
                 onResumeFromPause = { snakesViewModel.resumeFromPause() },
                 onRestartClick = { snakesViewModel.restartCurrentMatch() },
@@ -289,10 +290,12 @@ fun LudoNavGraph(
                 },
                 onMatchFinished = { winnerColor, winnerName, turns, ladders ->
                     val snakesState = snakesUiState.gameState
-                    val snakesMatchId = snakesState?.matchId.orEmpty()
+                    val snakesMatchId = snakesState?.matchId?.takeIf { it.isNotBlank() }
+                        ?: snakesUiState.lastCompletedMatchId
                     val snakesHumanWon = snakesState?.players?.any {
                         it.isHuman && it.color == winnerColor
-                    } ?: false
+                    } ?: snakesUiState.lastHumanWon
+                    val snakesCoinDelta = snakesUiState.lastSettledCoinDelta ?: Int.MIN_VALUE
                     navController.navigate(
                         LudoRoutes.resultRoute(
                             mode = ResultGameMode.SNAKES_AND_LADDERS,
@@ -301,7 +304,8 @@ fun LudoNavGraph(
                             turns = turns,
                             secondaryStat = ladders,
                             matchId = snakesMatchId,
-                            humanWon = snakesHumanWon
+                            humanWon = snakesHumanWon,
+                            coinDelta = snakesCoinDelta
                         )
                     ) {
                         popUpTo(LudoRoutes.SNAKES_GAME) { inclusive = true }
@@ -340,36 +344,54 @@ fun LudoNavGraph(
                 UnityAdsManager.clearStatusNotice()
             }
 
-            val isMatchTrackedInVm = matchId.isNotBlank() && (
+            val isSnakesMode = mode == ResultGameMode.SNAKES_AND_LADDERS
+            val isMatchTrackedInLudoVm = !isSnakesMode && matchId.isNotBlank() && (
                 matchId == matchUiState.lastCompletedMatchId ||
                     matchId == matchUiState.pendingSettlementMatchId ||
                     matchId == matchUiState.pendingBonusMatchId
                 )
-            val resolvedCoinDelta = if (isMatchTrackedInVm && matchUiState.lastSettledCoinDelta != null) {
-                matchUiState.lastSettledCoinDelta
-            } else {
-                coinDeltaArg
+            val isMatchTrackedInSnakesVm = isSnakesMode && matchId.isNotBlank() && (
+                matchId == snakesUiState.lastCompletedMatchId ||
+                    matchId == snakesUiState.pendingSettlementMatchId ||
+                    matchId == snakesUiState.pendingBonusMatchId
+                )
+            val resolvedCoinDelta = when {
+                isMatchTrackedInSnakesVm && snakesUiState.lastSettledCoinDelta != null ->
+                    snakesUiState.lastSettledCoinDelta
+                isMatchTrackedInLudoVm && matchUiState.lastSettledCoinDelta != null ->
+                    matchUiState.lastSettledCoinDelta
+                else -> coinDeltaArg
             }
-            val resolvedWalletError = if (isMatchTrackedInVm) {
-                matchUiState.walletErrorMessage
-            } else {
-                null
+            val resolvedWalletError = when {
+                isMatchTrackedInSnakesVm -> snakesUiState.walletErrorMessage
+                isMatchTrackedInLudoVm -> matchUiState.walletErrorMessage
+                else -> null
             }
 
-            val isComputerLoss = mode == ResultGameMode.LUDO_AI && !humanWon
+            val isComputerLoss = (mode == ResultGameMode.LUDO_AI || mode == ResultGameMode.SNAKES_AND_LADDERS) && !humanWon
             val alreadyClaimed = matchId.isNotBlank() && matchId in settings.claimedResultBonusMatchIds
-            val canWatchResultBonus = matchId.isNotBlank() && !alreadyClaimed
+            val canWatchResultBonus = matchId.isNotBlank() && humanWon && !alreadyClaimed
 
             GameResultScreen(
                 winnerColor = winnerColor,
                 winnerName = winnerName,
                 turnsPlayed = turns,
                 capturesMade = secondaryStat,
-                secondaryStatLabel = if (mode == ResultGameMode.SNAKES_AND_LADDERS) "Ladders" else "Captures",
+                secondaryStatLabel = if (isSnakesMode) "Ladders" else "Captures",
                 coinsBalance = settings.coinsBalance,
                 rewardStatusMessage = adsUiState.statusNotice,
                 onWatchRewardedAd = if (canWatchResultBonus) {
-                    { viewModel.watchWinnerBonusAd(activity = activity, matchId = matchId) }
+                    {
+                        if (isSnakesMode) {
+                            snakesViewModel.watchWinnerBonusAd(
+                                activity = activity,
+                                matchId = matchId,
+                                claimedBonusIds = settings.claimedResultBonusMatchIds
+                            )
+                        } else {
+                            viewModel.watchWinnerBonusAd(activity = activity, matchId = matchId)
+                        }
+                    }
                 } else {
                     null
                 },
@@ -379,7 +401,13 @@ fun LudoNavGraph(
                 bonusAlreadyClaimed = alreadyClaimed,
                 walletErrorMessage = resolvedWalletError,
                 onRetryWallet = if (resolvedWalletError != null) {
-                    { viewModel.retryPendingWalletTransactions() }
+                    {
+                        if (isSnakesMode) {
+                            snakesViewModel.retryPendingWalletTransactions()
+                        } else {
+                            viewModel.retryPendingWalletTransactions()
+                        }
+                    }
                 } else {
                     null
                 },

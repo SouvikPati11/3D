@@ -2,7 +2,14 @@ package com.example.ui.components
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -20,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,9 +44,26 @@ import kotlin.math.hypot
 fun SnakesBoardCanvas(
     gameState: SnakesGameState,
     animatedToken: SnakesAnimatedToken?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHumanDecisionActive: Boolean = false,
+    onTokenSelect: () -> Unit = {}
 ) {
     val themeColors = LudoTheme.colors
+    val pulseWaveState = if (isHumanDecisionActive) {
+        val transition = rememberInfiniteTransition(label = "snakes_token_select_pulse")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "snakes_token_select_wave"
+        )
+    } else {
+        null
+    }
+
     val numberPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.LEFT
@@ -77,6 +102,27 @@ fun SnakesBoardCanvas(
             .aspectRatio(1f)
             .testTag("snakes_board_canvas")
             .semantics { contentDescription = "Snakes and Ladders 10 by 10 board" }
+            .pointerInput(isHumanDecisionActive, gameState.players, gameState.currentPlayerIndex) {
+                if (!isHumanDecisionActive) return@pointerInput
+                detectTapGestures { tapOffset ->
+                    val boardSize = size.width.coerceAtMost(size.height).toFloat()
+                    val left = (size.width - boardSize) / 2f
+                    val top = (size.height - boardSize) / 2f
+                    val pad = boardSize * 0.036f
+                    val innerSize = boardSize - pad * 2f
+                    val cell = innerSize / 10f
+                    val active = gameState.currentPlayer
+                    if (active.isHuman) {
+                        val pt = SnakesAndLaddersEngine.squareToBoardPoint(active.position)
+                        val cx = left + pad + pt.x * cell
+                        val cy = top + pad + pt.y * cell
+                        val dist = hypot(tapOffset.x - cx, tapOffset.y - cy)
+                        if (dist <= cell * 1.45f) {
+                            onTokenSelect()
+                        }
+                    }
+                }
+            }
     ) {
         val boardSize = size.minDimension
         val left = (size.width - boardSize) / 2f
@@ -348,7 +394,9 @@ fun SnakesBoardCanvas(
                 center = center,
                 radius = cell * 0.27f,
                 color = player.color,
-                isActive = idx == gameState.currentPlayerIndex
+                isActive = idx == gameState.currentPlayerIndex,
+                isSelectable = isHumanDecisionActive && idx == gameState.currentPlayerIndex && player.isHuman,
+                pulseProgress = pulseWaveState?.value ?: 0f
             )
         }
     }
@@ -358,13 +406,23 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnakesToken(
     center: Offset,
     radius: Float,
     color: PlayerColor,
-    isActive: Boolean
+    isActive: Boolean,
+    isSelectable: Boolean = false,
+    pulseProgress: Float = 0f
 ) {
     val palette = color.palette()
 
+    if (isSelectable) {
+        drawCircle(
+            color = GoldAccent.copy(alpha = 0.92f - 0.34f * pulseProgress),
+            radius = radius * (1.42f + 0.42f * pulseProgress),
+            center = center,
+            style = Stroke(width = radius * 0.28f)
+        )
+    }
     if (isActive) {
         drawCircle(
-            color = GoldAccent.copy(alpha = 0.50f),
+            color = GoldAccent.copy(alpha = if (isSelectable) 0.62f else 0.50f),
             radius = radius * 1.38f,
             center = center
         )

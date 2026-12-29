@@ -338,7 +338,9 @@ object SnakesStateJsonCodec {
             }
 
             val recoveredPhase = when (rawPhase) {
-                SnakesTurnPhase.ROLLING_DICE, SnakesTurnPhase.ANIMATING_MOVE -> SnakesTurnPhase.AWAITING_ROLL
+                SnakesTurnPhase.ROLLING_DICE,
+                SnakesTurnPhase.AWAITING_MOVE_DECISION,
+                SnakesTurnPhase.ANIMATING_MOVE -> SnakesTurnPhase.AWAITING_ROLL
                 else -> rawPhase
             }
             val decodedMatchId = (parsed["matchId"] as? String)?.takeIf { it.isNotBlank() }
@@ -392,7 +394,10 @@ class GameDataStore(private val context: Context) {
 
     companion object {
         const val MATCH_WIN_COINS = 100
-        const val MATCH_LOSS_COINS_PENALTY = 100
+        const val PAID_ENTRY_WIN_COINS = 200
+        const val ZERO_ENTRY_WIN_COINS = 100
+        const val REWARDED_AD_BONUS_COINS = 100
+        const val MATCH_LOSS_COINS_PENALTY = 0
         const val MATCH_ENTRY_FEE_COINS = 100
     }
 
@@ -594,10 +599,13 @@ class GameDataStore(private val context: Context) {
     }
 
     /**
-     * Atomically settles a Computer Ludo match outcome (+100 win / -100 loss, clamped >= 0).
-     * Returns structured [WalletTransactionResult] preserving recorded deltas across retries.
+     * Atomically settles a match outcome for Ludo or Snakes & Ladders under the unified coin economy:
+     * - Paid entry (entry fee ledger < 0): win grants +200 coins.
+     * - Zero entry (entry fee ledger == 0 or absent): win grants +100 coins.
+     * - Loss: no additional deduction (entry fee already handled at match start; balance stays >= 0).
+     * Strictly idempotent per [matchId].
      */
-    suspend fun settleComputerMatchOutcomeResult(
+    suspend fun settleMatchWinOutcomeResult(
         matchId: String,
         humanWon: Boolean
     ): WalletTransactionResult {
@@ -608,6 +616,7 @@ class GameDataStore(private val context: Context) {
             var outcomeResult: WalletTransactionResult? = null
             context.ludoDataStore.edit { prefs ->
                 val ledgerMap = parseLedger(prefs[Keys.PROCESSED_MATCH_LEDGER])
+                val entryLedgerMap = parseLedger(prefs[Keys.ENTRY_FEE_LEDGER])
                 val existingIds = (prefs[Keys.PROCESSED_MATCH_IDS] ?: "")
                     .split(",")
                     .map { it.trim() }
@@ -629,8 +638,10 @@ class GameDataStore(private val context: Context) {
                 val trimmedIds = if (existingIds.size > 80) existingIds.takeLast(80) else existingIds
                 prefs[Keys.PROCESSED_MATCH_IDS] = trimmedIds.joinToString(",")
 
+                val paidEntry = (entryLedgerMap[matchId] ?: 0) < 0
+                val winReward = if (paidEntry) PAID_ENTRY_WIN_COINS else ZERO_ENTRY_WIN_COINS
                 val rawNext = if (humanWon) {
-                    currentBalance + MATCH_WIN_COINS
+                    currentBalance + winReward
                 } else {
                     (currentBalance - MATCH_LOSS_COINS_PENALTY).coerceAtLeast(0)
                 }
@@ -656,6 +667,14 @@ class GameDataStore(private val context: Context) {
             )
         }
     }
+
+    /**
+     * Compatibility wrapper delegating to [settleMatchWinOutcomeResult].
+     */
+    suspend fun settleComputerMatchOutcomeResult(
+        matchId: String,
+        humanWon: Boolean
+    ): WalletTransactionResult = settleMatchWinOutcomeResult(matchId, humanWon)
 
     /**
      * Compatibility wrapper returning the signed coin delta (or 0 if already settled).

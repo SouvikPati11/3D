@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,7 +67,7 @@ class GameplayAndRewardsFixTest {
     // ---------- 1. Ludo Computer: Dynamic Dice Position & Stationary Board ----------
 
     @Test
-    fun `computer Ludo moves active dice panel between Human bottom slot and Computer top slot without shifting board`() {
+    fun `computer Ludo places 4 independent dice areas at requested corners without top summary strip or shifting board`() {
         val baseState = LudoRulesEngine.createNewGame(
             playerCount = 4,
             humanColor = PlayerColor.RED,
@@ -93,46 +94,58 @@ class GameplayAndRewardsFixTest {
         }
         composeTestRule.waitForIdle()
 
-        // Human turn -> Dice is in BOTTOM slot, below board
-        val boardBoundsHuman = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
-        val bottomSlotBounds = composeTestRule.onNodeWithTag("computer_dice_slot_bottom").getBoundsInRoot()
-        val topSlotBounds = composeTestRule.onNodeWithTag("computer_dice_slot_top").getBoundsInRoot()
-        val diceBoundsHuman = composeTestRule.onNodeWithTag("dice_button").getBoundsInRoot()
+        // Top player summary row must be completely removed
+        composeTestRule.onNodeWithTag("player_hud_red").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_green").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_yellow").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("player_hud_blue").assertDoesNotExist()
 
+        val boardBoundsHuman = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        val topSlotBounds = composeTestRule.onNodeWithTag("computer_dice_slot_top").getBoundsInRoot()
+        val bottomSlotBounds = composeTestRule.onNodeWithTag("computer_dice_slot_bottom").getBoundsInRoot()
+
+        val redBounds = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
+        val greenBounds = composeTestRule.onNodeWithTag("dice_area_green").getBoundsInRoot()
+        val blueBounds = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
+        val yellowBounds = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
+
+        // All 4 corner dice areas strictly surround the stationary board:
+        // Red Top-Left, Green Top-Right, Blue Bottom-Left, Yellow Bottom-Right
         assertTrue(topSlotBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
         assertTrue(bottomSlotBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue(diceBoundsHuman.top >= bottomSlotBounds.top - androidx.compose.ui.unit.Dp(4f))
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        assertTrue("Red must be Top-Left", redBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be Top-Right", greenBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Blue must be Bottom-Left", blueBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Yellow must be Bottom-Right", yellowBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Red must be left of Green", redBounds.right < greenBounds.left)
+        assertTrue("Blue must be left of Yellow", blueBounds.right < yellowBounds.left)
 
-        // Switch to Computer Bot 1 turn -> Dice moves cleanly to TOP Computer area, board stays stationary
+        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("Computer Area", substring = true).fetchSemanticsNodes().size)
+
+        // Switch to Green (Top-Right) turn -> board stays stationary, yellow arrow hides, human controls disable
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 1, turnPhase = TurnPhase.AWAITING_ROLL)
         }
         composeTestRule.waitForIdle()
 
-        val boardBoundsBot = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
-        val diceBoundsBot = composeTestRule.onNodeWithTag("dice_button").getBoundsInRoot()
-
-        assertEquals(boardBoundsHuman.top.value, boardBoundsBot.top.value, 2.0f)
-        assertEquals(boardBoundsHuman.bottom.value, boardBoundsBot.bottom.value, 2.0f)
-        assertTrue(
-            "Bot turn dice must appear in TOP Computer slot",
-            diceBoundsBot.bottom <= topSlotBounds.bottom + androidx.compose.ui.unit.Dp(4f)
-        )
+        val boardBoundsGreen = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        assertEquals(boardBoundsHuman.top.value, boardBoundsGreen.top.value, 2.0f)
+        assertEquals(boardBoundsHuman.bottom.value, boardBoundsGreen.bottom.value, 2.0f)
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
         composeTestRule.onNodeWithTag("dice_button").assertHasNoClickAction()
-        composeTestRule.onNodeWithText("Computer Area").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
 
-        // Turn returns to Human -> Dice returns smoothly to BOTTOM Human slot
+        // Return to Human Red (Top-Left) -> controls enable and arrow reappears
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 0, turnPhase = TurnPhase.AWAITING_ROLL)
         }
         composeTestRule.waitForIdle()
 
-        val diceBoundsReturned = composeTestRule.onNodeWithTag("dice_button").getBoundsInRoot()
-        assertTrue(diceBoundsReturned.top >= bottomSlotBounds.top - androidx.compose.ui.unit.Dp(4f))
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
-        composeTestRule.onNodeWithText("Your Area").assertIsDisplayed()
+        assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
     }
 
     // ---------- 2. Ludo Engine: Game Over & Finished Token Hardening ----------
@@ -269,9 +282,13 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("snakes_computer_area_green").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_yellow").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_blue").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_computer_dice_green").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_computer_dice_yellow").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_computer_dice_blue").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
 
-        // Switch to Computer Bot 2 (Yellow) turn with rolling animation active
+        // Switch to Yellow opponent turn with rolling animation active; all opponent dice remain visible
         composeTestRule.runOnUiThread {
             snakesState = fourPlayerSnakes.copy(currentPlayerIndex = 2, turnPhase = SnakesTurnPhase.ROLLING_DICE)
             isRolling = true
@@ -281,10 +298,8 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
         composeTestRule.onNodeWithTag("dice_button").assertHasNoClickAction()
         composeTestRule.onNodeWithTag("snakes_computer_dice_yellow").assertIsDisplayed()
-        assertEquals(
-            0,
-            composeTestRule.onAllNodesWithTag("snakes_computer_dice_green").fetchSemanticsNodes().size
-        )
+        composeTestRule.onNodeWithTag("snakes_computer_dice_green").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("snakes_computer_dice_blue").assertIsDisplayed()
     }
 
     @Test
@@ -315,7 +330,7 @@ class GameplayAndRewardsFixTest {
     // ---------- 4. Wallet, Coin Settlement, Rewarded Ads & Restart Persistence ----------
 
     @Test
-    fun `wallet handles win +100, loss deductions at 250 50 0, duplicate rejection, ad reward once per match, and restart persistence`() = runBlocking {
+    fun `wallet handles unified entry fee, +200 paid win, +100 zero-entry win, no extra loss penalty, ad bonus once per match, and restart persistence`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store1 = GameDataStore(context)
         store1.resetWalletAndMatchesForTesting()
@@ -324,29 +339,30 @@ class GameplayAndRewardsFixTest {
         store1.addCoins(250)
         assertEquals(250, store1.settingsFlow.first().coinsBalance)
 
-        // Loss with 250 -> 150 (-100)
-        val loss250 = store1.settleComputerMatchOutcomeResult("m_loss_250", humanWon = false)
-        assertEquals(WalletTransactionResult.Success(-100, 150, "m_loss_250"), loss250)
+        // Paid entry match loss: -100 on start, 0 additional penalty on loss (stays 150)
+        assertEquals(WalletTransactionResult.Success(-100, 150, "m_loss_250"), store1.chargeMatchEntryFeeResult("m_loss_250"))
+        val loss250 = store1.settleMatchWinOutcomeResult("m_loss_250", humanWon = false)
+        assertEquals(WalletTransactionResult.Success(0, 150, "m_loss_250"), loss250)
 
         // Duplicate matchId -> AlreadyProcessed, zero change
-        val dupLoss = store1.settleComputerMatchOutcomeResult("m_loss_250", humanWon = false)
+        val dupLoss = store1.settleMatchWinOutcomeResult("m_loss_250", humanWon = false)
         assertTrue(dupLoss is WalletTransactionResult.AlreadyProcessed)
         assertEquals(150, store1.settingsFlow.first().coinsBalance)
 
-        // Win -> +100 => 250
-        val winRes = store1.settleComputerMatchOutcomeResult("m_win_1", humanWon = true)
-        assertEquals(WalletTransactionResult.Success(100, 250, "m_win_1"), winRes)
+        // Paid entry match win: -100 entry (150 -> 50), win +200 (50 -> 250)
+        assertEquals(WalletTransactionResult.Success(-100, 50, "m_win_1"), store1.chargeMatchEntryFeeResult("m_win_1"))
+        val winRes = store1.settleMatchWinOutcomeResult("m_win_1", humanWon = true)
+        assertEquals(WalletTransactionResult.Success(200, 250, "m_win_1"), winRes)
 
-        // Loss twice -> 250 -> 150 -> 50 -> Loss at 50 -> 0 (-50) -> Loss at 0 -> 0 (0)
-        store1.settleComputerMatchOutcomeResult("m_loss_a", humanWon = false)
-        store1.settleComputerMatchOutcomeResult("m_loss_b", humanWon = false)
-        assertEquals(50, store1.settingsFlow.first().coinsBalance)
+        // Partial balance entry: 50 -> entry -50 -> 0 -> loss adds 0 extra deduction (stays 0)
+        store1.resetWalletAndMatchesForTesting()
+        store1.addCoins(50)
+        assertEquals(WalletTransactionResult.Success(-50, 0, "m_loss_50"), store1.chargeMatchEntryFeeResult("m_loss_50"))
+        assertEquals(WalletTransactionResult.Success(0, 0, "m_loss_50"), store1.settleMatchWinOutcomeResult("m_loss_50", humanWon = false))
 
-        val loss50 = store1.settleComputerMatchOutcomeResult("m_loss_50", humanWon = false)
-        assertEquals(WalletTransactionResult.Success(-50, 0, "m_loss_50"), loss50)
-
-        val loss0 = store1.settleComputerMatchOutcomeResult("m_loss_0", humanWon = false)
-        assertEquals(WalletTransactionResult.Success(0, 0, "m_loss_0"), loss0)
+        // Zero-balance entry match win: 0 entry -> win +100 -> 100
+        assertEquals(WalletTransactionResult.Success(0, 0, "m_zero_win"), store1.chargeMatchEntryFeeResult("m_zero_win"))
+        assertEquals(WalletTransactionResult.Success(100, 100, "m_zero_win"), store1.settleMatchWinOutcomeResult("m_zero_win", humanWon = true))
 
         // Rewarded ad skip / failure never grants bonus; verified completion grants +100 once per matchId
         val rewardMgr = RewardManager(rewardAmount = AdConstants.REWARDED_COINS_AMOUNT)
@@ -354,29 +370,29 @@ class GameplayAndRewardsFixTest {
         assertTrue(rewardMgr.resolveCompletion(reqSkip, isCompleted = false) is RewardResolution.Skipped)
         val reqFail = rewardMgr.tryBeginWatch("winner_bonus_coins")!!
         assertTrue(rewardMgr.resolveFailure(reqFail, "Error") is RewardResolution.Failed)
-        assertEquals(0, store1.settingsFlow.first().coinsBalance)
+        assertEquals(100, store1.settingsFlow.first().coinsBalance)
 
         val reqOk = rewardMgr.tryBeginWatch("winner_bonus_coins")!!
         assertEquals(
             RewardResolution.Granted(100, "winner_bonus_coins"),
             rewardMgr.resolveCompletion(reqOk, isCompleted = true)
         )
-        val bonus1 = store1.claimResultBonusForMatchResult("m_win_1", AdConstants.REWARDED_COINS_AMOUNT)
-        assertEquals(WalletTransactionResult.Success(100, 100, "m_win_1"), bonus1)
+        val bonus1 = store1.claimResultBonusForMatchResult("m_zero_win", AdConstants.REWARDED_COINS_AMOUNT)
+        assertEquals(WalletTransactionResult.Success(100, 200, "m_zero_win"), bonus1)
 
         // Duplicate claim on same matchId blocked
-        val bonusDup = store1.claimResultBonusForMatchResult("m_win_1", AdConstants.REWARDED_COINS_AMOUNT)
+        val bonusDup = store1.claimResultBonusForMatchResult("m_zero_win", AdConstants.REWARDED_COINS_AMOUNT)
         assertTrue(bonusDup is WalletTransactionResult.AlreadyProcessed)
 
         // Blank matchId explicitly surfaces Failure instead of silent corruption
-        assertTrue(store1.settleComputerMatchOutcomeResult("", humanWon = true) is WalletTransactionResult.Failure)
+        assertTrue(store1.settleMatchWinOutcomeResult("", humanWon = true) is WalletTransactionResult.Failure)
 
         // Simulate app restart via fresh GameDataStore instance
         val storeRestarted = GameDataStore(context)
         val reloaded = storeRestarted.settingsFlow.first()
-        assertEquals(100, reloaded.coinsBalance)
-        assertTrue("m_win_1" in reloaded.processedMatchIds)
-        assertTrue("m_win_1" in reloaded.claimedResultBonusMatchIds)
+        assertEquals(200, reloaded.coinsBalance)
+        assertTrue("m_zero_win" in reloaded.processedMatchIds)
+        assertTrue("m_zero_win" in reloaded.claimedResultBonusMatchIds)
     }
 
     @Test
@@ -399,7 +415,7 @@ class GameplayAndRewardsFixTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("+100 Coins Earned!").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Watch Ad & Get +100 Extra Coins").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Watch Ad +100 Coins").performScrollTo().assertIsDisplayed()
     }
 
     @Test

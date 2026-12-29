@@ -32,12 +32,9 @@ object LudoRulesEngine {
     ): LudoGameState {
         val sanitizedCount = playerCount.coerceIn(2, 4)
         val activeColors = LudoBoardGeometry.buildActiveColors(sanitizedCount, humanColor)
-        var aiNumber = 1
         val players = activeColors.map { color ->
             val isHuman = color == humanColor
-            val name = if (isHuman) "You (${color.displayName})" else "Bot $aiNumber (${color.displayName})".also {
-                aiNumber++
-            }
+            val name = if (isHuman) "You" else color.displayName
             PlayerState(
                 color = color,
                 name = name,
@@ -271,8 +268,8 @@ object LudoRulesEngine {
         val reachedHome = toProgress == LudoBoardGeometry.FINISH_PROGRESS
         val rolledSix = state.diceValue == 6
         val capturedAny = capturedTokens.isNotEmpty()
-        // If a player just finished all 4 tokens (e.g., a Bot in 3/4-player mode), do not grant another roll
-        val grantsExtraTurn = !wonMatch && !playerJustFinishedAll && (rolledSix || capturedAny)
+        // If a player just finished all 4 tokens (e.g., an AI in 3/4-player mode), do not grant another roll
+        val grantsExtraTurn = !wonMatch && !playerJustFinishedAll && (rolledSix || capturedAny || reachedHome)
 
         val nextPlayerIndex = if (grantsExtraTurn || wonMatch) {
             state.currentPlayerIndex
@@ -293,7 +290,7 @@ object LudoRulesEngine {
             reachedHome && rolledSix ->
                 "${activePlayer.color.displayName} token reached Home! Bonus roll!"
             reachedHome ->
-                "${activePlayer.color.displayName} token reached Home!"
+                "${activePlayer.color.displayName} token reached Home! Extra turn!"
             fromProgress < 0 ->
                 "${activePlayer.color.displayName} deployed a token! Roll again!"
             rolledSix ->

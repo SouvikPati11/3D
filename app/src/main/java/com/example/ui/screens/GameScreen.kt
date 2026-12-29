@@ -40,16 +40,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +71,6 @@ import com.example.R
 import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.PlayerColor
-import com.example.game.PlayerState
 import com.example.game.TurnPhase
 import com.example.ui.components.BoardVerticalSide
 import com.example.ui.components.ComputerLandscapeSidePane
@@ -88,7 +81,6 @@ import com.example.ui.components.LocalSideDiceSlot
 import com.example.ui.components.LudoBoardCanvas
 import com.example.ui.components.LudoGameButton
 import com.example.ui.components.palette
-import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.MatchUiState
@@ -287,28 +279,9 @@ fun GameScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 2.dp else 4.dp))
 
-            // 2. Active Players Token Status Strip ("You" & "Bot" Cards with high-contrast Light & Dark states)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                gameState.players.forEachIndexed { idx, player ->
-                    PlayerTokenHudCard(
-                        player = player,
-                        isLocalMultiplayer = gameState.isLocalMultiplayer,
-                        isActiveTurn = idx == gameState.currentPlayerIndex,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("player_hud_${player.color.name.lowercase()}")
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // 3. Status Banner + Turn History Trigger
+            // 2. Status Banner + Turn History Trigger
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -385,7 +358,7 @@ fun GameScreen(
 
             if (gameState.isLocalMultiplayer) {
                 if (isLandscapeWide) {
-                    // Expanded Landscape Local Multiplayer: Left (Green/Red) + Stationary Board + Right (Yellow/Blue)
+                    // Expanded Landscape Local Multiplayer: Left (Red Top-Left / Blue Bottom-Left) + Board + Right (Green Top-Right / Yellow Bottom-Right)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -394,8 +367,8 @@ fun GameScreen(
                             .fillMaxWidth()
                     ) {
                         LocalLandscapeCornerPane(
-                            topColor = PlayerColor.GREEN,
-                            bottomColor = PlayerColor.RED,
+                            topColor = PlayerColor.RED,
+                            bottomColor = PlayerColor.BLUE,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
@@ -426,8 +399,8 @@ fun GameScreen(
                         }
 
                         LocalLandscapeCornerPane(
-                            topColor = PlayerColor.YELLOW,
-                            bottomColor = PlayerColor.BLUE,
+                            topColor = PlayerColor.GREEN,
+                            bottomColor = PlayerColor.YELLOW,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
@@ -439,8 +412,8 @@ fun GameScreen(
                         )
                     }
                 } else {
-                    // Portrait Local Multiplayer: Fixed-height Top & Bottom dice slots keep the board stationary
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 108.dp
+                    // Portrait Local Multiplayer: 4 independent corner Dice Display Areas around the stationary board
+                    val sideSlotHeight = if (isCompactHeight) 92.dp else 102.dp
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
 
                     LocalSideDiceSlot(
@@ -487,7 +460,7 @@ fun GameScreen(
                     )
                 }
             } else {
-                // Computer Ludo: Dynamic Dice Slot moves smoothly between Human (Bottom) & Bot (Top/Side) while keeping board stationary
+                // Individual Player Dice Areas: Every active player keeps their own persistent dice area while board stays stationary
                 val canSkipTurn = activePlayer.isHuman &&
                     gameState.skipsRemaining > 0 &&
                     !uiState.isDiceRolling &&
@@ -498,11 +471,6 @@ fun GameScreen(
                         gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION)
 
                 if (isLandscapeWide) {
-                    val humanPlayers = gameState.players.filter { it.isHuman }
-                    val botPlayers = gameState.players.filter { !it.isHuman }
-                    val leftBots = botPlayers.take(1)
-                    val rightBots = botPlayers.drop(1)
-
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -511,7 +479,8 @@ fun GameScreen(
                             .fillMaxWidth()
                     ) {
                         ComputerLandscapeSidePane(
-                            players = leftBots + humanPlayers,
+                            topColor = PlayerColor.RED,
+                            bottomColor = PlayerColor.BLUE,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
@@ -542,7 +511,8 @@ fun GameScreen(
                         }
 
                         ComputerLandscapeSidePane(
-                            players = rightBots,
+                            topColor = PlayerColor.GREEN,
+                            bottomColor = PlayerColor.YELLOW,
                             gameState = gameState,
                             uiState = uiState,
                             canHumanRoll = canHumanRoll,
@@ -554,7 +524,7 @@ fun GameScreen(
                         )
                     }
                 } else {
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 108.dp
+                    val sideSlotHeight = if (isCompactHeight) 92.dp else 102.dp
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
 
                     ComputerSideDiceSlot(
@@ -921,106 +891,6 @@ private fun TurnHistoryRow(entry: TurnHistoryEntry) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (entry.isExtraTurn || entry.isCapture) themeColors.accentText else themeColors.textSecondary
             )
-        }
-    }
-}
-
-@Composable
-private fun PlayerTokenHudCard(
-    player: PlayerState,
-    isLocalMultiplayer: Boolean,
-    isActiveTurn: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val themeColors = LudoTheme.colors
-    val palette = player.color.palette()
-    val uiAccent = palette.uiAccent(themeColors.isDark)
-
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 5.dp else 2.dp),
-        border = BorderStroke(
-            width = if (isActiveTurn) 2.2.dp else 1.dp,
-            color = if (isActiveTurn) uiAccent else themeColors.cardBorder
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActiveTurn) {
-                palette.selectedTint(themeColors.isDark)
-            } else {
-                themeColors.cardSurface
-            }
-        ),
-        modifier = modifier
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(palette.base)
-                        .border(1.dp, palette.dark.copy(alpha = 0.55f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = if (player.isHuman) Icons.Filled.Person else Icons.Filled.SmartToy,
-                        contentDescription = if (player.isHuman) "Human" else "Bot",
-                        tint = palette.onBase,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = when {
-                        isLocalMultiplayer -> player.name
-                        player.isHuman -> "You"
-                        player.hasWon -> "Done"
-                        else -> player.color.displayName
-                    },
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
-                    ),
-                    color = when {
-                        isActiveTurn -> uiAccent
-                        player.hasWon -> GoldAccent
-                        else -> themeColors.textPrimary
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // 4 Token Status Pips: Hollow = Base, Solid = Active, Gold = Finished
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                player.tokens.forEach { token ->
-                    val bgColor = when {
-                        token.isFinished -> GoldAccent
-                        token.isOnBoard -> palette.base
-                        else -> Color.Transparent
-                    }
-                    val borderColor = when {
-                        token.isFinished -> themeColors.accentBorder
-                        else -> uiAccent
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(bgColor)
-                            .border(1.6.dp, borderColor, CircleShape)
-                    )
-                }
-            }
         }
     }
 }

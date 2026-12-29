@@ -350,7 +350,7 @@ fun GameResultScreen(
                             text = if (isRewardedAdBusy) {
                                 "Loading Rewarded Ad..."
                             } else {
-                                "Watch Ad & Get +${AdConstants.REWARDED_COINS_AMOUNT} Extra Coins"
+                                "Watch Ad +${AdConstants.REWARDED_COINS_AMOUNT} Coins"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )

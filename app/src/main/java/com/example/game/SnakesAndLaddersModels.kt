@@ -3,6 +3,7 @@ package com.example.game
 enum class SnakesTurnPhase {
     AWAITING_ROLL,
     ROLLING_DICE,
+    AWAITING_MOVE_DECISION,
     ANIMATING_MOVE,
     GAME_OVER
 }

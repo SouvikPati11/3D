@@ -373,15 +373,20 @@ class FixesVerificationTest {
 
             awaitMainLooperCondition(timeoutMs = 15_000L) {
                 val ui = snakesVm.uiState.value
-                !ui.isDiceRolling && ui.turnHistory.isNotEmpty()
+                !ui.isDiceRolling && ui.isAwaitingMoveDecision
             }
             val settledSnakes = snakesVm.uiState.value
             assertFalse(settledSnakes.isDiceRolling)
+            assertTrue(settledSnakes.isAwaitingMoveDecision)
             assertEquals(snakesInitialRollId + 1L, settledSnakes.rollId)
             assertEquals(5, settledSnakes.activeRollResult)
             assertTrue(settledSnakes.isFinalFaceLocked)
             assertEquals(5, settledSnakes.rollingFacePreview)
             assertEquals(5, settledSnakes.gameState?.diceValue)
+            snakesVm.confirmPendingMove()
+            awaitMainLooperCondition(timeoutMs = 15_000L) {
+                snakesVm.uiState.value.turnHistory.isNotEmpty()
+            }
 
             snakesVm.onAppBackgrounded()
             assertFalse(snakesVm.uiState.value.isDiceRolling)
@@ -458,7 +463,11 @@ class FixesVerificationTest {
                 snakesVm.onRollDice()
                 awaitMainLooperCondition(timeoutMs = 15_000L) {
                     val ui = snakesVm.uiState.value
-                    !ui.isDiceRolling && ui.turnHistory.isNotEmpty()
+                    !ui.isDiceRolling && ui.isAwaitingMoveDecision
+                }
+                snakesVm.confirmPendingMove()
+                awaitMainLooperCondition(timeoutMs = 15_000L) {
+                    snakesVm.uiState.value.turnHistory.isNotEmpty()
                 }
             } finally {
                 snakesCollector.cancel()
@@ -563,9 +572,9 @@ class FixesVerificationTest {
         assertTrue(fee1Dup is WalletTransactionResult.AlreadyProcessed)
         assertEquals(150, store.settingsFlow.first().coinsBalance)
 
-        // Winning match 1 still awards +100 independently of entry fee ledger
+        // Winning paid-entry match 1 awards +200 (250 - 100 entry + 200 win = 350)
         val win1 = store.settleComputerMatchOutcomeResult("entry_match_1", humanWon = true)
-        assertEquals(WalletTransactionResult.Success(100, 250, "entry_match_1"), win1)
+        assertEquals(WalletTransactionResult.Success(200, 350, "entry_match_1"), win1)
 
         // Reset to 40 balance -> partial deduction -40 -> 0 (still allowed)
         store.resetWalletAndMatchesForTesting()
