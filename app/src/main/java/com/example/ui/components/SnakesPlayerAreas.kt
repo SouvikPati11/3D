@@ -134,26 +134,26 @@ fun SnakesCornerPairRow(
     val rowTag = if (slotSide == BoardVerticalSide.TOP) "snakes_corner_row_top" else "snakes_corner_row_bottom"
 
     BoxWithConstraints(
-        contentAlignment = Alignment.Center,
+        contentAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.BottomCenter else Alignment.TopCenter,
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = slotHeight)
+            .let { if (slotHeight > 0.dp) it.defaultMinSize(minHeight = slotHeight) else it }
             .testTag(rowTag)
     ) {
         val leftMaxWidth = if (leftPlayer?.isHuman == true) {
-            (maxWidth * 0.58f).coerceIn(176.dp, 248.dp)
+            (maxWidth * 0.58f).coerceIn(168.dp, 248.dp)
         } else {
-            (maxWidth * 0.45f).coerceIn(134.dp, 184.dp)
+            (maxWidth * 0.45f).coerceIn(124.dp, 184.dp)
         }
         val rightMaxWidth = if (rightPlayer?.isHuman == true) {
-            (maxWidth * 0.58f).coerceIn(176.dp, 248.dp)
+            (maxWidth * 0.58f).coerceIn(168.dp, 248.dp)
         } else {
-            (maxWidth * 0.42f).coerceIn(124.dp, 174.dp)
+            (maxWidth * 0.42f).coerceIn(120.dp, 174.dp)
         }
         val useCompact = compactMode || maxWidth < 395.dp
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.Bottom else Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {

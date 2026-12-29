@@ -86,13 +86,12 @@ fun ComputerLandscapeSidePane(
 
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End,
-        modifier = modifier.fillMaxHeight()
+        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.End else Alignment.Start,
+        modifier = modifier
     ) {
         Box(
-            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopStart else Alignment.TopEnd,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopEnd else Alignment.TopStart,
             modifier = Modifier
-                .fillMaxWidth()
                 .let {
                     if (topColor != null) it.testTag("computer_landscape_player_${topColor.name.lowercase()}") else it
                 }
@@ -115,9 +114,8 @@ fun ComputerLandscapeSidePane(
         }
 
         Box(
-            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomStart else Alignment.BottomEnd,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomEnd else Alignment.BottomStart,
             modifier = Modifier
-                .fillMaxWidth()
                 .let {
                     if (bottomColor != null) it.testTag("computer_landscape_player_${bottomColor.name.lowercase()}") else it
                 }

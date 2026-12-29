@@ -81,6 +81,7 @@ import com.example.ui.components.LocalLandscapeCornerPane
 import com.example.ui.components.LocalSideDiceSlot
 import com.example.ui.components.LudoBoardCanvas
 import com.example.ui.components.LudoGameButton
+import com.example.ui.components.TightBoardWithCornerRows
 import com.example.ui.components.palette
 import com.example.ui.components.resolveLudoCornerColors
 import com.example.ui.theme.LudoRed
@@ -361,35 +362,36 @@ fun GameScreen(
             if (gameState.isLocalMultiplayer) {
                 val localCorners = resolveLudoCornerColors(gameState, isLocalMultiplayer = true)
                 if (isLandscapeWide) {
-                    // Expanded Landscape Local Multiplayer: Left (Green Top-Left / Red Bottom-Left) + Board + Right (Yellow Top-Right / Blue Bottom-Right)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    // Expanded Landscape Local Multiplayer: side panes hug the board's exact corners
+                    BoxWithConstraints(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        LocalLandscapeCornerPane(
-                            topColor = localCorners.topLeft,
-                            bottomColor = localCorners.bottomLeft,
-                            horizontalSide = BoardHorizontalSide.LEFT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            onRollDice = onRollDice,
-                            modifier = Modifier
-                                .weight(0.28f)
-                                .widthIn(min = 160.dp, max = 230.dp)
-                                .padding(vertical = 8.dp)
-                        )
+                        val sideGap = 8.dp
+                        val maxSideWidth = 196.dp
+                        val boardSide = minOf(maxHeight, (maxWidth - 312.dp).coerceAtLeast(220.dp))
+                        val sidePaneMaxWidth = ((maxWidth - boardSide - sideGap * 2) / 2f).coerceIn(136.dp, maxSideWidth)
 
-                        BoxWithConstraints(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(0.44f)
-                                .fillMaxHeight()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(sideGap, Alignment.CenterHorizontally),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val boardSide = minOf(maxWidth, maxHeight)
+                            LocalLandscapeCornerPane(
+                                topColor = localCorners.topLeft,
+                                bottomColor = localCorners.bottomLeft,
+                                horizontalSide = BoardHorizontalSide.LEFT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                modifier = Modifier
+                                    .height(boardSide)
+                                    .widthIn(max = sidePaneMaxWidth)
+                            )
+
                             LudoBoardCanvas(
                                 gameState = gameState,
                                 animatedToken = uiState.animatedToken,
@@ -400,68 +402,65 @@ fun GameScreen(
                                 onTokenTap = onTokenTap,
                                 modifier = Modifier.size(boardSide)
                             )
-                        }
 
-                        LocalLandscapeCornerPane(
-                            topColor = localCorners.topRight,
-                            bottomColor = localCorners.bottomRight,
-                            horizontalSide = BoardHorizontalSide.RIGHT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            onRollDice = onRollDice,
-                            modifier = Modifier
-                                .weight(0.28f)
-                                .widthIn(min = 160.dp, max = 230.dp)
-                                .padding(vertical = 8.dp)
-                        )
+                            LocalLandscapeCornerPane(
+                                topColor = localCorners.topRight,
+                                bottomColor = localCorners.bottomRight,
+                                horizontalSide = BoardHorizontalSide.RIGHT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                modifier = Modifier
+                                    .height(boardSide)
+                                    .widthIn(max = sidePaneMaxWidth)
+                            )
+                        }
                     }
                 } else {
-                    // Portrait Local Multiplayer: 4 independent corner Dice Display Areas around the stationary board
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 104.dp
+                    // Portrait Local Multiplayer: group Top row + Board + Bottom row tightly together so
+                    // corner dice cards always hug the board with zero excess gap on tall phones/tablets
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
-
-                    LocalSideDiceSlot(
-                        slotSide = BoardVerticalSide.TOP,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canHumanRoll = canHumanRoll,
-                        onRollDice = onRollDice,
-                        slotHeight = sideSlotHeight,
-                        compactMode = isCompactHeight
-                    )
-
-                    Spacer(modifier = Modifier.height(boardGap))
-
-                    BoxWithConstraints(
-                        contentAlignment = Alignment.Center,
+                    TightBoardWithCornerRows(
+                        boardGap = boardGap,
+                        minRowWidth = 360.dp,
+                        topRow = {
+                            LocalSideDiceSlot(
+                                slotSide = BoardVerticalSide.TOP,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                slotHeight = 0.dp,
+                                compactMode = isCompactHeight
+                            )
+                        },
+                        board = {
+                            LudoBoardCanvas(
+                                gameState = gameState,
+                                animatedToken = uiState.animatedToken,
+                                captureBurst = uiState.captureBurst,
+                                baseDeployEffect = uiState.baseDeployEffect,
+                                safeLandingEffect = uiState.safeLandingEffect,
+                                homeFinishEffect = uiState.homeFinishEffect,
+                                onTokenTap = onTokenTap,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
+                        bottomRow = {
+                            LocalSideDiceSlot(
+                                slotSide = BoardVerticalSide.BOTTOM,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                slotHeight = 0.dp,
+                                compactMode = isCompactHeight
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                    ) {
-                        val boardSide = minOf(maxWidth, maxHeight)
-                        LudoBoardCanvas(
-                            gameState = gameState,
-                            animatedToken = uiState.animatedToken,
-                            captureBurst = uiState.captureBurst,
-                            baseDeployEffect = uiState.baseDeployEffect,
-                            safeLandingEffect = uiState.safeLandingEffect,
-                            homeFinishEffect = uiState.homeFinishEffect,
-                            onTokenTap = onTokenTap,
-                            modifier = Modifier.size(boardSide)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(boardGap))
-
-                    LocalSideDiceSlot(
-                        slotSide = BoardVerticalSide.BOTTOM,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canHumanRoll = canHumanRoll,
-                        onRollDice = onRollDice,
-                        slotHeight = sideSlotHeight,
-                        compactMode = isCompactHeight
                     )
                 }
             } else {
@@ -477,34 +476,35 @@ fun GameScreen(
 
                 val computerCorners = resolveLudoCornerColors(gameState, isLocalMultiplayer = false)
                 if (isLandscapeWide) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    BoxWithConstraints(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        ComputerLandscapeSidePane(
-                            topColor = computerCorners.topLeft,
-                            bottomColor = computerCorners.bottomLeft,
-                            horizontalSide = BoardHorizontalSide.LEFT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            onRollDice = onRollDice,
-                            modifier = Modifier
-                                .weight(0.28f)
-                                .widthIn(min = 160.dp, max = 230.dp)
-                                .padding(vertical = 8.dp)
-                        )
+                        val sideGap = 8.dp
+                        val maxSideWidth = 196.dp
+                        val boardSide = minOf(maxHeight, (maxWidth - 312.dp).coerceAtLeast(220.dp))
+                        val sidePaneMaxWidth = ((maxWidth - boardSide - sideGap * 2) / 2f).coerceIn(136.dp, maxSideWidth)
 
-                        BoxWithConstraints(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(0.44f)
-                                .fillMaxHeight()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(sideGap, Alignment.CenterHorizontally),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            val boardSide = minOf(maxWidth, maxHeight)
+                            ComputerLandscapeSidePane(
+                                topColor = computerCorners.topLeft,
+                                bottomColor = computerCorners.bottomLeft,
+                                horizontalSide = BoardHorizontalSide.LEFT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                modifier = Modifier
+                                    .height(boardSide)
+                                    .widthIn(max = sidePaneMaxWidth)
+                            )
+
                             LudoBoardCanvas(
                                 gameState = gameState,
                                 animatedToken = uiState.animatedToken,
@@ -515,67 +515,63 @@ fun GameScreen(
                                 onTokenTap = onTokenTap,
                                 modifier = Modifier.size(boardSide)
                             )
-                        }
 
-                        ComputerLandscapeSidePane(
-                            topColor = computerCorners.topRight,
-                            bottomColor = computerCorners.bottomRight,
-                            horizontalSide = BoardHorizontalSide.RIGHT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            onRollDice = onRollDice,
-                            modifier = Modifier
-                                .weight(0.28f)
-                                .widthIn(min = 160.dp, max = 230.dp)
-                                .padding(vertical = 8.dp)
-                        )
+                            ComputerLandscapeSidePane(
+                                topColor = computerCorners.topRight,
+                                bottomColor = computerCorners.bottomRight,
+                                horizontalSide = BoardHorizontalSide.RIGHT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                modifier = Modifier
+                                    .height(boardSide)
+                                    .widthIn(max = sidePaneMaxWidth)
+                            )
+                        }
                     }
                 } else {
-                    val sideSlotHeight = if (isCompactHeight) 92.dp else 104.dp
                     val boardGap = if (isCompactHeight) 4.dp else 6.dp
-
-                    ComputerSideDiceSlot(
-                        slotSide = BoardVerticalSide.TOP,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canHumanRoll = canHumanRoll,
-                        onRollDice = onRollDice,
-                        slotHeight = sideSlotHeight,
-                        compactMode = isCompactHeight
-                    )
-
-                    Spacer(modifier = Modifier.height(boardGap))
-
-                    BoxWithConstraints(
-                        contentAlignment = Alignment.Center,
+                    TightBoardWithCornerRows(
+                        boardGap = boardGap,
+                        minRowWidth = 360.dp,
+                        topRow = {
+                            ComputerSideDiceSlot(
+                                slotSide = BoardVerticalSide.TOP,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                slotHeight = 0.dp,
+                                compactMode = isCompactHeight
+                            )
+                        },
+                        board = {
+                            LudoBoardCanvas(
+                                gameState = gameState,
+                                animatedToken = uiState.animatedToken,
+                                captureBurst = uiState.captureBurst,
+                                baseDeployEffect = uiState.baseDeployEffect,
+                                safeLandingEffect = uiState.safeLandingEffect,
+                                homeFinishEffect = uiState.homeFinishEffect,
+                                onTokenTap = onTokenTap,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
+                        bottomRow = {
+                            ComputerSideDiceSlot(
+                                slotSide = BoardVerticalSide.BOTTOM,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                onRollDice = onRollDice,
+                                slotHeight = 0.dp,
+                                compactMode = isCompactHeight
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                    ) {
-                        val boardSide = minOf(maxWidth, maxHeight)
-                        LudoBoardCanvas(
-                            gameState = gameState,
-                            animatedToken = uiState.animatedToken,
-                            captureBurst = uiState.captureBurst,
-                            baseDeployEffect = uiState.baseDeployEffect,
-                            safeLandingEffect = uiState.safeLandingEffect,
-                            homeFinishEffect = uiState.homeFinishEffect,
-                            onTokenTap = onTokenTap,
-                            modifier = Modifier.size(boardSide)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(boardGap))
-
-                    ComputerSideDiceSlot(
-                        slotSide = BoardVerticalSide.BOTTOM,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canHumanRoll = canHumanRoll,
-                        onRollDice = onRollDice,
-                        slotHeight = sideSlotHeight,
-                        compactMode = isCompactHeight
                     )
                 }
 

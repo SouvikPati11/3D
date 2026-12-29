@@ -218,13 +218,12 @@ fun LocalLandscapeCornerPane(
 
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
-        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End,
-        modifier = modifier.fillMaxHeight()
+        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.End else Alignment.Start,
+        modifier = modifier
     ) {
         Box(
-            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopStart else Alignment.TopEnd,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.TopEnd else Alignment.TopStart,
             modifier = Modifier
-                .fillMaxWidth()
                 .let {
                     if (topColor != null) it.testTag("local_dice_corner_${topColor.name.lowercase()}") else it
                 }
@@ -247,9 +246,8 @@ fun LocalLandscapeCornerPane(
         }
 
         Box(
-            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomStart else Alignment.BottomEnd,
+            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.BottomEnd else Alignment.BottomStart,
             modifier = Modifier
-                .fillMaxWidth()
                 .let {
                     if (bottomColor != null) it.testTag("local_dice_corner_${bottomColor.name.lowercase()}") else it
                 }
@@ -301,17 +299,17 @@ internal fun CornerDicePairRow(
     val rightCornerTag = if (slotSide == BoardVerticalSide.TOP) "corner_slot_top_right" else "corner_slot_bottom_right"
 
     BoxWithConstraints(
-        contentAlignment = Alignment.Center,
+        contentAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.BottomCenter else Alignment.TopCenter,
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = slotHeight)
+            .let { if (slotHeight > 0.dp) it.defaultMinSize(minHeight = slotHeight) else it }
             .testTag(rowTag)
     ) {
         val cornerMaxWidth = (maxWidth * 0.48f).coerceIn(144.dp, 196.dp)
         val useCompactCard = compactMode || maxWidth < 380.dp
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (slotSide == BoardVerticalSide.TOP) Alignment.Bottom else Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {

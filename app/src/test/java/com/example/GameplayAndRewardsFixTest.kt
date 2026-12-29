@@ -460,4 +460,131 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("retry_wallet_button").performScrollTo().performClick()
         assertTrue(retried)
     }
+
+    // ---------- 5. Dice-to-Board Proximity Verification (Tall Phone & Landscape) ----------
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp")
+    fun `computer Ludo keeps all 4 corner dice areas snugly adjacent to the board on tall phones`() {
+        val state = LudoRulesEngine.createNewGame(
+            playerCount = 4,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.MEDIUM
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = state),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val board = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        val green = composeTestRule.onNodeWithTag("dice_area_green").getBoundsInRoot()
+        val yellow = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
+        val red = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
+        val blue = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
+
+        assertTrue("Green gap too large: ${board.top - green.bottom}", (board.top - green.bottom).value in -1f..12f)
+        assertTrue("Yellow gap too large: ${board.top - yellow.bottom}", (board.top - yellow.bottom).value in -1f..12f)
+        assertTrue("Red gap too large: ${red.top - board.bottom}", (red.top - board.bottom).value in -1f..12f)
+        assertTrue("Blue gap too large: ${blue.top - board.bottom}", (blue.top - board.bottom).value in -1f..12f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h891dp")
+    fun `snakes and ladders keeps all 4 corner dice areas snugly adjacent to the board on tall phones`() {
+        val state = SnakesAndLaddersEngine.createNewGame(
+            listOf(
+                PlayerColor.RED to "You",
+                PlayerColor.GREEN to "Bot 1",
+                PlayerColor.YELLOW to "Bot 2",
+                PlayerColor.BLUE to "Bot 3"
+            )
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                SnakesGameScreen(
+                    uiState = SnakesUiState(gameState = state),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleMusic = {},
+                    onToggleVibration = {},
+                    onThemeModeChange = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val board = composeTestRule.onNodeWithTag("snakes_board_canvas").getBoundsInRoot()
+        val green = composeTestRule.onNodeWithTag("snakes_hud_green").getBoundsInRoot()
+        val yellow = composeTestRule.onNodeWithTag("snakes_hud_yellow").getBoundsInRoot()
+        val human = composeTestRule.onNodeWithTag("snakes_hud_red").getBoundsInRoot()
+        val blue = composeTestRule.onNodeWithTag("snakes_hud_blue").getBoundsInRoot()
+
+        assertTrue("Snakes Green gap too large: ${board.top - green.bottom}", (board.top - green.bottom).value in -1f..12f)
+        assertTrue("Snakes Yellow gap too large: ${board.top - yellow.bottom}", (board.top - yellow.bottom).value in -1f..12f)
+        assertTrue("Snakes Human gap too large: ${human.top - board.bottom}", (human.top - board.bottom).value in -1f..12f)
+        assertTrue("Snakes Blue gap too large: ${blue.top - board.bottom}", (blue.top - board.bottom).value in -1f..12f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w840dp-h480dp-land")
+    fun `snakes and ladders landscape hugs all 4 corner dice areas against the board edges`() {
+        val state = SnakesAndLaddersEngine.createNewGame(
+            listOf(
+                PlayerColor.RED to "You",
+                PlayerColor.GREEN to "Bot 1",
+                PlayerColor.YELLOW to "Bot 2",
+                PlayerColor.BLUE to "Bot 3"
+            )
+        )
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                SnakesGameScreen(
+                    uiState = SnakesUiState(gameState = state),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleMusic = {},
+                    onToggleVibration = {},
+                    onThemeModeChange = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val board = composeTestRule.onNodeWithTag("snakes_board_canvas").getBoundsInRoot()
+        val green = composeTestRule.onNodeWithTag("snakes_hud_green").getBoundsInRoot()
+        val human = composeTestRule.onNodeWithTag("snakes_hud_red").getBoundsInRoot()
+        val yellow = composeTestRule.onNodeWithTag("snakes_hud_yellow").getBoundsInRoot()
+        val blue = composeTestRule.onNodeWithTag("snakes_hud_blue").getBoundsInRoot()
+
+        assertTrue("Landscape Green gap too large: ${board.left - green.right}", (board.left - green.right).value in -1f..16f)
+        assertTrue("Landscape Human gap too large: ${board.left - human.right}", (board.left - human.right).value in -1f..16f)
+        assertTrue("Landscape Yellow gap too large: ${yellow.left - board.right}", (yellow.left - board.right).value in -1f..16f)
+        assertTrue("Landscape Blue gap too large: ${blue.left - board.right}", (blue.left - board.right).value in -1f..16f)
+    }
 }

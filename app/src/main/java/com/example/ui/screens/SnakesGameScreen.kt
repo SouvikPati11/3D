@@ -78,6 +78,7 @@ import com.example.ui.components.SnakesBoardCanvas
 import com.example.ui.components.SnakesComputerPlayerAreaCard
 import com.example.ui.components.SnakesCornerPairRow
 import com.example.ui.components.SnakesHumanDicePanel
+import com.example.ui.components.TightBoardWithCornerRows
 import com.example.ui.components.palette
 import com.example.ui.components.resolveSnakesCornerPlayers
 import com.example.ui.theme.LudoRed
@@ -359,66 +360,63 @@ fun SnakesGameScreen(
             Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 6.dp))
 
             if (isLandscapeWide) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                BoxWithConstraints(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.Start,
-                        modifier = Modifier
-                            .weight(0.28f)
-                            .fillMaxHeight()
-                            .padding(vertical = 8.dp)
+                    val sideGap = 8.dp
+                    val maxSideWidth = 228.dp
+                    val boardSide = minOf(maxHeight, (maxWidth - 340.dp).coerceAtLeast(220.dp))
+                    val sidePaneMaxWidth = ((maxWidth - boardSide - sideGap * 2) / 2f).coerceIn(146.dp, maxSideWidth)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(sideGap, Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            contentAlignment = Alignment.TopStart,
+                        Column(
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.End,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("snakes_corner_slot_top_left")
+                                .height(boardSide)
+                                .widthIn(max = sidePaneMaxWidth)
                         ) {
-                            corners.topLeft?.let { opp ->
-                                SnakesComputerPlayerAreaCard(
-                                    bot = opp,
-                                    isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                    horizontalSide = BoardHorizontalSide.LEFT,
-                                    gameState = gameState,
-                                    uiState = uiState,
-                                    compact = true
-                                )
+                            Box(
+                                contentAlignment = Alignment.TopEnd,
+                                modifier = Modifier.testTag("snakes_corner_slot_top_left")
+                            ) {
+                                corners.topLeft?.let { opp ->
+                                    SnakesComputerPlayerAreaCard(
+                                        bot = opp,
+                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
+                                        horizontalSide = BoardHorizontalSide.LEFT,
+                                        gameState = gameState,
+                                        uiState = uiState,
+                                        compact = true
+                                    )
+                                }
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.BottomEnd,
+                                modifier = Modifier.testTag("snakes_corner_slot_bottom_left")
+                            ) {
+                                corners.bottomLeft?.let { human ->
+                                    SnakesHumanDicePanel(
+                                        human = human,
+                                        gameState = gameState,
+                                        uiState = uiState,
+                                        canHumanRoll = canHumanRoll,
+                                        compactMode = true,
+                                        onRollDice = onRollDice,
+                                        onConfirmMove = onConfirmMove
+                                    )
+                                }
                             }
                         }
 
-                        Box(
-                            contentAlignment = Alignment.BottomStart,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("snakes_corner_slot_bottom_left")
-                        ) {
-                            corners.bottomLeft?.let { human ->
-                                SnakesHumanDicePanel(
-                                    human = human,
-                                    gameState = gameState,
-                                    uiState = uiState,
-                                    canHumanRoll = canHumanRoll,
-                                    compactMode = true,
-                                    onRollDice = onRollDice,
-                                    onConfirmMove = onConfirmMove
-                                )
-                            }
-                        }
-                    }
-
-                    BoxWithConstraints(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(0.44f)
-                            .fillMaxHeight()
-                    ) {
-                        val boardSide = minOf(maxWidth, maxHeight)
                         SnakesBoardCanvas(
                             gameState = gameState,
                             animatedToken = uiState.animatedToken,
@@ -426,104 +424,95 @@ fun SnakesGameScreen(
                             onTokenSelect = onConfirmMove,
                             modifier = Modifier.size(boardSide)
                         )
-                    }
 
-                    Column(
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.End,
-                        modifier = Modifier
-                            .weight(0.28f)
-                            .fillMaxHeight()
-                            .padding(vertical = 8.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.TopEnd,
+                        Column(
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.Start,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("snakes_corner_slot_top_right")
+                                .height(boardSide)
+                                .widthIn(max = sidePaneMaxWidth)
                         ) {
-                            corners.topRight?.let { opp ->
-                                SnakesComputerPlayerAreaCard(
-                                    bot = opp,
-                                    isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                    horizontalSide = BoardHorizontalSide.RIGHT,
-                                    gameState = gameState,
-                                    uiState = uiState,
-                                    compact = true
-                                )
+                            Box(
+                                contentAlignment = Alignment.TopStart,
+                                modifier = Modifier.testTag("snakes_corner_slot_top_right")
+                            ) {
+                                corners.topRight?.let { opp ->
+                                    SnakesComputerPlayerAreaCard(
+                                        bot = opp,
+                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
+                                        horizontalSide = BoardHorizontalSide.RIGHT,
+                                        gameState = gameState,
+                                        uiState = uiState,
+                                        compact = true
+                                    )
+                                }
                             }
-                        }
 
-                        Box(
-                            contentAlignment = Alignment.BottomEnd,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("snakes_corner_slot_bottom_right")
-                        ) {
-                            corners.bottomRight?.let { opp ->
-                                SnakesComputerPlayerAreaCard(
-                                    bot = opp,
-                                    isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                    horizontalSide = BoardHorizontalSide.RIGHT,
-                                    gameState = gameState,
-                                    uiState = uiState,
-                                    compact = true
-                                )
+                            Box(
+                                contentAlignment = Alignment.BottomStart,
+                                modifier = Modifier.testTag("snakes_corner_slot_bottom_right")
+                            ) {
+                                corners.bottomRight?.let { opp ->
+                                    SnakesComputerPlayerAreaCard(
+                                        bot = opp,
+                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
+                                        horizontalSide = BoardHorizontalSide.RIGHT,
+                                        gameState = gameState,
+                                        uiState = uiState,
+                                        compact = true
+                                    )
+                                }
                             }
                         }
                     }
                 }
             } else {
-                // Portrait: 4 independent compact corner Dice Display Areas around the stationary board
-                // Human ("You") is always anchored at Bottom-Left
-                val topSlotHeight = if (isCompactHeight) 88.dp else 98.dp
-                val bottomSlotHeight = if (isCompactHeight) 100.dp else 112.dp
+                // Portrait: group Top row + Board + Bottom row tightly together so
+                // corner dice cards always hug the board with zero excess gap on tall phones/tablets
                 val boardGap = if (isCompactHeight) 4.dp else 6.dp
-
-                SnakesCornerPairRow(
-                    slotSide = BoardVerticalSide.TOP,
-                    leftPlayer = corners.topLeft,
-                    rightPlayer = corners.topRight,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canHumanRoll = canHumanRoll,
-                    slotHeight = topSlotHeight,
-                    compactMode = isCompactHeight,
-                    onRollDice = onRollDice,
-                    onConfirmMove = onConfirmMove
-                )
-
-                Spacer(modifier = Modifier.height(boardGap))
-
-                BoxWithConstraints(
-                    contentAlignment = Alignment.Center,
+                TightBoardWithCornerRows(
+                    boardGap = boardGap,
+                    minRowWidth = 395.dp,
+                    topRow = {
+                        SnakesCornerPairRow(
+                            slotSide = BoardVerticalSide.TOP,
+                            leftPlayer = corners.topLeft,
+                            rightPlayer = corners.topRight,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canHumanRoll = canHumanRoll,
+                            slotHeight = 0.dp,
+                            compactMode = isCompactHeight,
+                            onRollDice = onRollDice,
+                            onConfirmMove = onConfirmMove
+                        )
+                    },
+                    board = {
+                        SnakesBoardCanvas(
+                            gameState = gameState,
+                            animatedToken = uiState.animatedToken,
+                            isHumanDecisionActive = isHumanDecisionActive,
+                            onTokenSelect = onConfirmMove,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    },
+                    bottomRow = {
+                        SnakesCornerPairRow(
+                            slotSide = BoardVerticalSide.BOTTOM,
+                            leftPlayer = corners.bottomLeft,
+                            rightPlayer = corners.bottomRight,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canHumanRoll = canHumanRoll,
+                            slotHeight = 0.dp,
+                            compactMode = isCompactHeight,
+                            onRollDice = onRollDice,
+                            onConfirmMove = onConfirmMove
+                        )
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                ) {
-                    val boardSide = minOf(maxWidth, maxHeight)
-                    SnakesBoardCanvas(
-                        gameState = gameState,
-                        animatedToken = uiState.animatedToken,
-                        isHumanDecisionActive = isHumanDecisionActive,
-                        onTokenSelect = onConfirmMove,
-                        modifier = Modifier.size(boardSide)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(boardGap))
-
-                SnakesCornerPairRow(
-                    slotSide = BoardVerticalSide.BOTTOM,
-                    leftPlayer = corners.bottomLeft,
-                    rightPlayer = corners.bottomRight,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canHumanRoll = canHumanRoll,
-                    slotHeight = bottomSlotHeight,
-                    compactMode = isCompactHeight,
-                    onRollDice = onRollDice,
-                    onConfirmMove = onConfirmMove
                 )
             }
         }

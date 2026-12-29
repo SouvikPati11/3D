@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -254,6 +255,18 @@ class LocalMultiplayerDynamicDiceTest {
             hasTestTag("dice_area_blue") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
         ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
+        val boardBounds = composeTestRule.onNodeWithTag("ludo_board_canvas")
+            .getBoundsInRoot()
+        val greenDp = composeTestRule.onNodeWithTag("dice_area_green").getBoundsInRoot()
+        val yellowDp = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
+        val redDp = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
+        val blueDp = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
+
+        assertTrue("Green card must sit closely above board", (boardBounds.top - greenDp.bottom).value in -1f..12f)
+        assertTrue("Yellow card must sit closely above board", (boardBounds.top - yellowDp.bottom).value in -1f..12f)
+        assertTrue("Red card must sit closely below board", (redDp.top - boardBounds.bottom).value in -1f..12f)
+        assertTrue("Blue card must sit closely below board", (blueDp.top - boardBounds.bottom).value in -1f..12f)
+
         assertTrue(greenBounds.right < yellowBounds.left)
         assertTrue(redBounds.right < blueBounds.left)
         assertTrue(greenBounds.bottom < redBounds.top)
@@ -309,6 +322,17 @@ class LocalMultiplayerDynamicDiceTest {
                 )
             }
         }
+
+        val boardBounds = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        val greenDp = composeTestRule.onNodeWithTag("dice_area_green").getBoundsInRoot()
+        val yellowDp = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
+        val redDp = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
+        val blueDp = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
+
+        assertTrue("Landscape Green must hug left board edge", (boardBounds.left - greenDp.right).value in -1f..16f)
+        assertTrue("Landscape Red must hug left board edge", (boardBounds.left - redDp.right).value in -1f..16f)
+        assertTrue("Landscape Yellow must hug right board edge", (yellowDp.left - boardBounds.right).value in -1f..16f)
+        assertTrue("Landscape Blue must hug right board edge", (blueDp.left - boardBounds.right).value in -1f..16f)
 
         fourPlayerGame.players.forEachIndexed { idx, player ->
             composeTestRule.runOnUiThread {
