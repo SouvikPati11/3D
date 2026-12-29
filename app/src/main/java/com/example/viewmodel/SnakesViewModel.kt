@@ -84,13 +84,13 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         const val MOVE_DECISION_WINDOW_MS = 3000L
         const val DECISION_TICK_MS = 100L
-        const val WALK_STEPS_PER_SQUARE = 16
-        const val WALK_STEP_DELAY_MS = 30L
-        const val JUMP_ANTICIPATION_DELAY_MS = 400L
-        const val LADDER_STEPS = 32
-        const val LADDER_STEP_DELAY_MS = 32L
-        const val SNAKE_STEPS = 36
-        const val SNAKE_STEP_DELAY_MS = 32L
+        const val WALK_STEPS_PER_SQUARE = 8
+        const val WALK_STEP_DELAY_MS = 25L
+        const val JUMP_ANTICIPATION_DELAY_MS = 180L
+        const val LADDER_STEPS = 22
+        const val LADDER_STEP_DELAY_MS = 24L
+        const val SNAKE_STEPS = 24
+        const val SNAKE_STEP_DELAY_MS = 24L
     }
 
     val dataStore = GameDataStore(application.applicationContext)

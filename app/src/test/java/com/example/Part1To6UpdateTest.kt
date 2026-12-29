@@ -199,11 +199,14 @@ class Part1To6UpdateTest {
     }
 
     @Test
-    fun `snakes movement speed constants are visibly slowed for smooth animation`() {
+    fun `snakes movement speed constants are balanced for smooth responsive animation`() {
         val perSquareMs = SnakesViewModel.WALK_STEPS_PER_SQUARE * SnakesViewModel.WALK_STEP_DELAY_MS
-        assertTrue("Expected slowed per-square walk time >= 450ms, got ${perSquareMs}ms", perSquareMs >= 450L)
-        assertTrue(SnakesViewModel.LADDER_STEPS * SnakesViewModel.LADDER_STEP_DELAY_MS >= 900L)
-        assertTrue(SnakesViewModel.SNAKE_STEPS * SnakesViewModel.SNAKE_STEP_DELAY_MS >= 900L)
+        val ladderMs = SnakesViewModel.LADDER_STEPS * SnakesViewModel.LADDER_STEP_DELAY_MS
+        val snakeMs = SnakesViewModel.SNAKE_STEPS * SnakesViewModel.SNAKE_STEP_DELAY_MS
+        assertTrue("Expected balanced per-square walk time in 150..300ms, got ${perSquareMs}ms", perSquareMs in 150L..300L)
+        assertTrue("Expected balanced ladder climb time in 400..800ms, got ${ladderMs}ms", ladderMs in 400L..800L)
+        assertTrue("Expected balanced snake slide time in 400..800ms, got ${snakeMs}ms", snakeMs in 400L..800L)
+        assertEquals(3000L, SnakesViewModel.MOVE_DECISION_WINDOW_MS)
     }
 
     @Test
