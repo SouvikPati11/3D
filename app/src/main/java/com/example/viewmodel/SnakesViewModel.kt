@@ -85,12 +85,12 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         const val MOVE_DECISION_WINDOW_MS = 3000L
         const val DECISION_TICK_MS = 100L
         const val WALK_STEPS_PER_SQUARE = 8
-        const val WALK_STEP_DELAY_MS = 25L
-        const val JUMP_ANTICIPATION_DELAY_MS = 180L
+        const val WALK_STEP_DELAY_MS = 22L
+        const val JUMP_ANTICIPATION_DELAY_MS = 160L
         const val LADDER_STEPS = 22
-        const val LADDER_STEP_DELAY_MS = 24L
+        const val LADDER_STEP_DELAY_MS = 22L
         const val SNAKE_STEPS = 24
-        const val SNAKE_STEP_DELAY_MS = 24L
+        const val SNAKE_STEP_DELAY_MS = 22L
     }
 
     val dataStore = GameDataStore(application.applicationContext)
@@ -106,10 +106,14 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(SnakesUiState())
     val uiState: StateFlow<SnakesUiState> = _uiState.asStateFlow()
 
+    private val _animatedTokenFlow = MutableStateFlow<SnakesAnimatedToken?>(null)
+    val animatedTokenFlow: StateFlow<SnakesAnimatedToken?> = _animatedTokenFlow.asStateFlow()
+
     private var actionJob: Job? = null
     private var aiLoopJob: Job? = null
     private var bannerJob: Job? = null
     private var decisionTimerJob: Job? = null
+    private var persistJob: Job? = null
     private var pendingDecision: PendingSnakesMoveDecision? = null
     private var resolvedDecisionRollId: Long = -1L
     private var isProcessing = false
@@ -272,7 +276,12 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
 
     fun persistCurrentState() {
         val state = _uiState.value.gameState ?: return
-        viewModelScope.launch {
+        persistStateAsync(state)
+    }
+
+    private fun persistStateAsync(state: SnakesGameState) {
+        persistJob?.cancel()
+        persistJob = viewModelScope.launch {
             runCatching { dataStore.saveSnakesGameState(state) }
         }
     }
@@ -796,6 +805,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             jumpType = outcome.jumpType
         )
 
+        _animatedTokenFlow.value = null
         _uiState.update {
             it.copy(
                 gameState = result.nextState,
@@ -810,9 +820,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         showBanner(outcome.bannerMessage)
-        viewModelScope.launch {
-            runCatching { dataStore.saveSnakesGameState(result.nextState) }
-        }
+        persistStateAsync(result.nextState)
         return true
     }
 
@@ -835,15 +843,11 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             val x = start.x + (end.x - start.x) * easedT
             val y = start.y + (end.y - start.y) * easedT
             val arc = sin(rawT * Math.PI).toFloat() * arcMultiplier
-            _uiState.update {
-                it.copy(
-                    animatedToken = SnakesAnimatedToken(
-                        color = color,
-                        point = BoardPoint(x, y),
-                        hopElevation = arc
-                    )
-                )
-            }
+            _animatedTokenFlow.value = SnakesAnimatedToken(
+                color = color,
+                point = BoardPoint(x, y),
+                hopElevation = arc
+            )
             delay(stepDelayMs)
         }
     }
@@ -872,15 +876,11 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             val x = u * u * u * start.x + 3f * u * u * t * c1.x + 3f * u * t * t * c2.x + t * t * t * end.x
             val y = u * u * u * start.y + 3f * u * u * t * c1.y + 3f * u * t * t * c2.y + t * t * t * end.y
             val arc = sin(rawT * Math.PI).toFloat() * 0.38f
-            _uiState.update {
-                it.copy(
-                    animatedToken = SnakesAnimatedToken(
-                        color = color,
-                        point = BoardPoint(x, y),
-                        hopElevation = arc
-                    )
-                )
-            }
+            _animatedTokenFlow.value = SnakesAnimatedToken(
+                color = color,
+                point = BoardPoint(x, y),
+                hopElevation = arc
+            )
             delay(stepDelayMs)
         }
     }
@@ -916,6 +916,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         actionJob = null
         aiLoopJob?.cancel()
         aiLoopJob = null
+        _animatedTokenFlow.value = null
         isProcessing = false
     }
 
@@ -923,6 +924,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         cancelActionAndAiJobs()
         bannerJob?.cancel()
         bannerJob = null
+        persistJob?.cancel()
+        persistJob = null
     }
 
     override fun onCleared() {

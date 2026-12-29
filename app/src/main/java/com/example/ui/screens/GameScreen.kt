@@ -86,9 +86,12 @@ import com.example.ui.components.palette
 import com.example.ui.components.resolveLudoCornerColors
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viewmodel.AnimatedTokenOverride
 import com.example.viewmodel.MatchUiState
 import com.example.viewmodel.TurnHistoryEntry
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun GameScreen(
@@ -106,7 +109,8 @@ fun GameScreen(
     onThemeModeChange: (AppThemeMode) -> Unit = {},
     onToggleMusic: () -> Unit = {},
     isRewardedAdBusy: Boolean = false,
-    onSkipTurnWithAd: () -> Unit = {}
+    onSkipTurnWithAd: () -> Unit = {},
+    animatedTokenFlow: StateFlow<AnimatedTokenOverride?>? = null
 ) {
     val gameState = uiState.gameState ?: return
     val themeColors = LudoTheme.colors
@@ -392,9 +396,10 @@ fun GameScreen(
                                     .widthIn(max = sidePaneMaxWidth)
                             )
 
-                            LudoBoardCanvas(
+                            ObservedLudoBoardCanvas(
                                 gameState = gameState,
-                                animatedToken = uiState.animatedToken,
+                                animatedTokenFlow = animatedTokenFlow,
+                                fallbackAnimatedToken = uiState.animatedToken,
                                 captureBurst = uiState.captureBurst,
                                 baseDeployEffect = uiState.baseDeployEffect,
                                 safeLandingEffect = uiState.safeLandingEffect,
@@ -435,9 +440,10 @@ fun GameScreen(
                             )
                         },
                         board = {
-                            LudoBoardCanvas(
+                            ObservedLudoBoardCanvas(
                                 gameState = gameState,
-                                animatedToken = uiState.animatedToken,
+                                animatedTokenFlow = animatedTokenFlow,
+                                fallbackAnimatedToken = uiState.animatedToken,
                                 captureBurst = uiState.captureBurst,
                                 baseDeployEffect = uiState.baseDeployEffect,
                                 safeLandingEffect = uiState.safeLandingEffect,
@@ -504,9 +510,10 @@ fun GameScreen(
                                     .widthIn(max = sidePaneMaxWidth)
                             )
 
-                            LudoBoardCanvas(
+                            ObservedLudoBoardCanvas(
                                 gameState = gameState,
-                                animatedToken = uiState.animatedToken,
+                                animatedTokenFlow = animatedTokenFlow,
+                                fallbackAnimatedToken = uiState.animatedToken,
                                 captureBurst = uiState.captureBurst,
                                 baseDeployEffect = uiState.baseDeployEffect,
                                 safeLandingEffect = uiState.safeLandingEffect,
@@ -546,9 +553,10 @@ fun GameScreen(
                             )
                         },
                         board = {
-                            LudoBoardCanvas(
+                            ObservedLudoBoardCanvas(
                                 gameState = gameState,
-                                animatedToken = uiState.animatedToken,
+                                animatedTokenFlow = animatedTokenFlow,
+                                fallbackAnimatedToken = uiState.animatedToken,
                                 captureBurst = uiState.captureBurst,
                                 baseDeployEffect = uiState.baseDeployEffect,
                                 safeLandingEffect = uiState.safeLandingEffect,
@@ -896,4 +904,34 @@ private fun TurnHistoryRow(entry: TurnHistoryEntry) {
             )
         }
     }
+}
+
+@Composable
+private fun ObservedLudoBoardCanvas(
+    gameState: com.example.game.LudoGameState,
+    animatedTokenFlow: StateFlow<AnimatedTokenOverride?>?,
+    fallbackAnimatedToken: AnimatedTokenOverride?,
+    captureBurst: com.example.viewmodel.CaptureBurstEffect?,
+    baseDeployEffect: com.example.viewmodel.BaseDeployEffect?,
+    safeLandingEffect: com.example.viewmodel.SafeLandingEffect?,
+    homeFinishEffect: com.example.viewmodel.HomeFinishEffect?,
+    onTokenTap: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val flowToken = if (animatedTokenFlow != null) {
+        val observed by animatedTokenFlow.collectAsStateWithLifecycle()
+        observed
+    } else {
+        null
+    }
+    LudoBoardCanvas(
+        gameState = gameState,
+        animatedToken = flowToken ?: fallbackAnimatedToken,
+        captureBurst = captureBurst,
+        baseDeployEffect = baseDeployEffect,
+        safeLandingEffect = safeLandingEffect,
+        homeFinishEffect = homeFinishEffect,
+        onTokenTap = onTokenTap,
+        modifier = modifier
+    )
 }

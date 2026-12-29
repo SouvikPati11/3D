@@ -243,196 +243,204 @@ fun SnakesComputerPlayerAreaCard(
     } else if (themeColors.isDark) {
         themeColors.cardElevated
     } else {
-        Color.White
+        palette.base.copy(alpha = 0.14f)
     }
     val targetBottomBg = if (isActiveTurn) {
-        palette.base.copy(alpha = if (themeColors.isDark) 0.24f else 0.14f)
-    } else {
+        palette.base.copy(alpha = if (themeColors.isDark) 0.34f else 0.24f)
+    } else if (themeColors.isDark) {
         themeColors.cardSurface
+    } else {
+        palette.dark.copy(alpha = 0.10f)
     }
 
     val topBg by animateColorAsState(targetTopBg, tween(220), label = "snakes_opponent_top_bg")
     val bottomBg by animateColorAsState(targetBottomBg, tween(220), label = "snakes_opponent_bottom_bg")
     val borderColor by animateColorAsState(
-        targetValue = if (isActiveTurn) uiAccent else palette.base.copy(alpha = if (themeColors.isDark) 0.42f else 0.30f),
+        targetValue = if (isActiveTurn) GoldAccent else palette.base.copy(alpha = if (themeColors.isDark) 0.48f else 0.42f),
         animationSpec = tween(220),
         label = "snakes_opponent_card_border"
     )
 
-    val diceSize = if (compact) 44.dp else 50.dp
+    val diceSize = if (compact) 40.dp else 46.dp
+    val pinBadgeSize = if (compact) 34.dp else 40.dp
+    val boxPadding = if (compact) 3.dp else 4.dp
+    val arrowSize = if (compact) 19.dp else 23.dp
     val displayedOpponentDice = when {
         isActiveTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
         isActiveTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
         else -> uiState.playerDiceValues[bot.color] ?: gameState.diceValue
     }
 
-    val statusLabel = when {
-        !isActiveTurn -> "Wait"
-        gameState.winner == bot.color -> "Won!"
-        uiState.isDiceRolling -> "Roll"
-        gameState.turnPhase == SnakesTurnPhase.ANIMATING_MOVE -> "Move"
-        else -> "Turn"
-    }
+    val showOpponentArrow = isActiveTurn &&
+        !uiState.isDiceRolling &&
+        gameState.turnPhase == SnakesTurnPhase.AWAITING_ROLL &&
+        !gameState.isPaused &&
+        gameState.winner == null
 
-    Box(
-        modifier = modifier
-            .drawBehind {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier.testTag("snakes_hud_${bot.color.name.lowercase()}")
+    ) {
+        if (horizontalSide == BoardHorizontalSide.RIGHT && showOpponentArrow) {
+            Yellow3DTurnArrow(
+                visible = true,
+                direction = ArrowDirection.RIGHT,
+                arrowSize = arrowSize,
+                tag = "active_opponent_turn_arrow"
+            )
+        }
+
+        Box(
+            modifier = Modifier.drawBehind {
                 if (isActiveTurn) {
                     val glowPad = 4.dp.toPx()
                     drawRoundRect(
-                        color = uiAccent.copy(alpha = 0.24f),
+                        color = GoldAccent.copy(alpha = 0.28f),
                         topLeft = Offset(-glowPad, -glowPad),
                         size = Size(size.width + glowPad * 2f, size.height + glowPad * 2f),
-                        cornerRadius = CornerRadius(22.dp.toPx())
+                        cornerRadius = CornerRadius(20.dp.toPx())
                     )
                     drawRoundRect(
-                        color = GoldAccent.copy(alpha = 0.34f),
+                        color = uiAccent.copy(alpha = 0.30f),
                         topLeft = Offset(-glowPad * 0.45f, -glowPad * 0.45f),
                         size = Size(size.width + glowPad * 0.9f, size.height + glowPad * 0.9f),
-                        cornerRadius = CornerRadius(20.dp.toPx()),
-                        style = Stroke(width = 2.dp.toPx())
+                        cornerRadius = CornerRadius(18.dp.toPx()),
+                        style = Stroke(width = 1.8.dp.toPx())
                     )
                 }
             }
-            .testTag("snakes_hud_${bot.color.name.lowercase()}")
-    ) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 8.dp else 4.dp),
-            border = BorderStroke(if (isActiveTurn) 2.2.dp else 1.25.dp, borderColor),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
-            Box(
-                modifier = Modifier
-                    .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
-                    .testTag("snakes_computer_area_${bot.color.name.lowercase()}")
-                    .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 5.dp else 6.dp)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 8.dp else 4.dp),
+                border = BorderStroke(if (isActiveTurn) 2.2.dp else 1.3.dp, borderColor),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
-                Column(
-                    horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
-                        Alignment.Start
-                    } else {
-                        Alignment.End
-                    }
+                Box(
+                    modifier = Modifier
+                        .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
+                        .testTag("snakes_computer_area_${bot.color.name.lowercase()}")
+                        .padding(
+                            horizontal = if (compact) 6.dp else 8.dp,
+                            vertical = if (compact) 4.dp else 5.dp
+                        )
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(palette.light, palette.base, palette.dark)
-                                    )
-                                )
-                                .border(1.dp, palette.dark.copy(alpha = 0.72f), CircleShape)
-                        )
-                        Text(
-                            text = bot.color.displayName,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
-                            ),
-                            color = if (isActiveTurn) uiAccent else themeColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(if (compact) 3.dp else 4.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (horizontalSide == BoardHorizontalSide.LEFT) {
-                            Dice3DView(
-                                faceValue = displayedOpponentDice,
-                                isRolling = isActiveTurn && uiState.isDiceRolling,
-                                canRoll = false,
-                                activeColor = bot.color,
-                                onRollClick = {},
-                                size = diceSize,
-                                tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
-                                rollId = if (isActiveTurn) uiState.rollId else 0L,
-                                isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
-                                lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
-                            )
-                            SnakesOpponentBadgeColumn(
-                                position = bot.position,
-                                statusLabel = statusLabel,
-                                isActiveTurn = isActiveTurn,
-                                uiAccent = uiAccent,
-                                borderColor = borderColor,
-                                alignEnd = false
-                            )
+                    Column(
+                        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
+                            Alignment.Start
                         } else {
-                            SnakesOpponentBadgeColumn(
-                                position = bot.position,
-                                statusLabel = statusLabel,
-                                isActiveTurn = isActiveTurn,
-                                uiAccent = uiAccent,
-                                borderColor = borderColor,
-                                alignEnd = true
+                            Alignment.End
+                        }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(palette.light, palette.base, palette.dark)
+                                        )
+                                    )
+                                    .border(1.dp, palette.dark.copy(alpha = 0.65f), CircleShape)
                             )
-                            Dice3DView(
-                                faceValue = displayedOpponentDice,
-                                isRolling = isActiveTurn && uiState.isDiceRolling,
-                                canRoll = false,
-                                activeColor = bot.color,
-                                onRollClick = {},
-                                size = diceSize,
-                                tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
-                                rollId = if (isActiveTurn) uiState.rollId else 0L,
-                                isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
-                                lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
+                            Text(
+                                text = bot.color.displayName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
+                                ),
+                                color = if (isActiveTurn) uiAccent else themeColors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = themeColors.cardSurface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, borderColor.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = if (bot.position == 0) "Start" else "#${bot.position}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (isActiveTurn) uiAccent else themeColors.accentText,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(if (compact) 3.dp else 4.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+                        ) {
+                            if (horizontalSide == BoardHorizontalSide.LEFT) {
+                                PlayerPinTokenBadge(
+                                    color = bot.color,
+                                    isActive = isActiveTurn,
+                                    badgeSize = pinBadgeSize
+                                )
+                                BeveledDiceDisplayBox(
+                                    palette = palette,
+                                    isActive = isActiveTurn,
+                                    boxPadding = boxPadding
+                                ) {
+                                    Dice3DView(
+                                        faceValue = displayedOpponentDice,
+                                        isRolling = isActiveTurn && uiState.isDiceRolling,
+                                        canRoll = false,
+                                        activeColor = bot.color,
+                                        onRollClick = {},
+                                        size = diceSize,
+                                        tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
+                                        rollId = if (isActiveTurn) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
+                                        lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
+                                    )
+                                }
+                            } else {
+                                BeveledDiceDisplayBox(
+                                    palette = palette,
+                                    isActive = isActiveTurn,
+                                    boxPadding = boxPadding
+                                ) {
+                                    Dice3DView(
+                                        faceValue = displayedOpponentDice,
+                                        isRolling = isActiveTurn && uiState.isDiceRolling,
+                                        canRoll = false,
+                                        activeColor = bot.color,
+                                        onRollClick = {},
+                                        size = diceSize,
+                                        tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
+                                        rollId = if (isActiveTurn) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
+                                        lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
+                                    )
+                                }
+                                PlayerPinTokenBadge(
+                                    color = bot.color,
+                                    isActive = isActiveTurn,
+                                    badgeSize = pinBadgeSize
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SnakesOpponentBadgeColumn(
-    position: Int,
-    statusLabel: String,
-    isActiveTurn: Boolean,
-    uiAccent: Color,
-    borderColor: Color,
-    alignEnd: Boolean
-) {
-    val themeColors = LudoTheme.colors
-    Column(
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = themeColors.cardSurface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, borderColor.copy(alpha = 0.65f))
-        ) {
-            Text(
-                text = if (position == 0) "Start" else "#$position",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = if (isActiveTurn) uiAccent else themeColors.accentText,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        if (horizontalSide == BoardHorizontalSide.LEFT && showOpponentArrow) {
+            Yellow3DTurnArrow(
+                visible = true,
+                direction = ArrowDirection.LEFT,
+                arrowSize = arrowSize,
+                tag = "active_opponent_turn_arrow"
             )
         }
-        Text(
-            text = statusLabel,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.SemiBold
-            ),
-            color = if (isActiveTurn) uiAccent else themeColors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -463,28 +471,32 @@ fun SnakesHumanDicePanel(
     } else if (themeColors.isDark) {
         themeColors.cardElevated
     } else {
-        Color.White
+        humanPalette.base.copy(alpha = 0.14f)
     }
     val targetBottomBg = if (isHumanTurn) {
-        humanPalette.base.copy(alpha = if (themeColors.isDark) 0.26f else 0.15f)
-    } else {
+        humanPalette.base.copy(alpha = if (themeColors.isDark) 0.34f else 0.24f)
+    } else if (themeColors.isDark) {
         themeColors.cardSurface
+    } else {
+        humanPalette.dark.copy(alpha = 0.10f)
     }
 
     val topBg by animateColorAsState(targetTopBg, tween(220), label = "snakes_human_top_bg")
     val bottomBg by animateColorAsState(targetBottomBg, tween(220), label = "snakes_human_bottom_bg")
     val borderColor by animateColorAsState(
         targetValue = when {
-            isDecisionActive -> GoldAccent
-            isHumanTurn -> humanAccent
-            else -> humanPalette.base.copy(alpha = if (themeColors.isDark) 0.45f else 0.34f)
+            isDecisionActive || isHumanTurn -> GoldAccent
+            else -> humanPalette.base.copy(alpha = if (themeColors.isDark) 0.48f else 0.42f)
         },
         animationSpec = tween(220),
         label = "snakes_human_panel_border"
     )
 
-    val diceSize = if (compactMode) 46.dp else 52.dp
+    val diceSize = if (compactMode) 40.dp else 46.dp
+    val pinBadgeSize = if (compactMode) 34.dp else 40.dp
+    val boxPadding = if (compactMode) 3.dp else 4.dp
     val ringSize = diceSize + 14.dp
+    val arrowSize = if (compactMode) 19.dp else 23.dp
     val secsLeft = if (isDecisionActive) {
         ceil(uiState.decisionRemainingMs / 1000.0).toInt().coerceIn(1, 3)
     } else {
@@ -492,141 +504,152 @@ fun SnakesHumanDicePanel(
     }
     val sqLabel = if (human.position == 0) "Start" else "#${human.position}"
 
-    Box(
-        modifier = modifier
-            .drawBehind {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier.testTag("snakes_hud_${human.color.name.lowercase()}")
+    ) {
+        Box(
+            modifier = Modifier.drawBehind {
                 if (isHumanTurn) {
-                    val glowColor = if (isDecisionActive) GoldAccent else humanAccent
                     val glowPad = 4.dp.toPx()
                     drawRoundRect(
-                        color = glowColor.copy(alpha = 0.26f),
+                        color = GoldAccent.copy(alpha = if (isDecisionActive) 0.42f else 0.28f),
                         topLeft = Offset(-glowPad, -glowPad),
                         size = Size(size.width + glowPad * 2f, size.height + glowPad * 2f),
-                        cornerRadius = CornerRadius(22.dp.toPx())
+                        cornerRadius = CornerRadius(20.dp.toPx())
                     )
                     drawRoundRect(
-                        color = GoldAccent.copy(alpha = if (isDecisionActive) 0.65f else 0.36f),
+                        color = humanAccent.copy(alpha = if (isDecisionActive) 0.45f else 0.30f),
                         topLeft = Offset(-glowPad * 0.45f, -glowPad * 0.45f),
                         size = Size(size.width + glowPad * 0.9f, size.height + glowPad * 0.9f),
-                        cornerRadius = CornerRadius(20.dp.toPx()),
-                        style = Stroke(width = 2.dp.toPx())
+                        cornerRadius = CornerRadius(18.dp.toPx()),
+                        style = Stroke(width = 1.8.dp.toPx())
                     )
                 }
             }
-            .testTag("snakes_hud_${human.color.name.lowercase()}")
-    ) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (isHumanTurn) 9.dp else 4.dp),
-            border = BorderStroke(if (isHumanTurn) 2.2.dp else 1.25.dp, borderColor),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
-            Box(
-                modifier = Modifier
-                    .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
-                    .testTag("snakes_human_dice_panel")
-                    .padding(horizontal = if (compactMode) 7.dp else 9.dp, vertical = if (compactMode) 4.dp else 6.dp)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isHumanTurn) 9.dp else 4.dp),
+                border = BorderStroke(if (isHumanTurn) 2.2.dp else 1.3.dp, borderColor),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
-                Column(horizontalAlignment = Alignment.Start) {
-                    // Compact human identity header + square badge
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(humanPalette.light, humanPalette.base, humanPalette.dark)
-                                    )
-                                )
-                                .border(1.dp, humanPalette.dark.copy(alpha = 0.72f), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Person,
-                                contentDescription = "You",
-                                tint = humanPalette.onBase,
-                                modifier = Modifier.size(10.dp)
-                            )
-                        }
-                        Text(
-                            text = "${human.name} • ${human.color.displayName}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = humanAccent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                Box(
+                    modifier = Modifier
+                        .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
+                        .testTag("snakes_human_dice_panel")
+                        .padding(
+                            horizontal = if (compactMode) 6.dp else 8.dp,
+                            vertical = if (compactMode) 4.dp else 5.dp
                         )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = themeColors.cardSurface.copy(alpha = 0.94f),
-                            border = BorderStroke(1.dp, borderColor.copy(alpha = 0.65f))
+                ) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        // Compact human identity header + square badge
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = sqLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = if (isHumanTurn) humanAccent else themeColors.accentText,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(if (compactMode) 2.dp else 3.dp))
-
-                    // Snug Dice + Countdown Ring + Yellow Arrow + Action button
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(ringSize)
-                        ) {
-                            DiceCountdownRing(
-                                isActive = isDecisionActive,
-                                rollId = uiState.decisionRollId,
-                                ringSize = ringSize,
-                                totalMs = uiState.decisionTotalMs,
-                                accentColor = GoldAccent,
-                                tag = "dice_countdown_ring"
-                            )
-
-                            val displayedHumanDice = when {
-                                isHumanTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
-                                isHumanTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
-                                else -> uiState.playerDiceValues[human.color] ?: gameState.diceValue
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(humanPalette.light, humanPalette.base, humanPalette.dark)
+                                        )
+                                    )
+                                    .border(1.dp, humanPalette.dark.copy(alpha = 0.72f), CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = "You",
+                                    tint = humanPalette.onBase,
+                                    modifier = Modifier.size(9.dp)
+                                )
                             }
-                            Dice3DView(
-                                faceValue = displayedHumanDice,
-                                isRolling = isHumanTurn && uiState.isDiceRolling,
-                                canRoll = canHumanRoll,
-                                activeColor = human.color,
-                                onRollClick = onRollDice,
-                                size = diceSize,
-                                tag = "dice_button",
-                                rollId = if (isHumanTurn) uiState.rollId else 0L,
-                                isFinalFaceLocked = isHumanTurn && uiState.isFinalFaceLocked,
-                                lockedFinalFace = if (isHumanTurn) uiState.activeRollResult else null
+                            Text(
+                                text = "${human.name} • ${human.color.displayName}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = humanAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = themeColors.cardSurface.copy(alpha = 0.94f),
+                                border = BorderStroke(1.dp, borderColor.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = sqLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (isHumanTurn) humanAccent else themeColors.accentText,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                         }
 
-                        if (canHumanRoll) {
-                            Yellow3DTurnArrow(
-                                visible = true,
-                                direction = ArrowDirection.LEFT,
-                                arrowSize = if (compactMode) 18.dp else 22.dp,
-                                tag = "human_turn_arrow"
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        // Reference-matched horizontal tray: [Pin] [CountdownRing + BeveledDiceDisplayBox]
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 5.dp else 7.dp)
                         ) {
-                            if (isDecisionActive) {
+                            PlayerPinTokenBadge(
+                                color = human.color,
+                                isActive = isHumanTurn,
+                                badgeSize = pinBadgeSize
+                            )
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(ringSize)
+                            ) {
+                                DiceCountdownRing(
+                                    isActive = isDecisionActive,
+                                    rollId = uiState.decisionRollId,
+                                    ringSize = ringSize,
+                                    totalMs = uiState.decisionTotalMs,
+                                    accentColor = GoldAccent,
+                                    tag = "dice_countdown_ring"
+                                )
+
+                                val displayedHumanDice = when {
+                                    isHumanTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
+                                    isHumanTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
+                                    else -> uiState.playerDiceValues[human.color] ?: gameState.diceValue
+                                }
+                                BeveledDiceDisplayBox(
+                                    palette = humanPalette,
+                                    isActive = isHumanTurn,
+                                    boxPadding = boxPadding
+                                ) {
+                                    Dice3DView(
+                                        faceValue = displayedHumanDice,
+                                        isRolling = isHumanTurn && uiState.isDiceRolling,
+                                        canRoll = canHumanRoll,
+                                        activeColor = human.color,
+                                        onRollClick = onRollDice,
+                                        size = diceSize,
+                                        tag = "dice_button",
+                                        rollId = if (isHumanTurn) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isHumanTurn && uiState.isFinalFaceLocked,
+                                        lockedFinalFace = if (isHumanTurn) uiState.activeRollResult else null
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
+
+                        if (isDecisionActive) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 LudoGameButton(
                                     onClick = onConfirmMove,
                                     enabled = true,
@@ -635,11 +658,11 @@ fun SnakesHumanDicePanel(
                                     borderColor = Color(0xFFA66E00),
                                     minHeight = 48.dp,
                                     contentPadding = PaddingValues(
-                                        horizontal = if (compactMode) 8.dp else 12.dp,
-                                        vertical = 6.dp
+                                        horizontal = if (compactMode) 8.dp else 10.dp,
+                                        vertical = 4.dp
                                     ),
                                     modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 84.dp, minHeight = 48.dp)
                                         .testTag("snakes_confirm_move_button")
                                 ) {
                                     Icon(
@@ -661,54 +684,53 @@ fun SnakesHumanDicePanel(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            } else {
-                                LudoGameButton(
-                                    onClick = onRollDice,
-                                    enabled = canHumanRoll,
-                                    containerColor = humanPalette.base,
-                                    contentColor = humanPalette.onBase,
-                                    borderColor = humanPalette.dark.copy(alpha = 0.85f),
-                                    minHeight = 48.dp,
-                                    contentPadding = PaddingValues(
-                                        horizontal = if (compactMode) 8.dp else 12.dp,
-                                        vertical = 6.dp
-                                    ),
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("roll_dice_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Casino,
-                                        contentDescription = "Roll dice",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = if (isHumanTurn) "Roll" else "Wait",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                }
-                                if (uiState.isDiceRolling && isHumanTurn) {
-                                    Text(
-                                        text = "Rolling...",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = humanAccent,
-                                        maxLines = 1
-                                    )
-                                } else if (gameState.turnPhase == SnakesTurnPhase.ANIMATING_MOVE && isHumanTurn) {
-                                    Text(
-                                        text = "Moving...",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = humanAccent,
-                                        maxLines = 1
-                                    )
-                                }
+                            }
+                        } else {
+                            LudoGameButton(
+                                onClick = onRollDice,
+                                enabled = canHumanRoll,
+                                containerColor = humanPalette.base,
+                                contentColor = humanPalette.onBase,
+                                borderColor = humanPalette.dark.copy(alpha = 0.85f),
+                                minHeight = 48.dp,
+                                contentPadding = PaddingValues(
+                                    horizontal = if (compactMode) 8.dp else 12.dp,
+                                    vertical = 4.dp
+                                ),
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
+                                    .testTag("roll_dice_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Casino,
+                                    contentDescription = "Roll dice",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = when {
+                                        uiState.isDiceRolling && isHumanTurn -> "Rolling"
+                                        gameState.turnPhase == SnakesTurnPhase.ANIMATING_MOVE && isHumanTurn -> "Moving"
+                                        isHumanTurn -> "Roll"
+                                        else -> "Wait"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+
+        if (canHumanRoll) {
+            Yellow3DTurnArrow(
+                visible = true,
+                direction = ArrowDirection.LEFT,
+                arrowSize = arrowSize,
+                tag = "human_turn_arrow"
+            )
         }
     }
 }

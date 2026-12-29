@@ -89,8 +89,6 @@ fun LudoNavGraph(
     val savedGame by viewModel.savedGame.collectAsStateWithLifecycle()
     val savedSnakesGame by snakesViewModel.savedSnakesGame.collectAsStateWithLifecycle()
     val setupConfig by viewModel.setupConfig.collectAsStateWithLifecycle()
-    val matchUiState by viewModel.matchUiState.collectAsStateWithLifecycle()
-    val snakesUiState by snakesViewModel.uiState.collectAsStateWithLifecycle()
     val adsUiState by UnityAdsManager.adsUiState.collectAsStateWithLifecycle()
 
     NavHost(
@@ -201,9 +199,11 @@ fun LudoNavGraph(
         }
 
         composable(LudoRoutes.GAME) {
+            val matchUiState by viewModel.matchUiState.collectAsStateWithLifecycle()
             val isLocal = matchUiState.gameState?.isLocalMultiplayer == true
             GameScreen(
                 uiState = matchUiState,
+                animatedTokenFlow = viewModel.animatedTokenFlow,
                 settings = settings,
                 onRollDice = { viewModel.onHumanRollDice() },
                 onTokenTap = { tokenId -> viewModel.onHumanTokenSelected(tokenId) },
@@ -272,8 +272,10 @@ fun LudoNavGraph(
         }
 
         composable(LudoRoutes.SNAKES_GAME) {
+            val snakesUiState by snakesViewModel.uiState.collectAsStateWithLifecycle()
             SnakesGameScreen(
                 uiState = snakesUiState,
+                animatedTokenFlow = snakesViewModel.animatedTokenFlow,
                 settings = settings,
                 onRollDice = { snakesViewModel.onRollDice() },
                 onConfirmMove = { snakesViewModel.confirmPendingMove() },
@@ -345,6 +347,8 @@ fun LudoNavGraph(
             }
 
             val isSnakesMode = mode == ResultGameMode.SNAKES_AND_LADDERS
+            val matchUiState by viewModel.matchUiState.collectAsStateWithLifecycle()
+            val snakesUiState by snakesViewModel.uiState.collectAsStateWithLifecycle()
             val isMatchTrackedInLudoVm = !isSnakesMode && matchId.isNotBlank() && (
                 matchId == matchUiState.lastCompletedMatchId ||
                     matchId == matchUiState.pendingSettlementMatchId ||

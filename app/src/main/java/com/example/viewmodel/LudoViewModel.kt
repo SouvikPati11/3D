@@ -135,9 +135,16 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private val _matchUiState = MutableStateFlow(MatchUiState())
     val matchUiState: StateFlow<MatchUiState> = _matchUiState.asStateFlow()
 
+    private val _animatedTokenFlow = MutableStateFlow<AnimatedTokenOverride?>(null)
+    val animatedTokenFlow: StateFlow<AnimatedTokenOverride?> = _animatedTokenFlow.asStateFlow()
+
     private var humanActionJob: Job? = null
     private var aiLoopJob: Job? = null
     private var bannerClearJob: Job? = null
+    private var persistJob: Job? = null
+    private var baseDeployJob: Job? = null
+    private var safeLandingJob: Job? = null
+    private var homeFinishJob: Job? = null
     private var isProcessingAction = false
     private var rollSequence = 0L
 
@@ -398,6 +405,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val latest = _matchUiState.value.gameState ?: return false
         if (latest.isLocalMultiplayer || latest.winner != null || latest.isPaused) return false
         if (!latest.currentPlayer.isHuman || latest.skipsRemaining <= 0) return false
+        if (isProcessingAction || _matchUiState.value.isDiceRolling || humanActionJob?.isActive == true) return false
         if (latest.turnPhase != TurnPhase.AWAITING_ROLL && latest.turnPhase != TurnPhase.AWAITING_TOKEN_SELECTION) {
             return false
         }
@@ -411,6 +419,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             diceValue = latest.diceValue,
             summary = "Skipped turn via Rewarded Ad (${nextState.skipsRemaining} left)"
         )
+        _animatedTokenFlow.value = null
         _matchUiState.update {
             it.copy(
                 gameState = nextState,
@@ -422,9 +431,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         showEventBanner("${skippedPlayer.name} skipped! (${nextState.skipsRemaining} left)")
-        viewModelScope.launch {
-            dataStore.saveGameState(nextState)
-        }
+        persistStateAsync(nextState)
         scheduleAiTurnIfNeeded()
         return true
     }
@@ -640,9 +647,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun persistCurrentState() {
         val state = _matchUiState.value.gameState ?: return
-        viewModelScope.launch {
-            runCatching { dataStore.saveGameState(state) }
-        }
+        persistStateAsync(state)
     }
 
     fun onHumanRollDice() {
@@ -1038,6 +1043,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 isBaseExit = fromProgress < 0
             )
 
+            _animatedTokenFlow.value = null
             _matchUiState.update {
                 it.copy(
                     gameState = result.nextState,
@@ -1059,6 +1065,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 _matchUiState.update { it.copy(captureBurst = null) }
             }
         } finally {
+            _animatedTokenFlow.value = null
             if (!moveCommitted) {
                 withContext(NonCancellable) {
                     _matchUiState.update { ui ->
@@ -1077,17 +1084,19 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun persistStateAsync(state: LudoGameState) {
-        viewModelScope.launch {
+        persistJob?.cancel()
+        persistJob = viewModelScope.launch {
             runCatching { dataStore.saveGameState(state) }
         }
     }
 
     private fun triggerBaseDeployEffect(point: BoardPoint, color: PlayerColor) {
         val effectKey = System.nanoTime()
+        baseDeployJob?.cancel()
         _matchUiState.update {
             it.copy(baseDeployEffect = BaseDeployEffect(point = point, color = color, key = effectKey))
         }
-        viewModelScope.launch {
+        baseDeployJob = viewModelScope.launch {
             delay(540L)
             _matchUiState.update {
                 if (it.baseDeployEffect?.key == effectKey) it.copy(baseDeployEffect = null) else it
@@ -1097,6 +1106,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun triggerSafeLandingEffect(point: BoardPoint, color: PlayerColor, isHomeStretch: Boolean) {
         val effectKey = System.nanoTime()
+        safeLandingJob?.cancel()
         _matchUiState.update {
             it.copy(
                 safeLandingEffect = SafeLandingEffect(
@@ -1107,7 +1117,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
-        viewModelScope.launch {
+        safeLandingJob = viewModelScope.launch {
             delay(540L)
             _matchUiState.update {
                 if (it.safeLandingEffect?.key == effectKey) it.copy(safeLandingEffect = null) else it
@@ -1117,10 +1127,11 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun triggerHomeFinishEffect(point: BoardPoint, color: PlayerColor) {
         val effectKey = System.nanoTime()
+        homeFinishJob?.cancel()
         _matchUiState.update {
             it.copy(homeFinishEffect = HomeFinishEffect(point = point, color = color, key = effectKey))
         }
-        viewModelScope.launch {
+        homeFinishJob = viewModelScope.launch {
             delay(680L)
             _matchUiState.update {
                 if (it.homeFinishEffect?.key == effectKey) it.copy(homeFinishEffect = null) else it
@@ -1165,16 +1176,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val x = start.x + (end.x - start.x) * t
             val y = start.y + (end.y - start.y) * t
             val arc = kotlin.math.sin(t * Math.PI).toFloat() * arcMultiplier
-            _matchUiState.update {
-                it.copy(
-                    animatedToken = AnimatedTokenOverride(
-                        color = color,
-                        tokenId = tokenId,
-                        point = BoardPoint(x, y),
-                        hopElevation = arc
-                    )
-                )
-            }
+            _animatedTokenFlow.value = AnimatedTokenOverride(
+                color = color,
+                tokenId = tokenId,
+                point = BoardPoint(x, y),
+                hopElevation = arc
+            )
             delay(stepDelayMs)
         }
     }
@@ -1198,6 +1205,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         humanActionJob = null
         aiLoopJob?.cancel()
         aiLoopJob = null
+        _animatedTokenFlow.value = null
         isProcessingAction = false
     }
 
@@ -1205,6 +1213,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         cancelActionAndAiJobs()
         bannerClearJob?.cancel()
         bannerClearJob = null
+        baseDeployJob?.cancel()
+        baseDeployJob = null
+        safeLandingJob?.cancel()
+        safeLandingJob = null
+        homeFinishJob?.cancel()
+        homeFinishJob = null
+        persistJob?.cancel()
+        persistJob = null
     }
 
     override fun onCleared() {

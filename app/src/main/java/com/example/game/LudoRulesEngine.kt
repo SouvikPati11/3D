@@ -102,13 +102,15 @@ object LudoRulesEngine {
 
     fun nextActivePlayerIndex(players: List<PlayerState>, currentIndex: Int): Int {
         if (players.isEmpty()) return 0
-        for (offset in 1..players.size) {
-            val candidate = (currentIndex + offset) % players.size
+        val size = players.size
+        val safeStart = ((currentIndex % size) + size) % size
+        for (offset in 1..size) {
+            val candidate = (safeStart + offset) % size
             if (!players[candidate].hasWon) {
                 return candidate
             }
         }
-        return (currentIndex + 1) % players.size
+        return (safeStart + 1) % size
     }
 
     fun skipHumanTurn(state: LudoGameState): LudoGameState {

@@ -1,5 +1,19 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -10,6 +24,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.example.game.PlayerColor
 import com.example.ui.theme.GoldAccent
 import kotlin.math.asin
@@ -25,7 +41,8 @@ internal fun boostTokenTone(color: Color, lift: Float): Color = Color(
 private fun buildLocationPinPath(
     headCenter: Offset,
     headRadius: Float,
-    tipY: Float
+    tipY: Float,
+    outPath: Path
 ): Path {
     val d = (tipY - headCenter.y).coerceAtLeast(headRadius * 1.08f)
     val sinAlpha = (headRadius / d).coerceIn(0.15f, 0.96f)
@@ -43,28 +60,81 @@ private fun buildLocationPinPath(
         bottom = headCenter.y + headRadius
     )
 
-    return Path().apply {
-        moveTo(headCenter.x, tipY)
-        // Smooth concave left flank sweeping up to left tangent of circular head
-        cubicTo(
-            headCenter.x - waistHalfW * 0.42f, tipY - d * 0.14f,
-            headCenter.x - headRadius * 0.88f, waistY,
-            leftTanX, leftTanY
-        )
-        // Perfectly round upper dome arc (SW -> W -> N -> E -> SE clockwise)
-        arcTo(
-            rect = arcRect,
-            startAngleDegrees = 180f - alphaDeg,
-            sweepAngleDegrees = 180f + 2f * alphaDeg,
-            forceMoveTo = false
-        )
-        // Smooth concave right flank returning gracefully to the pin tip
-        cubicTo(
-            headCenter.x + headRadius * 0.88f, waistY,
-            headCenter.x + waistHalfW * 0.42f, tipY - d * 0.14f,
-            headCenter.x, tipY
-        )
-        close()
+    outPath.reset()
+    outPath.moveTo(headCenter.x, tipY)
+    // Smooth concave left flank sweeping up to left tangent of circular head
+    outPath.cubicTo(
+        headCenter.x - waistHalfW * 0.42f, tipY - d * 0.14f,
+        headCenter.x - headRadius * 0.88f, waistY,
+        leftTanX, leftTanY
+    )
+    // Perfectly round upper dome arc (SW -> W -> N -> E -> SE clockwise)
+    outPath.arcTo(
+        rect = arcRect,
+        startAngleDegrees = 180f - alphaDeg,
+        sweepAngleDegrees = 180f + 2f * alphaDeg,
+        forceMoveTo = false
+    )
+    // Smooth concave right flank returning gracefully to the pin tip
+    outPath.cubicTo(
+        headCenter.x + headRadius * 0.88f, waistY,
+        headCenter.x + waistHalfW * 0.42f, tipY - d * 0.14f,
+        headCenter.x, tipY
+    )
+    outPath.close()
+    return outPath
+}
+
+/**
+ * Compact rounded player-color compartment holding the exact shared 3D glossy pin-shaped token,
+ * used on the outer side of every Dice Display Area in both Ludo and Snakes & Ladders.
+ */
+@Composable
+fun PlayerPinTokenBadge(
+    color: PlayerColor,
+    isActive: Boolean,
+    modifier: Modifier = Modifier,
+    badgeSize: Dp = 36.dp
+) {
+    val palette = color.palette()
+    val pinPath = remember { Path() }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(badgeSize)
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        palette.light.copy(alpha = if (isActive) 0.34f else 0.22f),
+                        palette.base.copy(alpha = if (isActive) 0.46f else 0.30f),
+                        palette.dark.copy(alpha = if (isActive) 0.56f else 0.38f)
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    width = if (isActive) 1.5.dp else 1.dp,
+                    color = if (isActive) GoldAccent.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.32f)
+                ),
+                shape = shape
+            )
+            .padding(2.dp)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension * 0.34f
+            draw3dLocationPinToken(
+                center = Offset(size.width * 0.5f, size.height * 0.58f),
+                baseRadius = radius,
+                color = color,
+                pulseProgress = 0f,
+                isSelectable = false,
+                isActive = false,
+                hopElevation = 0f,
+                reusablePinPath = pinPath
+            )
+        }
     }
 }
 
@@ -80,7 +150,8 @@ internal fun DrawScope.draw3dLocationPinToken(
     pulseProgress: Float = 0f,
     isSelectable: Boolean = false,
     isActive: Boolean = false,
-    hopElevation: Float = 0f
+    hopElevation: Float = 0f,
+    reusablePinPath: Path? = null
 ) {
     val palette = color.palette()
     val r = baseRadius
@@ -221,7 +292,8 @@ internal fun DrawScope.draw3dLocationPinToken(
     val pinPath = buildLocationPinPath(
         headCenter = headCenter,
         headRadius = headR,
-        tipY = tipY
+        tipY = tipY,
+        outPath = reusablePinPath ?: Path()
     )
 
     // Subtle drop shadow directly cast from pin body

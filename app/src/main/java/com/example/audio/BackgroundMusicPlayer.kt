@@ -124,17 +124,18 @@ class BackgroundMusicPlayer {
 
     @Synchronized
     private fun cleanupTrack() {
-        try {
-            activeTrack?.pause()
-            activeTrack?.flush()
-            activeTrack?.stop()
-        } catch (_: Throwable) {
-        }
-        try {
-            activeTrack?.release()
-        } catch (_: Throwable) {
-        }
+        val track = activeTrack ?: return
         activeTrack = null
+        try {
+            track.pause()
+            track.flush()
+            track.stop()
+        } catch (_: Throwable) {
+        }
+        try {
+            track.release()
+        } catch (_: Throwable) {
+        }
     }
 
     private fun buildAmbientLoopPcm(): ShortArray {

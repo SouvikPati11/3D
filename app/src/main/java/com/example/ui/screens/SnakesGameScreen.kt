@@ -83,9 +83,12 @@ import com.example.ui.components.palette
 import com.example.ui.components.resolveSnakesCornerPlayers
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.viewmodel.SnakesAnimatedToken
 import com.example.viewmodel.SnakesHistoryEntry
 import com.example.viewmodel.SnakesUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun SnakesGameScreen(
@@ -101,7 +104,8 @@ fun SnakesGameScreen(
     onThemeModeChange: (AppThemeMode) -> Unit,
     onExitToHome: () -> Unit,
     onMatchFinished: (winner: PlayerColor, winnerName: String, turns: Int, ladders: Int) -> Unit,
-    onConfirmMove: () -> Unit = {}
+    onConfirmMove: () -> Unit = {},
+    animatedTokenFlow: StateFlow<SnakesAnimatedToken?>? = null
 ) {
     val gameState = uiState.gameState ?: return
     val themeColors = LudoTheme.colors
@@ -417,9 +421,10 @@ fun SnakesGameScreen(
                             }
                         }
 
-                        SnakesBoardCanvas(
+                        ObservedSnakesBoardCanvas(
                             gameState = gameState,
-                            animatedToken = uiState.animatedToken,
+                            animatedTokenFlow = animatedTokenFlow,
+                            fallbackAnimatedToken = uiState.animatedToken,
                             isHumanDecisionActive = isHumanDecisionActive,
                             onTokenSelect = onConfirmMove,
                             modifier = Modifier.size(boardSide)
@@ -487,9 +492,10 @@ fun SnakesGameScreen(
                         )
                     },
                     board = {
-                        SnakesBoardCanvas(
+                        ObservedSnakesBoardCanvas(
                             gameState = gameState,
-                            animatedToken = uiState.animatedToken,
+                            animatedTokenFlow = animatedTokenFlow,
+                            fallbackAnimatedToken = uiState.animatedToken,
                             isHumanDecisionActive = isHumanDecisionActive,
                             onTokenSelect = onConfirmMove,
                             modifier = Modifier.fillMaxSize()
@@ -767,4 +773,28 @@ private fun SnakesHistoryRow(entry: SnakesHistoryEntry) {
             )
         }
     }
+}
+
+@Composable
+private fun ObservedSnakesBoardCanvas(
+    gameState: com.example.game.SnakesGameState,
+    animatedTokenFlow: StateFlow<SnakesAnimatedToken?>?,
+    fallbackAnimatedToken: SnakesAnimatedToken?,
+    isHumanDecisionActive: Boolean,
+    onTokenSelect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val flowToken = if (animatedTokenFlow != null) {
+        val observed by animatedTokenFlow.collectAsStateWithLifecycle()
+        observed
+    } else {
+        null
+    }
+    SnakesBoardCanvas(
+        gameState = gameState,
+        animatedToken = flowToken ?: fallbackAnimatedToken,
+        isHumanDecisionActive = isHumanDecisionActive,
+        onTokenSelect = onTokenSelect,
+        modifier = modifier
+    )
 }

@@ -10,15 +10,32 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
 class SoundEffectsPlayer(private val context: Context) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
+    private val trackPermits = Semaphore(permits = 3)
+
+    private val cachedVibrator: Vibrator? by lazy {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        }.getOrNull()
+    }
 
     @Volatile
     var soundEnabled: Boolean = true
@@ -178,14 +195,8 @@ class SoundEffectsPlayer(private val context: Context) {
     private fun vibrate(durationMs: Long, amplitude: Int) {
         if (!vibrationEnabled) return
         try {
-            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                manager?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-            if (vibrator?.hasVibrator() == true) {
+            val vibrator = cachedVibrator ?: return
+            if (vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(
                         VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 255))
@@ -202,12 +213,15 @@ class SoundEffectsPlayer(private val context: Context) {
 
     private data class ToneSpec(val freqHz: Double, val durationMs: Int, val volume: Double)
 
-    private fun playSingleTone(freqHz: Double, durationMs: Int, volume: Double) {
+    private suspend fun playSingleTone(freqHz: Double, durationMs: Int, volume: Double) {
         playBurstTones(listOf(ToneSpec(freqHz, durationMs, volume)), gapMs = 0)
     }
 
-    private fun playBurstTones(tones: List<ToneSpec>, gapMs: Int) {
+    private suspend fun playBurstTones(tones: List<ToneSpec>, gapMs: Int) {
         if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
+        // Avoid queuing excessive overlapping sound effects during rapid moves
+        if (!trackPermits.tryAcquire()) return
+        var track: AudioTrack? = null
         try {
             val sampleRate = 22050
             val gapSamples = (sampleRate * gapMs) / 1000
@@ -236,8 +250,9 @@ class SoundEffectsPlayer(private val context: Context) {
                 AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
             )
+            if (minBuf <= 0) return
             val bufferBytes = maxOf(minBuf, pcm.size * 2)
-            val track = AudioTrack.Builder()
+            track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
@@ -257,12 +272,20 @@ class SoundEffectsPlayer(private val context: Context) {
 
             track.write(pcm, 0, pcm.size)
             track.play()
-            val sleepMs = (totalSamples * 1000L / sampleRate) + 40L
-            Thread.sleep(sleepMs)
-            track.stop()
-            track.release()
+            val waitMs = (totalSamples * 1000L / sampleRate) + 40L
+            delay(waitMs)
         } catch (_: Throwable) {
             // Safe no-op in headless/test environments without audio mixer
+        } finally {
+            try {
+                track?.stop()
+            } catch (_: Throwable) {
+            }
+            try {
+                track?.release()
+            } catch (_: Throwable) {
+            }
+            trackPermits.release()
         }
     }
 }
