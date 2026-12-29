@@ -80,11 +80,11 @@ data class ResolvedBoardCorners(
 }
 
 /**
- * Maps each Ludo color to its board-consistent corner around the 15x15 Ludo board:
- * - Red (default human "You"): Bottom-Left
- * - Green: Top-Left
- * - Yellow: Top-Right
- * - Blue: Bottom-Right
+ * Maps each Ludo color to its configured Dice Display Area corner around the board:
+ * - Red (You / default human): Bottom-Left
+ * - Blue: Top-Left
+ * - Green: Top-Right
+ * - Yellow: Bottom-Right
  */
 fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
     PlayerColor.RED -> BoardQuadrantPosition(
@@ -92,17 +92,17 @@ fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Bottom-Left"
     )
-    PlayerColor.GREEN -> BoardQuadrantPosition(
+    PlayerColor.BLUE -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Top-Left"
     )
-    PlayerColor.YELLOW -> BoardQuadrantPosition(
+    PlayerColor.GREEN -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Top-Right"
     )
-    PlayerColor.BLUE -> BoardQuadrantPosition(
+    PlayerColor.YELLOW -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.BOTTOM,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Bottom-Right"
@@ -111,18 +111,20 @@ fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
 
 private val CLOCKWISE_COLOR_ORDER = listOf(
     PlayerColor.RED,
+    PlayerColor.BLUE,
     PlayerColor.GREEN,
-    PlayerColor.YELLOW,
-    PlayerColor.BLUE
+    PlayerColor.YELLOW
 )
 
 /**
  * Resolves the 4 independent corner Dice Display Areas around the board.
  *
- * - In Local Multiplayer: matches exact physical board corners (Red BL, Green TL, Yellow TR, Blue BR).
- * - In Computer Ludo: ALWAYS anchors the real human player ("You") at Bottom-Left, and maps the
- *   remaining opponents clockwise to Top-Left, Top-Right, and Bottom-Right (so when Human is Red,
- *   all 4 corners match the physical board exactly).
+ * - 4-player Local Multiplayer (and 3-player by color slot): Red Bottom-Left, Blue Top-Left,
+ *   Green Top-Right, Yellow Bottom-Right.
+ * - 2-player matches: places the opponent diagonally opposite at Top-Right.
+ * - Computer Ludo: ALWAYS anchors the real human player ("You") at Bottom-Left, and maps the
+ *   remaining opponents clockwise (`RED -> BLUE -> GREEN -> YELLOW`) so when Human is Red,
+ *   all 4 corners match the exact requested layout: Blue TL, Green TR, Red BL, Yellow BR.
  */
 fun resolveLudoCornerColors(
     gameState: LudoGameState,
@@ -130,11 +132,19 @@ fun resolveLudoCornerColors(
 ): ResolvedBoardCorners {
     val present = gameState.players.map { it.color }.toSet()
     if (isLocalMultiplayer) {
+        if (gameState.players.size == 2) {
+            val first = gameState.players.firstOrNull()?.color
+            val second = gameState.players.getOrNull(1)?.color
+            return ResolvedBoardCorners(
+                topRight = second,
+                bottomLeft = first
+            )
+        }
         return ResolvedBoardCorners(
-            topLeft = PlayerColor.GREEN.takeIf { it in present },
-            topRight = PlayerColor.YELLOW.takeIf { it in present },
+            topLeft = PlayerColor.BLUE.takeIf { it in present },
+            topRight = PlayerColor.GREEN.takeIf { it in present },
             bottomLeft = PlayerColor.RED.takeIf { it in present },
-            bottomRight = PlayerColor.BLUE.takeIf { it in present }
+            bottomRight = PlayerColor.YELLOW.takeIf { it in present }
         )
     }
 

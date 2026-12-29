@@ -143,11 +143,11 @@ class Part1To6UpdateTest {
         val blueRect = composeTestRule.onNodeWithTag("dice_area_blue").fetchSemanticsNode().boundsInRoot
         val yellowRect = composeTestRule.onNodeWithTag("dice_area_yellow").fetchSemanticsNode().boundsInRoot
         assertTrue("Red (Human) must be below the board (Bottom-Left)", redRect.top >= boardRect.bottom - 8f)
-        assertTrue("Green must be above the board (Top-Left)", greenRect.bottom <= boardRect.top + 8f)
-        assertTrue("Yellow must be above the board (Top-Right)", yellowRect.bottom <= boardRect.top + 8f)
-        assertTrue("Blue must be below the board (Bottom-Right)", blueRect.top >= boardRect.bottom - 8f)
-        assertTrue("Green (Top-Left) must be separated left of Yellow (Top-Right)", greenRect.right < yellowRect.left)
-        assertTrue("Red (Bottom-Left) must be separated left of Blue (Bottom-Right)", redRect.right < blueRect.left)
+        assertTrue("Blue must be above the board (Top-Left)", blueRect.bottom <= boardRect.top + 8f)
+        assertTrue("Green must be above the board (Top-Right)", greenRect.bottom <= boardRect.top + 8f)
+        assertTrue("Yellow must be below the board (Bottom-Right)", yellowRect.top >= boardRect.bottom - 8f)
+        assertTrue("Blue (Top-Left) must be separated left of Green (Top-Right)", blueRect.right < greenRect.left)
+        assertTrue("Red (Bottom-Left) must be separated left of Yellow (Bottom-Right)", redRect.right < yellowRect.left)
 
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("Computer", substring = true, ignoreCase = true).fetchSemanticsNodes().size)

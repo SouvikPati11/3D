@@ -369,9 +369,9 @@ fun GameScreen(
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        val sideGap = 8.dp
+                        val sideGap = 18.dp
                         val maxSideWidth = 196.dp
-                        val boardSide = minOf(maxHeight, (maxWidth - 312.dp).coerceAtLeast(220.dp))
+                        val boardSide = minOf(maxHeight, (maxWidth - 332.dp).coerceAtLeast(220.dp))
                         val sidePaneMaxWidth = ((maxWidth - boardSide - sideGap * 2) / 2f).coerceIn(136.dp, maxSideWidth)
 
                         Row(
@@ -418,9 +418,8 @@ fun GameScreen(
                         }
                     }
                 } else {
-                    // Portrait Local Multiplayer: group Top row + Board + Bottom row tightly together so
-                    // corner dice cards always hug the board with zero excess gap on tall phones/tablets
-                    val boardGap = if (isCompactHeight) 4.dp else 6.dp
+                    // Portrait Local Multiplayer: balanced breathing gap between board and corner dice rows
+                    val boardGap = if (isCompactHeight) 10.dp else 20.dp
                     TightBoardWithCornerRows(
                         boardGap = boardGap,
                         minRowWidth = 360.dp,
@@ -482,9 +481,9 @@ fun GameScreen(
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        val sideGap = 8.dp
+                        val sideGap = 18.dp
                         val maxSideWidth = 196.dp
-                        val boardSide = minOf(maxHeight, (maxWidth - 312.dp).coerceAtLeast(220.dp))
+                        val boardSide = minOf(maxHeight, (maxWidth - 332.dp).coerceAtLeast(220.dp))
                         val sidePaneMaxWidth = ((maxWidth - boardSide - sideGap * 2) / 2f).coerceIn(136.dp, maxSideWidth)
 
                         Row(
@@ -531,7 +530,7 @@ fun GameScreen(
                         }
                     }
                 } else {
-                    val boardGap = if (isCompactHeight) 4.dp else 6.dp
+                    val boardGap = if (isCompactHeight) 10.dp else 20.dp
                     TightBoardWithCornerRows(
                         boardGap = boardGap,
                         minRowWidth = 360.dp,

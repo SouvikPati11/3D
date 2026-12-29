@@ -70,13 +70,13 @@ data class ResolvedSnakesCorners(
  * Anchors the real human player ("You") at Bottom-Left and positions opponents cleanly
  * at the remaining corners around the Snakes & Ladders board:
  * - 2 players: Human Bottom-Left, Opponent Top-Right (diagonal duel).
- * - 3–4 players: Human Bottom-Left, Opponents clockwise across Top-Left, Top-Right, Bottom-Right.
+ * - 3–4 players: Human ("You" / Red) Bottom-Left, Blue Top-Left, Green Top-Right, Yellow Bottom-Right.
  */
 fun resolveSnakesCornerPlayers(gameState: SnakesGameState): ResolvedSnakesCorners {
     val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
         ?: return ResolvedSnakesCorners()
     val opponents = gameState.players.filter { it.color != human.color }
-    val clockwiseOrder = listOf(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE)
+    val clockwiseOrder = listOf(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.GREEN, PlayerColor.YELLOW)
     val humanIdx = clockwiseOrder.indexOf(human.color).coerceAtLeast(0)
 
     var topLeft: SnakesPlayerState? = null
