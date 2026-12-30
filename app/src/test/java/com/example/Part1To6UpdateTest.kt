@@ -150,8 +150,8 @@ class Part1To6UpdateTest {
         assertTrue("Red (Bottom-Left) must be separated left of Blue (Bottom-Right)", redRect.right < blueRect.left)
 
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
-        // Exactly 6 Computer labels appear: 3 inside Green/Yellow/Blue Home Areas + 3 inside their Dice Boxes (none on Red)
-        assertEquals(6, composeTestRule.onAllNodesWithText("Computer", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        // Exactly 3 Computer labels appear inside Green/Yellow/Blue Home Areas (none inside Dice Display Boxes or Red)
+        assertEquals(3, composeTestRule.onAllNodesWithText("Computer", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
 
         // Yellow arrow shown on human AWAITING_ROLL
         assertEquals(1, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)

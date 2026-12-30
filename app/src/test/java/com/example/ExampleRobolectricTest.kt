@@ -153,12 +153,12 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("pause_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("restart_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sound_toggle_button").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You • Red").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("active_turn_badge").assertIsDisplayed()
     }
 
     @Test
@@ -276,7 +276,7 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Bonus Roll!").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("active_turn_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("turn_history_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Turn History").assertIsDisplayed()
@@ -360,8 +360,8 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("dice_area_blue").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dice_area_red").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dice_area_green").assertIsDisplayed()
-        composeTestRule.onNodeWithText("You • Yellow").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("active_turn_badge").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test
@@ -392,7 +392,8 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
     }
 
     @Test
@@ -519,10 +520,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("player_hud_yellow").assertDoesNotExist()
         composeTestRule.onNodeWithTag("dice_area_red").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dice_area_yellow").assertIsDisplayed()
-        composeTestRule.onNode(
-            hasText("Alice") and hasAnyAncestor(hasTestTag("dice_area_red"))
-        ).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Bob").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("active_turn_badge").assertIsDisplayed()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertDoesNotExist()
     }
 
@@ -551,7 +549,8 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("snakes_board_canvas").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("snakes_hud_red").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_hud_green").assertIsDisplayed()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertDoesNotExist()

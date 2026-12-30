@@ -120,12 +120,13 @@ class GameplayAndRewardsFixTest {
         assertTrue("Green must be left of Yellow", greenBounds.right < yellowBounds.left)
         assertTrue("Red must be left of Blue", redBounds.right < blueBounds.left)
 
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
         assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("Computer Area", substring = true).fetchSemanticsNodes().size)
 
-        // Switch to Blue (Bottom-Right) turn -> board stays stationary, yellow arrow hides, human controls disable
+        // Switch to Blue (Bottom-Right) turn -> board stays stationary, yellow arrow hides, human dice hides, Blue dice shows
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 1, turnPhase = TurnPhase.AWAITING_ROLL)
         }
@@ -134,17 +135,18 @@ class GameplayAndRewardsFixTest {
         val boardBoundsGreen = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
         assertEquals(boardBoundsHuman.top.value, boardBoundsGreen.top.value, 2.0f)
         assertEquals(boardBoundsHuman.bottom.value, boardBoundsGreen.bottom.value, 2.0f)
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("dice_button").assertHasNoClickAction()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_button").fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag("dice_blue").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
 
-        // Return to Human Red (Bottom-Left) -> controls enable and arrow reappears
+        // Return to Human Red (Bottom-Left) -> human dice reappears enabled and arrow reappears
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 0, turnPhase = TurnPhase.AWAITING_ROLL)
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_blue").fetchSemanticsNodes().size)
         assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
     }
 
@@ -294,24 +296,25 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("snakes_computer_area_green").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_yellow").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_computer_area_blue").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_computer_dice_green").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_computer_dice_yellow").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_computer_dice_blue").assertIsDisplayed()
+        // Only Human (active) dice is visible on Human turn; inactive computer dice are hidden
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_green").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_yellow").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_blue").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
 
-        // Switch to Yellow opponent turn with rolling animation active; all opponent dice remain visible
+        // Switch to Yellow opponent turn with rolling animation active; ONLY Yellow dice is visible
         composeTestRule.runOnUiThread {
             snakesState = fourPlayerSnakes.copy(currentPlayerIndex = 2, turnPhase = SnakesTurnPhase.ROLLING_DICE)
             isRolling = true
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("dice_button").assertHasNoClickAction()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_button").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("snakes_computer_dice_yellow").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_computer_dice_green").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_computer_dice_blue").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_green").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_blue").fetchSemanticsNodes().size)
     }
 
     @Test

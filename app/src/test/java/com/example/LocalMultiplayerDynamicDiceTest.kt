@@ -116,7 +116,8 @@ class LocalMultiplayerDynamicDiceTest {
         composeTestRule.onNode(
             hasTestTag("dice_area_yellow") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
 
         val boardBoundsRedTurn = composeTestRule.onNodeWithTag("ludo_board_canvas")
             .fetchSemanticsNode().boundsInRoot
@@ -376,8 +377,7 @@ class LocalMultiplayerDynamicDiceTest {
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_left"))
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Pick a Token").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsNotEnabled()
 
         // 2. Red deploys token 0 -> bonus turn stays on Red at Bottom-Left
         val deployedRed = LudoRulesEngine.executeMove(rollSixEval.nextState, 0).nextState
@@ -388,8 +388,7 @@ class LocalMultiplayerDynamicDiceTest {
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_left"))
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Bonus Roll!").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
 
         // 3. Red rolls 3 and moves token 0 -> turn switches to Yellow at Top-Right
         val rollThreeEval = LudoRulesEngine.evaluateDiceRoll(deployedRed, 3) as DiceEvaluation.ValidMovesAvailable
@@ -401,6 +400,6 @@ class LocalMultiplayerDynamicDiceTest {
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
+        composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
     }
 }

@@ -213,17 +213,21 @@ class DiceBoxAndHomeLabelsTest {
             ).fetchSemanticsNodes().size
         )
         composeTestRule.onNode(
-            hasText("You • Red") and hasAnyAncestor(hasTestTag("dice_area_red"))
-        ).assertIsDisplayed()
-        composeTestRule.onNode(
-            hasText("Computer 1") and hasAnyAncestor(hasTestTag("dice_area_green"))
-        ).assertIsDisplayed()
-        composeTestRule.onNode(
-            hasText("Computer 2") and hasAnyAncestor(hasTestTag("dice_area_yellow"))
-        ).assertIsDisplayed()
-        composeTestRule.onNode(
-            hasText("Computer 3") and hasAnyAncestor(hasTestTag("dice_area_blue"))
-        ).assertIsDisplayed()
+            hasText("You") and hasAnyAncestor(hasTestTag("dice_area_red"))
+        ).assertDoesNotExist()
+        listOf("dice_area_red", "dice_area_green", "dice_area_yellow", "dice_area_blue").forEach { areaTag ->
+            listOf("Computer 1", "Computer 2", "Computer 3", "You", "Wait").forEach { forbidden ->
+                assertEquals(
+                    "Dice box $areaTag must not contain '$forbidden'",
+                    0,
+                    composeTestRule.onAllNodes(
+                        hasText(forbidden, substring = true, ignoreCase = true) and
+                            hasAnyAncestor(hasTestTag(areaTag))
+                    ).fetchSemanticsNodes().size
+                )
+            }
+        }
+        assertEquals(0, composeTestRule.onAllNodesWithTag("roll_dice_button").fetchSemanticsNodes().size)
 
         // Verify exact quadrant containment, top/bottom band placement & non-clipping inside the board
         val greenBaseMidY = board.top + (board.bottom - board.top) * (3f / 15f)
@@ -317,5 +321,88 @@ class DiceBoxAndHomeLabelsTest {
                     hasAnyAncestor(hasTestTag("home_area_label_red"))
             ).fetchSemanticsNodes().size
         )
+    }
+
+    @Test
+    fun `full turn sequence Red Blue Yellow Green Red shows dice only for active player`() {
+        val baseGame = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        var uiState by mutableStateOf(MatchUiState(gameState = baseGame))
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = uiState,
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val cycle = listOf(
+            0 to (PlayerColor.RED to "dice_button"),
+            1 to (PlayerColor.BLUE to "dice_blue"),
+            2 to (PlayerColor.YELLOW to "dice_yellow"),
+            3 to (PlayerColor.GREEN to "dice_green"),
+            0 to (PlayerColor.RED to "dice_button")
+        )
+        val allDiceTags = listOf("dice_button", "dice_blue", "dice_yellow", "dice_green")
+
+        cycle.forEach { (playerIndex, expected) ->
+            val (activeColor, activeDiceTag) = expected
+            composeTestRule.runOnUiThread {
+                uiState = MatchUiState(
+                    gameState = baseGame.copy(
+                        currentPlayerIndex = playerIndex,
+                        turnPhase = TurnPhase.AWAITING_ROLL
+                    ),
+                    playerDiceValues = mapOf(
+                        PlayerColor.RED to 2,
+                        PlayerColor.BLUE to 4,
+                        PlayerColor.YELLOW to 5,
+                        PlayerColor.GREEN to 3
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+
+            // Active dice MUST be displayed inside the matching color's Dice Display Box
+            composeTestRule.onNode(
+                hasTestTag(activeDiceTag) and
+                    hasAnyAncestor(hasTestTag("dice_display_box_${activeColor.name.lowercase()}"))
+            ).assertIsDisplayed()
+
+            // All other 3 players' dice MUST be completely hidden
+            allDiceTags.filter { it != activeDiceTag }.forEach { hiddenTag ->
+                assertEquals(
+                    "Inactive dice '$hiddenTag' must be hidden on $activeColor turn",
+                    0,
+                    composeTestRule.onAllNodesWithTag(hiddenTag).fetchSemanticsNodes().size
+                )
+            }
+
+            // No extra Roll/Wait button or forbidden labels inside any Dice Display Box
+            assertEquals(0, composeTestRule.onAllNodesWithTag("roll_dice_button").fetchSemanticsNodes().size)
+            listOf("dice_area_red", "dice_area_blue", "dice_area_yellow", "dice_area_green").forEach { area ->
+                listOf("Computer 1", "Computer 2", "Computer 3", "You", "Wait").forEach { forbidden ->
+                    assertEquals(
+                        "Found '$forbidden' inside $area on $activeColor turn",
+                        0,
+                        composeTestRule.onAllNodes(
+                            hasText(forbidden, substring = true, ignoreCase = true) and
+                                hasAnyAncestor(hasTestTag(area))
+                        ).fetchSemanticsNodes().size
+                    )
+                }
+            }
+        }
     }
 }

@@ -23,14 +23,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,8 +40,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.game.LudoGameState
@@ -447,7 +441,6 @@ fun CornerDiceDisplayCard(
     val themeColors = LudoTheme.colors
     val palette = player.color.palette()
     val uiAccent = palette.uiAccent(themeColors.isDark)
-    val showRollControl = isLocalMultiplayer || player.isHuman
 
     val targetTopBg = if (isActive) {
         palette.selectedTint(themeColors.isDark)
@@ -496,33 +489,6 @@ fun CornerDiceDisplayCard(
         if (isActive) "dice_button" else "dice_${player.color.name.lowercase()}"
     } else {
         if (player.isHuman) "dice_button" else "dice_${player.color.name.lowercase()}"
-    }
-
-    val rollButtonTag = if (isLocalMultiplayer) {
-        if (isActive) "roll_dice_button" else "roll_dice_button_${player.color.name.lowercase()}"
-    } else {
-        if (player.isHuman) "roll_dice_button" else "roll_dice_button_${player.color.name.lowercase()}"
-    }
-
-    val headerLabel = when {
-        isLocalMultiplayer -> player.name
-        player.isHuman -> "You • ${player.color.displayName}"
-        player.color == PlayerColor.GREEN -> "Computer 1"
-        player.color == PlayerColor.YELLOW -> "Computer 2"
-        player.color == PlayerColor.BLUE -> "Computer 3"
-        else -> player.color.displayName
-    }
-
-    val statusText = when {
-        gameState.winner != null && gameState.winner == player.color -> "Winner!"
-        player.hasWon -> "Done"
-        !isActive -> "Wait"
-        isThisDiceRolling -> "Rolling..."
-        gameState.turnPhase == TurnPhase.ANIMATING_MOVE -> "Moving..."
-        gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION -> "Pick a Token"
-        gameState.consecutiveSixes > 0 -> "Bonus Roll!"
-        player.isHuman -> "Your Turn!"
-        else -> "Playing..."
     }
 
     val showOpponentArrow = isActive &&
@@ -597,195 +563,92 @@ fun CornerDiceDisplayCard(
                             vertical = if (compactMode) 4.dp else 5.dp
                         )
                 ) {
-                    Column(
-                        horizontalAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
-                            Alignment.Start
-                        } else {
-                            Alignment.End
-                        },
+                    // Clean reference-matched tray: [Pin][FixedDiceBox] on Left, [FixedDiceBox][Pin] on Right
+                    // No player name/Wait text and no extra Roll/Wait button; dice renders only for active player.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(
+                            space = if (compactMode) 5.dp else 7.dp,
+                            alignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Compact player header (name only; no Bot labels)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (player.isHuman && !isLocalMultiplayer) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.radialGradient(
-                                                colors = listOf(palette.light, palette.base, palette.dark)
-                                            )
-                                        )
-                                        .border(1.dp, palette.dark.copy(alpha = 0.72f), CircleShape)
-                                        .let { if (isActive) it.testTag("active_panel_color_indicator") else it }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Person,
-                                        contentDescription = "You",
-                                        tint = palette.onBase,
-                                        modifier = Modifier.size(9.dp)
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(9.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.radialGradient(
-                                                colors = listOf(palette.light, palette.base, palette.dark)
-                                            )
-                                        )
-                                        .border(1.dp, palette.dark.copy(alpha = 0.65f), CircleShape)
-                                        .let { if (isActive) it.testTag("active_panel_color_indicator") else it }
-                                )
-                            }
-                            Text(
-                                text = headerLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold
-                                ),
-                                color = if (isActive) uiAccent else themeColors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = if (isActive) Modifier.testTag("active_panel_color_turn_label") else Modifier
+                        if (horizontalSide == BoardHorizontalSide.LEFT) {
+                            PlayerPinTokenBadge(
+                                color = player.color,
+                                isActive = isActive,
+                                badgeSize = pinBadgeSize
                             )
-                        }
-
-                        // Fixed-height status line prevents card expansion or jumping across turn phases
-                        Box(
-                            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
-                                Alignment.CenterStart
-                            } else {
-                                Alignment.CenterEnd
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(14.dp)
-                        ) {
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium
-                                ),
-                                color = when {
-                                    isActive && (player.hasWon || gameState.winner == player.color) -> GoldAccent
-                                    isActive -> uiAccent
-                                    else -> themeColors.textSecondary
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = if (isActive) Modifier.testTag("active_panel_turn_title") else Modifier
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(if (compactMode) 2.dp else 3.dp))
-
-                        // Reference-matched horizontal tray: [Pin][FixedDiceBox] on Left, [FixedDiceBox][Pin] on Right
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(
-                                space = if (compactMode) 5.dp else 7.dp,
-                                alignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (horizontalSide == BoardHorizontalSide.LEFT) {
-                                PlayerPinTokenBadge(
-                                    color = player.color,
-                                    isActive = isActive,
-                                    badgeSize = pinBadgeSize
-                                )
-                                BeveledDiceDisplayBox(
-                                    palette = palette,
-                                    isActive = isActive,
-                                    boxPadding = boxPadding,
-                                    boxSize = diceBoxSize,
-                                    modifier = Modifier.testTag("dice_display_box_${player.color.name.lowercase()}")
-                                ) {
-                                    Dice3DView(
-                                        faceValue = displayedFace,
-                                        isRolling = isThisDiceRolling,
-                                        canRoll = canRoll,
-                                        activeColor = player.color,
-                                        onRollClick = onRollDice,
-                                        size = diceSize,
-                                        tag = diceTag,
-                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isThisFinalFaceLocked,
-                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
-                                    )
-                                }
-                            } else {
-                                BeveledDiceDisplayBox(
-                                    palette = palette,
-                                    isActive = isActive,
-                                    boxPadding = boxPadding,
-                                    boxSize = diceBoxSize,
-                                    modifier = Modifier.testTag("dice_display_box_${player.color.name.lowercase()}")
-                                ) {
-                                    Dice3DView(
-                                        faceValue = displayedFace,
-                                        isRolling = isThisDiceRolling,
-                                        canRoll = canRoll,
-                                        activeColor = player.color,
-                                        onRollClick = onRollDice,
-                                        size = diceSize,
-                                        tag = diceTag,
-                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isThisFinalFaceLocked,
-                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
-                                    )
-                                }
-                                PlayerPinTokenBadge(
-                                    color = player.color,
-                                    isActive = isActive,
-                                    badgeSize = pinBadgeSize
-                                )
-                            }
-                        }
-
-                        if (showRollControl) {
-                            Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
-                            LudoGameButton(
-                                onClick = { if (canRoll) onRollDice() },
-                                enabled = canRoll,
-                                containerColor = palette.base,
-                                contentColor = palette.onBase,
-                                borderColor = palette.dark.copy(alpha = 0.85f),
-                                minHeight = 48.dp,
-                                contentPadding = PaddingValues(
-                                    horizontal = if (compactMode) 6.dp else 10.dp,
-                                    vertical = 4.dp
-                                ),
+                            BeveledDiceDisplayBox(
+                                palette = palette,
+                                isActive = isActive,
+                                boxPadding = boxPadding,
+                                boxSize = diceBoxSize,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
-                                    .testTag(rollButtonTag)
+                                    .testTag("dice_display_box_${player.color.name.lowercase()}")
+                                    .let {
+                                        if (!isActive) {
+                                            it.semantics {
+                                                contentDescription = "Empty dice box for ${player.color.displayName}"
+                                            }
+                                        } else {
+                                            it
+                                        }
+                                    }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Casino,
-                                    contentDescription = "Roll dice",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = when {
-                                        canRoll -> "Roll"
-                                        isThisDiceRolling -> "Rolling"
-                                        isActive && gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION -> "Move"
-                                        isActive && gameState.turnPhase == TurnPhase.ANIMATING_MOVE -> "Moving"
-                                        else -> "Wait"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1
-                                )
+                                if (isActive) {
+                                    Dice3DView(
+                                        faceValue = displayedFace,
+                                        isRolling = isThisDiceRolling,
+                                        canRoll = canRoll,
+                                        activeColor = player.color,
+                                        onRollClick = onRollDice,
+                                        size = diceSize,
+                                        tag = diceTag,
+                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isThisFinalFaceLocked,
+                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
+                                    )
+                                }
                             }
+                        } else {
+                            BeveledDiceDisplayBox(
+                                palette = palette,
+                                isActive = isActive,
+                                boxPadding = boxPadding,
+                                boxSize = diceBoxSize,
+                                modifier = Modifier
+                                    .testTag("dice_display_box_${player.color.name.lowercase()}")
+                                    .let {
+                                        if (!isActive) {
+                                            it.semantics {
+                                                contentDescription = "Empty dice box for ${player.color.displayName}"
+                                            }
+                                        } else {
+                                            it
+                                        }
+                                    }
+                            ) {
+                                if (isActive) {
+                                    Dice3DView(
+                                        faceValue = displayedFace,
+                                        isRolling = isThisDiceRolling,
+                                        canRoll = canRoll,
+                                        activeColor = player.color,
+                                        onRollClick = onRollDice,
+                                        size = diceSize,
+                                        tag = diceTag,
+                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isThisFinalFaceLocked,
+                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
+                                    )
+                                }
+                            }
+                            PlayerPinTokenBadge(
+                                color = player.color,
+                                isActive = isActive,
+                                badgeSize = pinBadgeSize
+                            )
                         }
                     }
                 }

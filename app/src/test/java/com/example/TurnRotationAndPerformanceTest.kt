@@ -398,18 +398,10 @@ class TurnRotationAndPerformanceTest {
         composeTestRule.onNode(
             hasContentDescription("Roll dice for Red, current face 2") and hasAnyAncestor(hasTestTag("dice_area_red"))
         ).assertIsDisplayed()
-        // BLUE (TL) keeps its own 4
-        composeTestRule.onNode(
-            hasContentDescription("Dice showing 4") and hasAnyAncestor(hasTestTag("dice_area_blue"))
-        ).assertIsDisplayed()
-        // YELLOW (BR) keeps its own 5
-        composeTestRule.onNode(
-            hasContentDescription("Dice showing 5") and hasAnyAncestor(hasTestTag("dice_area_yellow"))
-        ).assertIsDisplayed()
-        // GREEN (TR) keeps its own 3
-        composeTestRule.onNode(
-            hasContentDescription("Dice showing 3") and hasAnyAncestor(hasTestTag("dice_area_green"))
-        ).assertIsDisplayed()
+        // Inactive players' dice MUST remain completely hidden (no static faces or leaked values)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_blue").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_yellow").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("dice_green").fetchSemanticsNodes().size)
     }
 
     @Test
