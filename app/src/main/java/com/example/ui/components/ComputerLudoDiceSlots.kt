@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -97,19 +98,21 @@ fun ComputerLandscapeSidePane(
                 }
         ) {
             if (topPlayer != null) {
-                val isActive = activePlayer.color == topPlayer.color
-                CornerDiceDisplayCard(
-                    player = topPlayer,
-                    isActive = isActive,
-                    isLocalMultiplayer = false,
-                    horizontalSide = horizontalSide,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canRoll = canHumanRoll && isActive && topPlayer.isHuman,
-                    onRollDice = onRollDice,
-                    compactMode = true,
-                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
-                )
+                key(topPlayer.color) {
+                    val isActive = activePlayer.color == topPlayer.color
+                    CornerDiceDisplayCard(
+                        player = topPlayer,
+                        isActive = isActive,
+                        isLocalMultiplayer = false,
+                        horizontalSide = horizontalSide,
+                        gameState = gameState,
+                        uiState = uiState,
+                        canRoll = canHumanRoll && isActive && topPlayer.isHuman,
+                        onRollDice = onRollDice,
+                        compactMode = true,
+                        modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
+                    )
+                }
             }
         }
 
@@ -121,19 +124,21 @@ fun ComputerLandscapeSidePane(
                 }
         ) {
             if (bottomPlayer != null) {
-                val isActive = activePlayer.color == bottomPlayer.color
-                CornerDiceDisplayCard(
-                    player = bottomPlayer,
-                    isActive = isActive,
-                    isLocalMultiplayer = false,
-                    horizontalSide = horizontalSide,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canRoll = canHumanRoll && isActive && bottomPlayer.isHuman,
-                    onRollDice = onRollDice,
-                    compactMode = true,
-                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
-                )
+                key(bottomPlayer.color) {
+                    val isActive = activePlayer.color == bottomPlayer.color
+                    CornerDiceDisplayCard(
+                        player = bottomPlayer,
+                        isActive = isActive,
+                        isLocalMultiplayer = false,
+                        horizontalSide = horizontalSide,
+                        gameState = gameState,
+                        uiState = uiState,
+                        canRoll = canHumanRoll && isActive && bottomPlayer.isHuman,
+                        onRollDice = onRollDice,
+                        compactMode = true,
+                        modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
+                    )
+                }
             }
         }
     }

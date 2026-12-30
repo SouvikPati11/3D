@@ -17,10 +17,18 @@ enum class PlayerColor(
     }
 
     fun nextClockwise(): PlayerColor = when (this) {
-        RED -> GREEN
-        GREEN -> YELLOW
-        YELLOW -> BLUE
-        BLUE -> RED
+        RED -> BLUE
+        BLUE -> YELLOW
+        YELLOW -> GREEN
+        GREEN -> RED
+    }
+
+    companion object {
+        /**
+         * Canonical normal four-player turn sequence:
+         * RED (You / Human) -> BLUE -> YELLOW -> GREEN -> RED.
+         */
+        val TURN_ORDER: List<PlayerColor> = listOf(RED, BLUE, YELLOW, GREEN)
     }
 }
 

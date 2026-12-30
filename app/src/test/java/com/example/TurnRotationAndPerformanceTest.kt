@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,8 +21,11 @@ import com.example.game.GameSettings
 import com.example.game.LudoBoardGeometry
 import com.example.game.LudoRulesEngine
 import com.example.game.PlayerColor
+import com.example.game.SnakesAndLaddersEngine
 import com.example.game.TokenState
 import com.example.game.TurnPhase
+import com.example.ui.components.resolveLudoCornerColors
+import com.example.ui.components.resolveSnakesCornerPlayers
 import com.example.ui.screens.GameScreen
 import com.example.ui.theme.LudoMaster3DTheme
 import com.example.viewmodel.LudoViewModel
@@ -63,7 +67,7 @@ class TurnRotationAndPerformanceTest {
     }
 
     @Test
-    fun `four player turn rotation strictly follows Red Green Yellow Blue Red across two full cycles`() {
+    fun `four player turn rotation strictly follows Red Blue Yellow Green Red across two full cycles`() {
         var state = LudoRulesEngine.createNewGame(
             playerCount = 4,
             humanColor = PlayerColor.RED,
@@ -72,9 +76,9 @@ class TurnRotationAndPerformanceTest {
 
         val expectedOrder = listOf(
             PlayerColor.RED,
-            PlayerColor.GREEN,
+            PlayerColor.BLUE,
             PlayerColor.YELLOW,
-            PlayerColor.BLUE
+            PlayerColor.GREEN
         )
         assertEquals(expectedOrder, state.players.map { it.color })
 
@@ -97,8 +101,9 @@ class TurnRotationAndPerformanceTest {
             humanColor = PlayerColor.RED,
             difficulty = AiDifficulty.EASY
         )
-        val stateWithTwoSixes = base.copy(
-            currentPlayerIndex = 1, // Green
+        // Blue (index 1) forfeits -> Yellow (index 2)
+        val blueTwoSixes = base.copy(
+            currentPlayerIndex = 1,
             consecutiveSixes = 2,
             players = base.players.mapIndexed { idx, p ->
                 if (idx == 1) {
@@ -115,13 +120,34 @@ class TurnRotationAndPerformanceTest {
                 }
             }
         )
+        val blueForfeited = LudoRulesEngine.evaluateDiceRoll(blueTwoSixes, 6) as DiceEvaluation.TurnForfeitedTripleSix
+        assertEquals(PlayerColor.YELLOW, blueForfeited.nextState.currentPlayer.color)
+        assertEquals(0, blueForfeited.nextState.consecutiveSixes)
+        assertEquals(TurnPhase.AWAITING_ROLL, blueForfeited.nextState.turnPhase)
 
-        val eval = LudoRulesEngine.evaluateDiceRoll(stateWithTwoSixes, 6)
-        assertTrue(eval is DiceEvaluation.TurnForfeitedTripleSix)
-        val forfeited = eval as DiceEvaluation.TurnForfeitedTripleSix
-        assertEquals(PlayerColor.YELLOW, forfeited.nextState.currentPlayer.color)
-        assertEquals(0, forfeited.nextState.consecutiveSixes)
-        assertEquals(TurnPhase.AWAITING_ROLL, forfeited.nextState.turnPhase)
+        // Green (index 3) forfeits -> wraps cleanly to Red (index 0) with "Your turn"
+        val greenTwoSixes = base.copy(
+            currentPlayerIndex = 3,
+            consecutiveSixes = 2,
+            players = base.players.mapIndexed { idx, p ->
+                if (idx == 3) {
+                    p.copy(
+                        tokens = listOf(
+                            TokenState(0, p.color, 10),
+                            TokenState(1, p.color, -1),
+                            TokenState(2, p.color, -1),
+                            TokenState(3, p.color, -1)
+                        )
+                    )
+                } else {
+                    p
+                }
+            }
+        )
+        val greenForfeited = LudoRulesEngine.evaluateDiceRoll(greenTwoSixes, 6) as DiceEvaluation.TurnForfeitedTripleSix
+        assertEquals(PlayerColor.RED, greenForfeited.nextState.currentPlayer.color)
+        assertTrue(greenForfeited.nextState.statusMessage.contains("Your turn"))
+        assertFalse(greenForfeited.nextState.statusMessage.contains("You's"))
     }
 
     @Test
@@ -138,11 +164,11 @@ class TurnRotationAndPerformanceTest {
         assertTrue(afterDeploy.outcome.grantsExtraTurn)
         assertEquals(PlayerColor.RED, afterDeploy.nextState.currentPlayer.color)
 
-        // 2. Capture grants extra turn, then next non-6 non-capture turn passes cleanly to Green
+        // 2. Capture grants extra turn, then next non-6 non-capture turn passes cleanly to Blue
         val redProgress = 4
         val landingTrack = LudoBoardGeometry.getTrackIndex(PlayerColor.RED, redProgress + 3)!!
         assertFalse(landingTrack in LudoBoardGeometry.SAFE_TRACK_INDICES)
-        val greenProgress = (0..50).first { LudoBoardGeometry.getTrackIndex(PlayerColor.GREEN, it) == landingTrack }
+        val blueProgress = (0..50).first { LudoBoardGeometry.getTrackIndex(PlayerColor.BLUE, it) == landingTrack }
 
         val captureSetup = base.copy(
             currentPlayerIndex = 0,
@@ -159,7 +185,7 @@ class TurnRotationAndPerformanceTest {
                     )
                     1 -> p.copy(
                         tokens = listOf(
-                            TokenState(0, p.color, greenProgress),
+                            TokenState(0, p.color, blueProgress),
                             TokenState(1, p.color, -1),
                             TokenState(2, p.color, -1),
                             TokenState(3, p.color, -1)
@@ -178,11 +204,11 @@ class TurnRotationAndPerformanceTest {
         val normalRoll = LudoRulesEngine.evaluateDiceRoll(afterCapture.nextState, 2) as DiceEvaluation.ValidMovesAvailable
         val afterNormal = LudoRulesEngine.executeMove(normalRoll.nextState, 0)
         assertFalse(afterNormal.outcome.grantsExtraTurn)
-        assertEquals(PlayerColor.GREEN, afterNormal.nextState.currentPlayer.color)
+        assertEquals(PlayerColor.BLUE, afterNormal.nextState.currentPlayer.color)
 
         // 3. Reaching Home grants extra turn when player still has unfinished tokens
         val homeSetup = base.copy(
-            currentPlayerIndex = 1, // Green
+            currentPlayerIndex = 1, // Blue
             players = base.players.mapIndexed { idx, p ->
                 if (idx == 1) {
                     p.copy(
@@ -202,7 +228,7 @@ class TurnRotationAndPerformanceTest {
         val afterHome = LudoRulesEngine.executeMove(homeRoll.nextState, 0)
         assertTrue(afterHome.outcome.reachedHome)
         assertTrue(afterHome.outcome.grantsExtraTurn)
-        assertEquals(PlayerColor.GREEN, afterHome.nextState.currentPlayer.color)
+        assertEquals(PlayerColor.BLUE, afterHome.nextState.currentPlayer.color)
         assertNull(afterHome.nextState.winner)
 
         // 4. Reaching Home with the LAST token wins the match and does NOT grant an extra turn
@@ -237,21 +263,21 @@ class TurnRotationAndPerformanceTest {
             humanColor = PlayerColor.RED,
             difficulty = AiDifficulty.MEDIUM
         )
-        val withGreenWon = base.copy(
+        val withBlueWon = base.copy(
             players = base.players.mapIndexed { idx, p ->
                 if (idx == 1) p.copy(tokens = List(4) { TokenState(it, p.color, 56) }) else p
             }
         )
-        assertTrue(withGreenWon.players[1].hasWon)
+        assertTrue(withBlueWon.players[1].hasWon)
 
-        assertEquals(2, LudoRulesEngine.nextActivePlayerIndex(withGreenWon.players, 0)) // Red -> Yellow (skips Green)
-        assertEquals(3, LudoRulesEngine.nextActivePlayerIndex(withGreenWon.players, 2)) // Yellow -> Blue
-        assertEquals(0, LudoRulesEngine.nextActivePlayerIndex(withGreenWon.players, 3)) // Blue -> Red
-        assertEquals(0, LudoRulesEngine.nextActivePlayerIndex(withGreenWon.players, -1)) // normalized Blue(3) -> Red(0)
+        assertEquals(2, LudoRulesEngine.nextActivePlayerIndex(withBlueWon.players, 0)) // Red -> Yellow (skips Blue)
+        assertEquals(3, LudoRulesEngine.nextActivePlayerIndex(withBlueWon.players, 2)) // Yellow -> Green
+        assertEquals(0, LudoRulesEngine.nextActivePlayerIndex(withBlueWon.players, 3)) // Green -> Red
+        assertEquals(0, LudoRulesEngine.nextActivePlayerIndex(withBlueWon.players, -1)) // normalized Green(3) -> Red(0)
     }
 
     @Test
-    fun `active dice panel highlight and yellow arrow follow Red Green Yellow Blue Red with fixed corners`() {
+    fun `active dice panel highlight and yellow arrow follow Red Blue Yellow Green Red with fixed corners`() {
         val game = LudoRulesEngine.createNewGame(
             playerCount = 4,
             humanColor = PlayerColor.RED,
@@ -280,9 +306,9 @@ class TurnRotationAndPerformanceTest {
 
         val sequence = listOf(
             0 to ("corner_slot_bottom_left" to true),   // Red (You)
-            1 to ("corner_slot_top_right" to false),    // Green
+            1 to ("corner_slot_top_left" to false),     // Blue
             2 to ("corner_slot_bottom_right" to false), // Yellow
-            3 to ("corner_slot_top_left" to false)      // Blue
+            3 to ("corner_slot_top_right" to false)     // Green
         )
 
         sequence.forEach { (idx, slotInfo) ->
@@ -321,6 +347,118 @@ class TurnRotationAndPerformanceTest {
         assertTrue(blueRect.bottom <= boardRect.top + 8f && blueRect.right < greenRect.left)
         assertTrue(greenRect.bottom <= boardRect.top + 8f && greenRect.left > blueRect.right)
         assertTrue(yellowRect.top >= boardRect.bottom - 8f && yellowRect.left > redRect.right)
+    }
+
+    @Test
+    fun `zero cross player dice leakage when previous player rolled four and turn switched to Red`() {
+        val game = LudoRulesEngine.createNewGame(
+            playerCount = 4,
+            humanColor = PlayerColor.RED,
+            difficulty = AiDifficulty.MEDIUM
+        ).copy(
+            currentPlayerIndex = 0, // RED's turn
+            diceValue = 4,           // Blue's last roll in global state
+            turnPhase = TurnPhase.AWAITING_ROLL
+        )
+        // Simulate even a worst-case stale lock owned by BLUE with value 4
+        val uiState = MatchUiState(
+            gameState = game,
+            isDiceRolling = false,
+            activeRollResult = 4,
+            activeRollOwnerColor = PlayerColor.BLUE,
+            isFinalFaceLocked = true,
+            playerDiceValues = mapOf(
+                PlayerColor.RED to 2,
+                PlayerColor.BLUE to 4,
+                PlayerColor.YELLOW to 5,
+                PlayerColor.GREEN to 3
+            )
+        )
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = uiState,
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // RED (BL) must show its own 2, never BLUE's 4
+        composeTestRule.onNode(
+            hasContentDescription("Roll dice for Red, current face 2") and hasAnyAncestor(hasTestTag("dice_area_red"))
+        ).assertIsDisplayed()
+        // BLUE (TL) keeps its own 4
+        composeTestRule.onNode(
+            hasContentDescription("Dice showing 4") and hasAnyAncestor(hasTestTag("dice_area_blue"))
+        ).assertIsDisplayed()
+        // YELLOW (BR) keeps its own 5
+        composeTestRule.onNode(
+            hasContentDescription("Dice showing 5") and hasAnyAncestor(hasTestTag("dice_area_yellow"))
+        ).assertIsDisplayed()
+        // GREEN (TR) keeps its own 3
+        composeTestRule.onNode(
+            hasContentDescription("Dice showing 3") and hasAnyAncestor(hasTestTag("dice_area_green"))
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `ludo and snakes fixed corner mappings stay locked across all human colors and turn indices`() {
+        PlayerColor.entries.forEach { humanColor ->
+            val ludo = LudoRulesEngine.createNewGame(4, humanColor, AiDifficulty.MEDIUM)
+            for (idx in 0 until 4) {
+                val computerCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = false)
+                assertEquals(PlayerColor.BLUE, computerCorners.topLeft)
+                assertEquals(PlayerColor.GREEN, computerCorners.topRight)
+                assertEquals(PlayerColor.RED, computerCorners.bottomLeft)
+                assertEquals(PlayerColor.YELLOW, computerCorners.bottomRight)
+
+                val localCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = true)
+                assertEquals(PlayerColor.BLUE, localCorners.topLeft)
+                assertEquals(PlayerColor.GREEN, localCorners.topRight)
+                assertEquals(PlayerColor.RED, localCorners.bottomLeft)
+                assertEquals(PlayerColor.YELLOW, localCorners.bottomRight)
+            }
+        }
+
+        val snakes = SnakesAndLaddersEngine.createNewGame(
+            listOf(
+                PlayerColor.RED to "You",
+                PlayerColor.BLUE to "Blue",
+                PlayerColor.YELLOW to "Yellow",
+                PlayerColor.GREEN to "Green"
+            )
+        )
+        for (idx in 0 until 4) {
+            val corners = resolveSnakesCornerPlayers(snakes.copy(currentPlayerIndex = idx))
+            assertEquals(PlayerColor.BLUE, corners.topLeft?.color)
+            assertEquals(PlayerColor.GREEN, corners.topRight?.color)
+            assertEquals(PlayerColor.RED, corners.bottomLeft?.color)
+            assertEquals(PlayerColor.YELLOW, corners.bottomRight?.color)
+        }
+    }
+
+    @Test
+    fun `status messages use Your turn instead of You's turn`() {
+        val game = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        assertTrue(game.statusMessage.contains("Your turn"))
+        assertFalse(game.statusMessage.contains("You's"))
+
+        val greenTurn = game.copy(currentPlayerIndex = 3)
+        val noMoves = LudoRulesEngine.evaluateDiceRoll(greenTurn, 4) as DiceEvaluation.NoValidMoves
+        assertEquals(PlayerColor.RED, noMoves.nextState.currentPlayer.color)
+        assertTrue(noMoves.nextState.statusMessage.contains("Your turn"))
+        assertFalse(noMoves.nextState.statusMessage.contains("You's"))
     }
 
     @Test

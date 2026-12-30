@@ -50,6 +50,7 @@ import kotlin.math.sin
 
 private class LockedFaceCache {
     var rollId: Long = 0L
+    var ownerColor: PlayerColor? = null
     var lockedFace: Int? = null
 }
 
@@ -73,14 +74,16 @@ fun Dice3DView(
 
     val lockCache = remember { LockedFaceCache() }
     val displayedFace = if (rollId > 0L && isFinalFaceLocked) {
-        if (lockCache.rollId != rollId || lockCache.lockedFace == null) {
+        if (lockCache.rollId != rollId || lockCache.ownerColor != activeColor || lockCache.lockedFace == null) {
             lockCache.rollId = rollId
+            lockCache.ownerColor = activeColor
             lockCache.lockedFace = (lockedFinalFace ?: faceValue).coerceIn(1, 6)
         }
         lockCache.lockedFace ?: faceValue.coerceIn(1, 6)
     } else {
-        if (lockCache.rollId == rollId && !isFinalFaceLocked) {
+        if (lockCache.rollId == rollId && (!isFinalFaceLocked || lockCache.ownerColor != activeColor)) {
             lockCache.rollId = 0L
+            lockCache.ownerColor = null
             lockCache.lockedFace = null
         }
         faceValue.coerceIn(1, 6)

@@ -52,6 +52,7 @@ data class SnakesUiState(
     val isDiceRolling: Boolean = false,
     val rollId: Long = 0L,
     val activeRollResult: Int? = null,
+    val activeRollOwnerColor: PlayerColor? = null,
     val isFinalFaceLocked: Boolean = false,
     val rollingFacePreview: Int = 6,
     val playerDiceValues: Map<PlayerColor, Int> = emptyMap(),
@@ -138,7 +139,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             gameState = newGame,
             rollId = _uiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
-            playerDiceValues = newGame.players.associate { it.color to newGame.diceValue },
+            activeRollOwnerColor = null,
+            playerDiceValues = newGame.players.associate { it.color to 1 },
             eventBanner = "Snakes & Ladders Started!"
         )
         scheduleBannerClear()
@@ -168,7 +170,8 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             gameState = normalized,
             rollId = _uiState.value.rollId,
             rollingFacePreview = normalized.diceValue,
-            playerDiceValues = normalized.players.associate { it.color to normalized.diceValue },
+            activeRollOwnerColor = null,
+            playerDiceValues = normalized.players.associate { it.color to 1 },
             eventBanner = "Match Resumed!"
         )
         scheduleBannerClear()
@@ -193,6 +196,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 gameState = recovered,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 isAwaitingMoveDecision = false,
                 decisionRemainingMs = 0L,
@@ -216,6 +220,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 gameState = recovered,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 isAwaitingMoveDecision = false,
                 decisionRemainingMs = 0L,
@@ -240,6 +245,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     gameState = recovered,
                     isDiceRolling = false,
                     activeRollResult = null,
+                    activeRollOwnerColor = null,
                     isFinalFaceLocked = false,
                     isAwaitingMoveDecision = false,
                     decisionRemainingMs = 0L,
@@ -264,6 +270,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 animatedToken = null,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 isAwaitingMoveDecision = false,
                 decisionRemainingMs = 0L,
@@ -458,6 +465,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                 isFinalFaceLocked = true,
                 rollingFacePreview = pending.rolledValue,
                 activeRollResult = pending.rolledValue,
+                activeRollOwnerColor = pending.preState.currentPlayer.color,
                 playerDiceValues = it.playerDiceValues + (pending.preState.currentPlayer.color to pending.rolledValue),
                 isAwaitingMoveDecision = true,
                 decisionRollId = pending.rollId,
@@ -539,6 +547,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     isDiceRolling = true,
                     rollId = rollId,
                     activeRollResult = rolled,
+                    activeRollOwnerColor = preState.currentPlayer.color,
                     isFinalFaceLocked = false,
                     isAwaitingMoveDecision = false,
                     decisionRemainingMs = 0L,
@@ -599,6 +608,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         rollingFacePreview = finalResult,
                         activeRollResult = finalResult,
+                        activeRollOwnerColor = preState.currentPlayer.color,
                         isFinalFaceLocked = true,
                         isDiceRolling = false,
                         playerDiceValues = it.playerDiceValues + (preState.currentPlayer.color to finalResult),
@@ -629,6 +639,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                         ui.copy(
                             isDiceRolling = false,
                             activeRollResult = null,
+                            activeRollOwnerColor = null,
                             isFinalFaceLocked = false,
                             isAwaitingMoveDecision = false,
                             decisionRemainingMs = 0L,
@@ -665,6 +676,9 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         ui.copy(
                             animatedToken = null,
+                            activeRollResult = null,
+                            activeRollOwnerColor = null,
+                            isFinalFaceLocked = false,
                             isAwaitingMoveDecision = false,
                             decisionRemainingMs = 0L,
                             pendingRolledValue = null,
@@ -688,6 +702,7 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 rollingFacePreview = finalResult,
                 activeRollResult = finalResult,
+                activeRollOwnerColor = preState.currentPlayer.color,
                 isFinalFaceLocked = true,
                 isDiceRolling = false,
                 isAwaitingMoveDecision = false,
@@ -809,6 +824,9 @@ class SnakesViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 gameState = result.nextState,
+                activeRollResult = null,
+                activeRollOwnerColor = null,
+                isFinalFaceLocked = false,
                 animatedToken = null,
                 turnHistory = (listOf(historyEntry) + it.turnHistory).take(30),
                 lastCompletedMatchId = if (outcome.wonMatch) result.nextState.matchId else it.lastCompletedMatchId,

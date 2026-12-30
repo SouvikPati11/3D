@@ -44,12 +44,12 @@ class LudoEngineTest {
     fun `three and four player modes create distinct active players`() {
         val three = LudoRulesEngine.createNewGame(3, PlayerColor.GREEN, AiDifficulty.HARD)
         assertEquals(3, three.players.size)
-        assertEquals(listOf(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE), three.players.map { it.color })
+        assertEquals(listOf(PlayerColor.GREEN, PlayerColor.RED, PlayerColor.BLUE), three.players.map { it.color })
 
         val four = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.HARD)
         assertEquals(4, four.players.size)
         assertEquals(
-            listOf(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE),
+            listOf(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.YELLOW, PlayerColor.GREEN),
             four.players.map { it.color }
         )
     }

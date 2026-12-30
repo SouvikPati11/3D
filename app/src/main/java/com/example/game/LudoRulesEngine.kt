@@ -25,6 +25,9 @@ object LudoRulesEngine {
 
     const val MAX_SKIPS_PER_MATCH = 2
 
+    private fun possessiveTurnLabel(player: PlayerState): String =
+        if (player.isHuman && player.name == "You") "Your" else "${player.name}'s"
+
     fun createNewGame(
         playerCount: Int,
         humanColor: PlayerColor,
@@ -51,7 +54,7 @@ object LudoRulesEngine {
             difficulty = difficulty,
             isLocalMultiplayer = false,
             winner = null,
-            statusMessage = "${players.first().name}'s turn — Roll the dice!",
+            statusMessage = "${possessiveTurnLabel(players.first())} turn — Roll the dice!",
             turnCount = 1,
             captureCount = 0,
             isPaused = false,
@@ -91,7 +94,7 @@ object LudoRulesEngine {
             difficulty = AiDifficulty.MEDIUM,
             isLocalMultiplayer = true,
             winner = null,
-            statusMessage = "${players.first().name}'s turn — Roll the dice!",
+            statusMessage = "${possessiveTurnLabel(players.first())} turn — Roll the dice!",
             turnCount = 1,
             captureCount = 0,
             isPaused = false,
@@ -129,7 +132,7 @@ object LudoRulesEngine {
             validTokenIds = emptyList(),
             turnCount = state.turnCount + 1,
             skipsRemaining = state.skipsRemaining - 1,
-            statusMessage = "${activePlayer.name} skipped turn — ${nextPlayer.name}'s turn!"
+            statusMessage = "${activePlayer.name} skipped turn — ${possessiveTurnLabel(nextPlayer)} turn!"
         )
     }
 
@@ -161,7 +164,7 @@ object LudoRulesEngine {
         if (rolledValue == 6 && state.consecutiveSixes >= 2) {
             val nextIdx = nextActivePlayerIndex(state.players, state.currentPlayerIndex)
             val nextPlayer = state.players[nextIdx]
-            val msg = "Three 6s in a row! ${activePlayer.name}'s turn forfeited."
+            val msg = "Three 6s in a row! ${possessiveTurnLabel(activePlayer)} turn forfeited."
             return DiceEvaluation.TurnForfeitedTripleSix(
                 nextState = state.copy(
                     currentPlayerIndex = nextIdx,
@@ -169,7 +172,7 @@ object LudoRulesEngine {
                     diceValue = rolledValue,
                     consecutiveSixes = 0,
                     validTokenIds = emptyList(),
-                    statusMessage = "$msg ${nextPlayer.name}'s turn.",
+                    statusMessage = "$msg ${possessiveTurnLabel(nextPlayer)} turn.",
                     turnCount = state.turnCount + 1
                 ),
                 message = msg
@@ -188,7 +191,7 @@ object LudoRulesEngine {
                     diceValue = rolledValue,
                     consecutiveSixes = 0,
                     validTokenIds = emptyList(),
-                    statusMessage = "$msg ${nextPlayer.name}'s turn.",
+                    statusMessage = "$msg ${possessiveTurnLabel(nextPlayer)} turn.",
                     turnCount = state.turnCount + 1
                 ),
                 message = msg
@@ -284,7 +287,7 @@ object LudoRulesEngine {
         val bannerMessage = when {
             wonMatch -> "${activePlayer.name} wins the match!"
             playerJustFinishedAll ->
-                "${activePlayer.name} finished! ${updatedPlayers[nextPlayerIndex].name}'s turn!"
+                "${activePlayer.name} finished! ${possessiveTurnLabel(updatedPlayers[nextPlayerIndex])} turn!"
             capturedAny && rolledSix ->
                 "${activePlayer.color.displayName} captured ${capturedTokens.first().color.displayName}! Bonus roll!"
             capturedAny ->
@@ -298,7 +301,7 @@ object LudoRulesEngine {
             rolledSix ->
                 "${activePlayer.name} rolled 6 — Extra turn!"
             else ->
-                "${updatedPlayers[nextPlayerIndex].name}'s turn — Roll the dice!"
+                "${possessiveTurnLabel(updatedPlayers[nextPlayerIndex])} turn — Roll the dice!"
         }
 
         val nextPhase = if (wonMatch) TurnPhase.GAME_OVER else TurnPhase.AWAITING_ROLL

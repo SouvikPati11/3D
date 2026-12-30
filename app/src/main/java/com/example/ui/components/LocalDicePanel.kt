@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -109,73 +110,44 @@ fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
     )
 }
 
-private val CLOCKWISE_COLOR_ORDER = listOf(
-    PlayerColor.RED,
-    PlayerColor.BLUE,
-    PlayerColor.GREEN,
-    PlayerColor.YELLOW
-)
-
 /**
- * Resolves the 4 independent corner Dice Display Areas around the board.
+ * Single source of truth for the four fixed Dice Display Area corner assignments:
+ * - TOP-LEFT:     BLUE
+ * - TOP-RIGHT:    GREEN
+ * - BOTTOM-LEFT:  RED (You / Human)
+ * - BOTTOM-RIGHT: YELLOW
  *
- * - 4-player Local Multiplayer (and 3-player by color slot): Red Bottom-Left, Blue Top-Left,
- *   Green Top-Right, Yellow Bottom-Right.
- * - 2-player matches: places the opponent diagonally opposite at Top-Right.
- * - Computer Ludo: ALWAYS anchors the real human player ("You") at Bottom-Left, and maps the
- *   remaining opponents clockwise (`RED -> BLUE -> GREEN -> YELLOW`) so when Human is Red,
- *   all 4 corners match the exact requested layout: Blue TL, Green TR, Red BL, Yellow BR.
+ * These positions never change depending on the active player, turn order,
+ * or human color choice.
  */
 fun resolveLudoCornerColors(
     gameState: LudoGameState,
     isLocalMultiplayer: Boolean
 ): ResolvedBoardCorners {
     val present = gameState.players.map { it.color }.toSet()
-    if (isLocalMultiplayer) {
-        if (gameState.players.size == 2) {
-            val first = gameState.players.firstOrNull()?.color
-            val second = gameState.players.getOrNull(1)?.color
-            return ResolvedBoardCorners(
-                topRight = second,
-                bottomLeft = first
+    if (gameState.players.size == 2) {
+        val first = gameState.players.firstOrNull()?.color
+        val second = gameState.players.getOrNull(1)?.color
+        return if (first == PlayerColor.RED || second == PlayerColor.RED) {
+            val other = if (first == PlayerColor.RED) second else first
+            ResolvedBoardCorners(
+                topRight = other,
+                bottomLeft = PlayerColor.RED
+            )
+        } else {
+            ResolvedBoardCorners(
+                topLeft = PlayerColor.BLUE.takeIf { it in present },
+                topRight = PlayerColor.GREEN.takeIf { it in present },
+                bottomLeft = PlayerColor.RED.takeIf { it in present },
+                bottomRight = PlayerColor.YELLOW.takeIf { it in present }
             )
         }
-        return ResolvedBoardCorners(
-            topLeft = PlayerColor.BLUE.takeIf { it in present },
-            topRight = PlayerColor.GREEN.takeIf { it in present },
-            bottomLeft = PlayerColor.RED.takeIf { it in present },
-            bottomRight = PlayerColor.YELLOW.takeIf { it in present }
-        )
     }
-
-    val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
-        ?: return ResolvedBoardCorners()
-    val humanIdx = CLOCKWISE_COLOR_ORDER.indexOf(human.color).coerceAtLeast(0)
-
-    var topLeft: PlayerColor? = null
-    var topRight: PlayerColor? = null
-    var bottomRight: PlayerColor? = null
-
-    val opponents = gameState.players.filter { it.color != human.color }
-    if (opponents.size == 1) {
-        topRight = opponents.first().color
-    } else {
-        opponents.forEach { opponent ->
-            val oppIdx = CLOCKWISE_COLOR_ORDER.indexOf(opponent.color).coerceAtLeast(0)
-            val offset = (oppIdx - humanIdx + 4) % 4
-            when (offset) {
-                1 -> topLeft = opponent.color
-                2 -> topRight = opponent.color
-                3 -> bottomRight = opponent.color
-            }
-        }
-    }
-
     return ResolvedBoardCorners(
-        topLeft = topLeft,
-        topRight = topRight,
-        bottomLeft = human.color,
-        bottomRight = bottomRight
+        topLeft = PlayerColor.BLUE.takeIf { it in present },
+        topRight = PlayerColor.GREEN.takeIf { it in present },
+        bottomLeft = PlayerColor.RED.takeIf { it in present },
+        bottomRight = PlayerColor.YELLOW.takeIf { it in present }
     )
 }
 
@@ -239,19 +211,21 @@ fun LocalLandscapeCornerPane(
                 }
         ) {
             if (topPlayer != null) {
-                val isActive = activePlayer.color == topPlayer.color
-                CornerDiceDisplayCard(
-                    player = topPlayer,
-                    isActive = isActive,
-                    isLocalMultiplayer = true,
-                    horizontalSide = horizontalSide,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canRoll = canHumanRoll && isActive,
-                    onRollDice = onRollDice,
-                    compactMode = true,
-                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
-                )
+                key(topPlayer.color) {
+                    val isActive = activePlayer.color == topPlayer.color
+                    CornerDiceDisplayCard(
+                        player = topPlayer,
+                        isActive = isActive,
+                        isLocalMultiplayer = true,
+                        horizontalSide = horizontalSide,
+                        gameState = gameState,
+                        uiState = uiState,
+                        canRoll = canHumanRoll && isActive,
+                        onRollDice = onRollDice,
+                        compactMode = true,
+                        modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
+                    )
+                }
             }
         }
 
@@ -263,19 +237,21 @@ fun LocalLandscapeCornerPane(
                 }
         ) {
             if (bottomPlayer != null) {
-                val isActive = activePlayer.color == bottomPlayer.color
-                CornerDiceDisplayCard(
-                    player = bottomPlayer,
-                    isActive = isActive,
-                    isLocalMultiplayer = true,
-                    horizontalSide = horizontalSide,
-                    gameState = gameState,
-                    uiState = uiState,
-                    canRoll = canHumanRoll && isActive,
-                    onRollDice = onRollDice,
-                    compactMode = true,
-                    modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
-                )
+                key(bottomPlayer.color) {
+                    val isActive = activePlayer.color == bottomPlayer.color
+                    CornerDiceDisplayCard(
+                        player = bottomPlayer,
+                        isActive = isActive,
+                        isLocalMultiplayer = true,
+                        horizontalSide = horizontalSide,
+                        gameState = gameState,
+                        uiState = uiState,
+                        canRoll = canHumanRoll && isActive,
+                        onRollDice = onRollDice,
+                        compactMode = true,
+                        modifier = Modifier.widthIn(min = 128.dp, max = 186.dp)
+                    )
+                }
             }
         }
     }
@@ -330,19 +306,21 @@ internal fun CornerDicePairRow(
                     .testTag(leftCornerTag)
             ) {
                 if (leftPlayer != null) {
-                    val isActive = activePlayer.color == leftPlayer.color
-                    CornerDiceDisplayCard(
-                        player = leftPlayer,
-                        isActive = isActive,
-                        isLocalMultiplayer = isLocalMultiplayer,
-                        horizontalSide = BoardHorizontalSide.LEFT,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canRoll = canHumanRoll && isActive,
-                        onRollDice = onRollDice,
-                        compactMode = useCompactCard,
-                        modifier = Modifier.wrapContentWidth(Alignment.Start)
-                    )
+                    key(leftPlayer.color) {
+                        val isActive = activePlayer.color == leftPlayer.color
+                        CornerDiceDisplayCard(
+                            player = leftPlayer,
+                            isActive = isActive,
+                            isLocalMultiplayer = isLocalMultiplayer,
+                            horizontalSide = BoardHorizontalSide.LEFT,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canRoll = canHumanRoll && isActive,
+                            onRollDice = onRollDice,
+                            compactMode = useCompactCard,
+                            modifier = Modifier.wrapContentWidth(Alignment.Start)
+                        )
+                    }
                 }
             }
 
@@ -353,19 +331,21 @@ internal fun CornerDicePairRow(
                     .testTag(rightCornerTag)
             ) {
                 if (rightPlayer != null) {
-                    val isActive = activePlayer.color == rightPlayer.color
-                    CornerDiceDisplayCard(
-                        player = rightPlayer,
-                        isActive = isActive,
-                        isLocalMultiplayer = isLocalMultiplayer,
-                        horizontalSide = BoardHorizontalSide.RIGHT,
-                        gameState = gameState,
-                        uiState = uiState,
-                        canRoll = canHumanRoll && isActive,
-                        onRollDice = onRollDice,
-                        compactMode = useCompactCard,
-                        modifier = Modifier.wrapContentWidth(Alignment.End)
-                    )
+                    key(rightPlayer.color) {
+                        val isActive = activePlayer.color == rightPlayer.color
+                        CornerDiceDisplayCard(
+                            player = rightPlayer,
+                            isActive = isActive,
+                            isLocalMultiplayer = isLocalMultiplayer,
+                            horizontalSide = BoardHorizontalSide.RIGHT,
+                            gameState = gameState,
+                            uiState = uiState,
+                            canRoll = canHumanRoll && isActive,
+                            onRollDice = onRollDice,
+                            compactMode = useCompactCard,
+                            modifier = Modifier.wrapContentWidth(Alignment.End)
+                        )
+                    }
                 }
             }
         }
@@ -489,11 +469,16 @@ fun CornerDiceDisplayCard(
         label = "corner_dice_card_border"
     )
 
-    val isThisDiceRolling = isActive && uiState.isDiceRolling
+    val isRollOwnedByThisPlayer = uiState.activeRollOwnerColor == player.color
+    val isThisDiceRolling = isActive && uiState.isDiceRolling && isRollOwnedByThisPlayer
+    val isThisFinalFaceLocked = isActive &&
+        uiState.isFinalFaceLocked &&
+        isRollOwnedByThisPlayer &&
+        uiState.activeRollResult != null
     val displayedFace = when {
-        isActive && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
+        isThisFinalFaceLocked -> uiState.activeRollResult!!
         isThisDiceRolling -> uiState.rollingFacePreview
-        else -> uiState.playerDiceValues[player.color] ?: gameState.diceValue
+        else -> uiState.playerDiceValues[player.color] ?: 1
     }
 
     val diceSize = when {
@@ -703,9 +688,9 @@ fun CornerDiceDisplayCard(
                                         onRollClick = onRollDice,
                                         size = diceSize,
                                         tag = diceTag,
-                                        rollId = if (isActive) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
-                                        lockedFinalFace = if (isActive) uiState.activeRollResult else null
+                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isThisFinalFaceLocked,
+                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
                                     )
                                 }
                             } else {
@@ -722,9 +707,9 @@ fun CornerDiceDisplayCard(
                                         onRollClick = onRollDice,
                                         size = diceSize,
                                         tag = diceTag,
-                                        rollId = if (isActive) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isActive && uiState.isFinalFaceLocked,
-                                        lockedFinalFace = if (isActive) uiState.activeRollResult else null
+                                        rollId = if (isRollOwnedByThisPlayer) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isThisFinalFaceLocked,
+                                        lockedFinalFace = if (isThisFinalFaceLocked) uiState.activeRollResult else null
                                     )
                                 }
                                 PlayerPinTokenBadge(

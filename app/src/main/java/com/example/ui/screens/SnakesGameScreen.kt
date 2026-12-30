@@ -391,15 +391,29 @@ fun SnakesGameScreen(
                                 contentAlignment = Alignment.TopEnd,
                                 modifier = Modifier.testTag("snakes_corner_slot_top_left")
                             ) {
-                                corners.topLeft?.let { opp ->
-                                    SnakesComputerPlayerAreaCard(
-                                        bot = opp,
-                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                        horizontalSide = BoardHorizontalSide.LEFT,
-                                        gameState = gameState,
-                                        uiState = uiState,
-                                        compact = true
-                                    )
+                                corners.topLeft?.let { player ->
+                                    androidx.compose.runtime.key(player.color) {
+                                        if (player.isHuman) {
+                                            SnakesHumanDicePanel(
+                                                human = player,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                canHumanRoll = canHumanRoll,
+                                                compactMode = true,
+                                                onRollDice = onRollDice,
+                                                onConfirmMove = onConfirmMove
+                                            )
+                                        } else {
+                                            SnakesComputerPlayerAreaCard(
+                                                bot = player,
+                                                isActiveTurn = gameState.currentPlayer.color == player.color,
+                                                horizontalSide = BoardHorizontalSide.LEFT,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                compact = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -407,16 +421,29 @@ fun SnakesGameScreen(
                                 contentAlignment = Alignment.BottomEnd,
                                 modifier = Modifier.testTag("snakes_corner_slot_bottom_left")
                             ) {
-                                corners.bottomLeft?.let { human ->
-                                    SnakesHumanDicePanel(
-                                        human = human,
-                                        gameState = gameState,
-                                        uiState = uiState,
-                                        canHumanRoll = canHumanRoll,
-                                        compactMode = true,
-                                        onRollDice = onRollDice,
-                                        onConfirmMove = onConfirmMove
-                                    )
+                                corners.bottomLeft?.let { player ->
+                                    androidx.compose.runtime.key(player.color) {
+                                        if (player.isHuman) {
+                                            SnakesHumanDicePanel(
+                                                human = player,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                canHumanRoll = canHumanRoll,
+                                                compactMode = true,
+                                                onRollDice = onRollDice,
+                                                onConfirmMove = onConfirmMove
+                                            )
+                                        } else {
+                                            SnakesComputerPlayerAreaCard(
+                                                bot = player,
+                                                isActiveTurn = gameState.currentPlayer.color == player.color,
+                                                horizontalSide = BoardHorizontalSide.LEFT,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                compact = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -441,15 +468,29 @@ fun SnakesGameScreen(
                                 contentAlignment = Alignment.TopStart,
                                 modifier = Modifier.testTag("snakes_corner_slot_top_right")
                             ) {
-                                corners.topRight?.let { opp ->
-                                    SnakesComputerPlayerAreaCard(
-                                        bot = opp,
-                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                        horizontalSide = BoardHorizontalSide.RIGHT,
-                                        gameState = gameState,
-                                        uiState = uiState,
-                                        compact = true
-                                    )
+                                corners.topRight?.let { player ->
+                                    androidx.compose.runtime.key(player.color) {
+                                        if (player.isHuman) {
+                                            SnakesHumanDicePanel(
+                                                human = player,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                canHumanRoll = canHumanRoll,
+                                                compactMode = true,
+                                                onRollDice = onRollDice,
+                                                onConfirmMove = onConfirmMove
+                                            )
+                                        } else {
+                                            SnakesComputerPlayerAreaCard(
+                                                bot = player,
+                                                isActiveTurn = gameState.currentPlayer.color == player.color,
+                                                horizontalSide = BoardHorizontalSide.RIGHT,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                compact = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -457,15 +498,29 @@ fun SnakesGameScreen(
                                 contentAlignment = Alignment.BottomStart,
                                 modifier = Modifier.testTag("snakes_corner_slot_bottom_right")
                             ) {
-                                corners.bottomRight?.let { opp ->
-                                    SnakesComputerPlayerAreaCard(
-                                        bot = opp,
-                                        isActiveTurn = gameState.currentPlayer.color == opp.color,
-                                        horizontalSide = BoardHorizontalSide.RIGHT,
-                                        gameState = gameState,
-                                        uiState = uiState,
-                                        compact = true
-                                    )
+                                corners.bottomRight?.let { player ->
+                                    androidx.compose.runtime.key(player.color) {
+                                        if (player.isHuman) {
+                                            SnakesHumanDicePanel(
+                                                human = player,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                canHumanRoll = canHumanRoll,
+                                                compactMode = true,
+                                                onRollDice = onRollDice,
+                                                onConfirmMove = onConfirmMove
+                                            )
+                                        } else {
+                                            SnakesComputerPlayerAreaCard(
+                                                bot = player,
+                                                isActiveTurn = gameState.currentPlayer.color == player.color,
+                                                horizontalSide = BoardHorizontalSide.RIGHT,
+                                                gameState = gameState,
+                                                uiState = uiState,
+                                                compact = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

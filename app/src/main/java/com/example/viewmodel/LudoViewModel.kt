@@ -95,6 +95,7 @@ data class MatchUiState(
     val isDiceRolling: Boolean = false,
     val rollId: Long = 0L,
     val activeRollResult: Int? = null,
+    val activeRollOwnerColor: PlayerColor? = null,
     val isFinalFaceLocked: Boolean = false,
     val rollingFacePreview: Int = 6,
     val playerDiceValues: Map<PlayerColor, Int> = emptyMap(),
@@ -425,6 +426,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 gameState = nextState,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 animatedToken = null,
                 turnHistory = (listOf(entry) + it.turnHistory).take(30)
@@ -470,7 +472,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = newGame,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
-            playerDiceValues = newGame.players.associate { it.color to newGame.diceValue },
+            activeRollOwnerColor = null,
+            playerDiceValues = newGame.players.associate { it.color to 1 },
             eventBanner = "Match Started!"
         )
         scheduleBannerClear()
@@ -496,7 +499,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = newGame,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = newGame.diceValue,
-            playerDiceValues = newGame.players.associate { it.color to newGame.diceValue },
+            activeRollOwnerColor = null,
+            playerDiceValues = newGame.players.associate { it.color to 1 },
             eventBanner = "Pass & Play Started!"
         )
         scheduleBannerClear()
@@ -522,7 +526,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             gameState = normalized,
             rollId = _matchUiState.value.rollId,
             rollingFacePreview = normalized.diceValue,
-            playerDiceValues = normalized.players.associate { it.color to normalized.diceValue },
+            activeRollOwnerColor = null,
+            playerDiceValues = normalized.players.associate { it.color to 1 },
             eventBanner = "Match Resumed!"
         )
         scheduleBannerClear()
@@ -562,6 +567,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 gameState = recovered,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 animatedToken = null,
                 rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
@@ -586,6 +592,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 gameState = recovered,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 animatedToken = null
             )
@@ -616,6 +623,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     gameState = recovered,
                     isDiceRolling = false,
                     activeRollResult = null,
+                    activeRollOwnerColor = null,
                     isFinalFaceLocked = false,
                     animatedToken = null,
                     rollingFacePreview = recovered?.diceValue ?: ui.rollingFacePreview
@@ -639,6 +647,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 homeFinishEffect = null,
                 isDiceRolling = false,
                 activeRollResult = null,
+                activeRollOwnerColor = null,
                 isFinalFaceLocked = false,
                 turnHistory = emptyList()
             )
@@ -678,12 +687,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private fun normalizeActiveTurnIfFinished(state: LudoGameState): LudoGameState {
         if (state.winner != null || !state.currentPlayer.hasWon) return state
         val nextIdx = LudoRulesEngine.nextActivePlayerIndex(state.players, state.currentPlayerIndex)
+        val nextPlayer = state.players[nextIdx]
+        val nextTurnLabel = if (nextPlayer.isHuman && nextPlayer.name == "You") "Your" else "${nextPlayer.name}'s"
         return state.copy(
             currentPlayerIndex = nextIdx,
             turnPhase = TurnPhase.AWAITING_ROLL,
             consecutiveSixes = 0,
             validTokenIds = emptyList(),
-            statusMessage = "${state.players[nextIdx].name}'s turn — Roll the dice!"
+            statusMessage = "$nextTurnLabel turn — Roll the dice!"
         )
     }
 
@@ -747,6 +758,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     isDiceRolling = true,
                     rollId = rollId,
                     activeRollResult = rolled,
+                    activeRollOwnerColor = baseState.currentPlayer.color,
                     isFinalFaceLocked = false,
                     gameState = baseState.copy(turnPhase = TurnPhase.ROLLING_DICE)
                 )
@@ -798,6 +810,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             rollingFacePreview = finalResult,
                             activeRollResult = finalResult,
+                            activeRollOwnerColor = rollingPlayer.color,
                             isFinalFaceLocked = true,
                             isDiceRolling = false,
                             playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
@@ -820,8 +833,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     _matchUiState.update {
                         it.copy(
                             rollingFacePreview = finalResult,
-                            activeRollResult = finalResult,
-                            isFinalFaceLocked = true,
+                            activeRollResult = null,
+                            activeRollOwnerColor = null,
+                            isFinalFaceLocked = false,
                             isDiceRolling = false,
                             playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
                             gameState = eval.nextState,
@@ -845,8 +859,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     _matchUiState.update {
                         it.copy(
                             rollingFacePreview = finalResult,
-                            activeRollResult = finalResult,
-                            isFinalFaceLocked = true,
+                            activeRollResult = null,
+                            activeRollOwnerColor = null,
+                            isFinalFaceLocked = false,
                             isDiceRolling = false,
                             playerDiceValues = it.playerDiceValues + (rollingPlayer.color to finalResult),
                             gameState = eval.nextState,
@@ -871,6 +886,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                         ui.copy(
                             isDiceRolling = false,
                             activeRollResult = null,
+                            activeRollOwnerColor = null,
                             isFinalFaceLocked = false,
                             rollingFacePreview = reverted?.diceValue ?: baseState.diceValue,
                             gameState = reverted
@@ -1047,6 +1063,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             _matchUiState.update {
                 it.copy(
                     gameState = result.nextState,
+                    activeRollResult = null,
+                    activeRollOwnerColor = null,
+                    isFinalFaceLocked = false,
                     animatedToken = null,
                     turnHistory = (listOf(historyEntry) + it.turnHistory).take(30),
                     lastCompletedMatchId = if (outcome.wonMatch) result.nextState.matchId else it.lastCompletedMatchId,

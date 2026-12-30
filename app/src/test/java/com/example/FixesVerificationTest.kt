@@ -445,7 +445,10 @@ class FixesVerificationTest {
             )
             assertEquals(5, ludoVm.matchUiState.value.gameState?.diceValue)
             assertEquals(5, ludoVm.matchUiState.value.rollingFacePreview)
-            assertTrue(ludoVm.matchUiState.value.isFinalFaceLocked)
+            assertEquals(5, ludoVm.matchUiState.value.playerDiceValues[PlayerColor.RED])
+            assertFalse(ludoVm.matchUiState.value.isFinalFaceLocked)
+            assertNull(ludoVm.matchUiState.value.activeRollOwnerColor)
+            assertNull(ludoVm.matchUiState.value.activeRollResult)
             ludoVm.exitMatchToHome()
 
             // Snakes & Ladders emission trace

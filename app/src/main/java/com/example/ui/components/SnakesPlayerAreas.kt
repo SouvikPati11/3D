@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,37 +74,20 @@ data class ResolvedSnakesCorners(
  * - 3–4 players: Human ("You" / Red) Bottom-Left, Blue Top-Left, Green Top-Right, Yellow Bottom-Right.
  */
 fun resolveSnakesCornerPlayers(gameState: SnakesGameState): ResolvedSnakesCorners {
-    val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
-        ?: return ResolvedSnakesCorners()
-    val opponents = gameState.players.filter { it.color != human.color }
-    val clockwiseOrder = listOf(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.GREEN, PlayerColor.YELLOW)
-    val humanIdx = clockwiseOrder.indexOf(human.color).coerceAtLeast(0)
-
-    var topLeft: SnakesPlayerState? = null
-    var topRight: SnakesPlayerState? = null
-    var bottomRight: SnakesPlayerState? = null
-
-    if (opponents.size == 1) {
-        topRight = opponents.first()
-    } else {
-        val sortedOpponents = opponents.sortedBy { opp ->
-            val oppIdx = clockwiseOrder.indexOf(opp.color).coerceAtLeast(0)
-            (oppIdx - humanIdx + 4) % 4
-        }
-        sortedOpponents.forEachIndexed { idx, opp ->
-            when (idx) {
-                0 -> topLeft = opp
-                1 -> topRight = opp
-                2 -> bottomRight = opp
-            }
-        }
+    val byColor = gameState.players.associateBy { it.color }
+    if (gameState.players.size == 2) {
+        val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
+        val opp = gameState.players.firstOrNull { it.color != human?.color }
+        return ResolvedSnakesCorners(
+            topRight = opp,
+            bottomLeft = human
+        )
     }
-
     return ResolvedSnakesCorners(
-        topLeft = topLeft,
-        topRight = topRight,
-        bottomLeft = human,
-        bottomRight = bottomRight
+        topLeft = byColor[PlayerColor.BLUE],
+        topRight = byColor[PlayerColor.GREEN],
+        bottomLeft = byColor[PlayerColor.RED],
+        bottomRight = byColor[PlayerColor.YELLOW]
     )
 }
 
@@ -164,27 +148,29 @@ fun SnakesCornerPairRow(
                     .testTag(leftCornerTag)
             ) {
                 if (leftPlayer != null) {
-                    if (leftPlayer.isHuman) {
-                        SnakesHumanDicePanel(
-                            human = leftPlayer,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            compactMode = useCompact,
-                            onRollDice = onRollDice,
-                            onConfirmMove = onConfirmMove,
-                            modifier = Modifier.wrapContentWidth(Alignment.Start)
-                        )
-                    } else {
-                        SnakesComputerPlayerAreaCard(
-                            bot = leftPlayer,
-                            isActiveTurn = gameState.currentPlayer.color == leftPlayer.color,
-                            horizontalSide = BoardHorizontalSide.LEFT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            compact = useCompact,
-                            modifier = Modifier.wrapContentWidth(Alignment.Start)
-                        )
+                    key(leftPlayer.color) {
+                        if (leftPlayer.isHuman) {
+                            SnakesHumanDicePanel(
+                                human = leftPlayer,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                compactMode = useCompact,
+                                onRollDice = onRollDice,
+                                onConfirmMove = onConfirmMove,
+                                modifier = Modifier.wrapContentWidth(Alignment.Start)
+                            )
+                        } else {
+                            SnakesComputerPlayerAreaCard(
+                                bot = leftPlayer,
+                                isActiveTurn = gameState.currentPlayer.color == leftPlayer.color,
+                                horizontalSide = BoardHorizontalSide.LEFT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                compact = useCompact,
+                                modifier = Modifier.wrapContentWidth(Alignment.Start)
+                            )
+                        }
                     }
                 }
             }
@@ -196,27 +182,29 @@ fun SnakesCornerPairRow(
                     .testTag(rightCornerTag)
             ) {
                 if (rightPlayer != null) {
-                    if (rightPlayer.isHuman) {
-                        SnakesHumanDicePanel(
-                            human = rightPlayer,
-                            gameState = gameState,
-                            uiState = uiState,
-                            canHumanRoll = canHumanRoll,
-                            compactMode = useCompact,
-                            onRollDice = onRollDice,
-                            onConfirmMove = onConfirmMove,
-                            modifier = Modifier.wrapContentWidth(Alignment.End)
-                        )
-                    } else {
-                        SnakesComputerPlayerAreaCard(
-                            bot = rightPlayer,
-                            isActiveTurn = gameState.currentPlayer.color == rightPlayer.color,
-                            horizontalSide = BoardHorizontalSide.RIGHT,
-                            gameState = gameState,
-                            uiState = uiState,
-                            compact = useCompact,
-                            modifier = Modifier.wrapContentWidth(Alignment.End)
-                        )
+                    key(rightPlayer.color) {
+                        if (rightPlayer.isHuman) {
+                            SnakesHumanDicePanel(
+                                human = rightPlayer,
+                                gameState = gameState,
+                                uiState = uiState,
+                                canHumanRoll = canHumanRoll,
+                                compactMode = useCompact,
+                                onRollDice = onRollDice,
+                                onConfirmMove = onConfirmMove,
+                                modifier = Modifier.wrapContentWidth(Alignment.End)
+                            )
+                        } else {
+                            SnakesComputerPlayerAreaCard(
+                                bot = rightPlayer,
+                                isActiveTurn = gameState.currentPlayer.color == rightPlayer.color,
+                                horizontalSide = BoardHorizontalSide.RIGHT,
+                                gameState = gameState,
+                                uiState = uiState,
+                                compact = useCompact,
+                                modifier = Modifier.wrapContentWidth(Alignment.End)
+                            )
+                        }
                     }
                 }
             }
@@ -265,10 +253,16 @@ fun SnakesComputerPlayerAreaCard(
     val pinBadgeSize = if (compact) 34.dp else 40.dp
     val boxPadding = if (compact) 3.dp else 4.dp
     val arrowSize = if (compact) 19.dp else 23.dp
+    val isRollOwnedByBot = uiState.activeRollOwnerColor == bot.color
+    val isBotRolling = isActiveTurn && uiState.isDiceRolling && isRollOwnedByBot
+    val isBotResultLocked = isActiveTurn &&
+        uiState.isFinalFaceLocked &&
+        isRollOwnedByBot &&
+        uiState.activeRollResult != null
     val displayedOpponentDice = when {
-        isActiveTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
-        isActiveTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
-        else -> uiState.playerDiceValues[bot.color] ?: gameState.diceValue
+        isBotResultLocked -> uiState.activeRollResult!!
+        isBotRolling -> uiState.rollingFacePreview
+        else -> uiState.playerDiceValues[bot.color] ?: 1
     }
 
     val showOpponentArrow = isActiveTurn &&
@@ -391,15 +385,15 @@ fun SnakesComputerPlayerAreaCard(
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedOpponentDice,
-                                        isRolling = isActiveTurn && uiState.isDiceRolling,
+                                        isRolling = isBotRolling,
                                         canRoll = false,
                                         activeColor = bot.color,
                                         onRollClick = {},
                                         size = diceSize,
                                         tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
-                                        rollId = if (isActiveTurn) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
-                                        lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
+                                        rollId = if (isRollOwnedByBot) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isBotResultLocked,
+                                        lockedFinalFace = if (isBotResultLocked) uiState.activeRollResult else null
                                     )
                                 }
                             } else {
@@ -410,15 +404,15 @@ fun SnakesComputerPlayerAreaCard(
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedOpponentDice,
-                                        isRolling = isActiveTurn && uiState.isDiceRolling,
+                                        isRolling = isBotRolling,
                                         canRoll = false,
                                         activeColor = bot.color,
                                         onRollClick = {},
                                         size = diceSize,
                                         tag = "snakes_computer_dice_${bot.color.name.lowercase()}",
-                                        rollId = if (isActiveTurn) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isActiveTurn && uiState.isFinalFaceLocked,
-                                        lockedFinalFace = if (isActiveTurn) uiState.activeRollResult else null
+                                        rollId = if (isRollOwnedByBot) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isBotResultLocked,
+                                        lockedFinalFace = if (isBotResultLocked) uiState.activeRollResult else null
                                     )
                                 }
                                 PlayerPinTokenBadge(
@@ -617,10 +611,16 @@ fun SnakesHumanDicePanel(
                                     tag = "dice_countdown_ring"
                                 )
 
+                                val isRollOwnedByHuman = uiState.activeRollOwnerColor == human.color
+                                val isHumanRolling = isHumanTurn && uiState.isDiceRolling && isRollOwnedByHuman
+                                val isHumanResultLocked = isHumanTurn &&
+                                    uiState.isFinalFaceLocked &&
+                                    isRollOwnedByHuman &&
+                                    uiState.activeRollResult != null
                                 val displayedHumanDice = when {
-                                    isHumanTurn && uiState.isFinalFaceLocked && uiState.activeRollResult != null -> uiState.activeRollResult
-                                    isHumanTurn && uiState.isDiceRolling -> uiState.rollingFacePreview
-                                    else -> uiState.playerDiceValues[human.color] ?: gameState.diceValue
+                                    isHumanResultLocked -> uiState.activeRollResult!!
+                                    isHumanRolling -> uiState.rollingFacePreview
+                                    else -> uiState.playerDiceValues[human.color] ?: 1
                                 }
                                 BeveledDiceDisplayBox(
                                     palette = humanPalette,
@@ -629,15 +629,15 @@ fun SnakesHumanDicePanel(
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedHumanDice,
-                                        isRolling = isHumanTurn && uiState.isDiceRolling,
+                                        isRolling = isHumanRolling,
                                         canRoll = canHumanRoll,
                                         activeColor = human.color,
                                         onRollClick = onRollDice,
                                         size = diceSize,
                                         tag = "dice_button",
-                                        rollId = if (isHumanTurn) uiState.rollId else 0L,
-                                        isFinalFaceLocked = isHumanTurn && uiState.isFinalFaceLocked,
-                                        lockedFinalFace = if (isHumanTurn) uiState.activeRollResult else null
+                                        rollId = if (isRollOwnedByHuman) uiState.rollId else 0L,
+                                        isFinalFaceLocked = isHumanResultLocked,
+                                        lockedFinalFace = if (isHumanResultLocked) uiState.activeRollResult else null
                                     )
                                 }
                             }

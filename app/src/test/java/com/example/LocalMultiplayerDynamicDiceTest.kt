@@ -69,20 +69,15 @@ class LocalMultiplayerDynamicDiceTest {
     }
 
     @Test
-    fun `computer ludo always keeps human at Bottom-Left even when choosing non-Red color`() {
-        val yellowHuman = LudoRulesEngine.createNewGame(4, PlayerColor.YELLOW, AiDifficulty.MEDIUM)
-        val corners = resolveLudoCornerColors(yellowHuman, isLocalMultiplayer = false)
-        assertEquals(PlayerColor.YELLOW, corners.bottomLeft)
-        assertEquals(PlayerColor.RED, corners.topLeft)
-        assertEquals(PlayerColor.BLUE, corners.topRight)
-        assertEquals(PlayerColor.GREEN, corners.bottomRight)
-
-        val redHuman = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
-        val redCorners = resolveLudoCornerColors(redHuman, isLocalMultiplayer = false)
-        assertEquals(PlayerColor.RED, redCorners.bottomLeft)
-        assertEquals(PlayerColor.BLUE, redCorners.topLeft)
-        assertEquals(PlayerColor.GREEN, redCorners.topRight)
-        assertEquals(PlayerColor.YELLOW, redCorners.bottomRight)
+    fun `computer ludo always keeps fixed corners BLUE TL, GREEN TR, RED BL, YELLOW BR for all chosen colors`() {
+        PlayerColor.entries.forEach { chosenColor ->
+            val game = LudoRulesEngine.createNewGame(4, chosenColor, AiDifficulty.MEDIUM)
+            val corners = resolveLudoCornerColors(game, isLocalMultiplayer = false)
+            assertEquals("BL must stay RED for humanColor=$chosenColor", PlayerColor.RED, corners.bottomLeft)
+            assertEquals("TL must stay BLUE for humanColor=$chosenColor", PlayerColor.BLUE, corners.topLeft)
+            assertEquals("TR must stay GREEN for humanColor=$chosenColor", PlayerColor.GREEN, corners.topRight)
+            assertEquals("BR must stay YELLOW for humanColor=$chosenColor", PlayerColor.YELLOW, corners.bottomRight)
+        }
     }
 
     @Test
