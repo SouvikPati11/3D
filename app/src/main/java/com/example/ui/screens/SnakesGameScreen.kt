@@ -89,6 +89,7 @@ import com.example.viewmodel.SnakesHistoryEntry
 import com.example.viewmodel.SnakesUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.ceil
 
 @Composable
 fun SnakesGameScreen(
@@ -300,8 +301,19 @@ fun SnakesGameScreen(
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier.weight(1f)
                 ) {
+                    val decisionSecsLeft = if (isHumanDecisionActive) {
+                        ceil(uiState.decisionRemainingMs / 1000.0).toInt().coerceIn(1, 3)
+                    } else {
+                        0
+                    }
+                    val statusBannerText = if (isHumanDecisionActive) {
+                        val rolled = uiState.pendingRolledValue ?: gameState.diceValue
+                        "Rolled $rolled! Tap your token to move (${decisionSecsLeft}s)"
+                    } else {
+                        gameState.statusMessage
+                    }
                     Text(
-                        text = gameState.statusMessage,
+                        text = statusBannerText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = themeColors.textSecondary,
                         maxLines = 1,
@@ -400,8 +412,7 @@ fun SnakesGameScreen(
                                                 uiState = uiState,
                                                 canHumanRoll = canHumanRoll,
                                                 compactMode = true,
-                                                onRollDice = onRollDice,
-                                                onConfirmMove = onConfirmMove
+                                                onRollDice = onRollDice
                                             )
                                         } else {
                                             SnakesComputerPlayerAreaCard(
@@ -430,8 +441,7 @@ fun SnakesGameScreen(
                                                 uiState = uiState,
                                                 canHumanRoll = canHumanRoll,
                                                 compactMode = true,
-                                                onRollDice = onRollDice,
-                                                onConfirmMove = onConfirmMove
+                                                onRollDice = onRollDice
                                             )
                                         } else {
                                             SnakesComputerPlayerAreaCard(
@@ -477,8 +487,7 @@ fun SnakesGameScreen(
                                                 uiState = uiState,
                                                 canHumanRoll = canHumanRoll,
                                                 compactMode = true,
-                                                onRollDice = onRollDice,
-                                                onConfirmMove = onConfirmMove
+                                                onRollDice = onRollDice
                                             )
                                         } else {
                                             SnakesComputerPlayerAreaCard(
@@ -507,8 +516,7 @@ fun SnakesGameScreen(
                                                 uiState = uiState,
                                                 canHumanRoll = canHumanRoll,
                                                 compactMode = true,
-                                                onRollDice = onRollDice,
-                                                onConfirmMove = onConfirmMove
+                                                onRollDice = onRollDice
                                             )
                                         } else {
                                             SnakesComputerPlayerAreaCard(
@@ -542,8 +550,7 @@ fun SnakesGameScreen(
                             canHumanRoll = canHumanRoll,
                             slotHeight = 0.dp,
                             compactMode = isCompactHeight,
-                            onRollDice = onRollDice,
-                            onConfirmMove = onConfirmMove
+                            onRollDice = onRollDice
                         )
                     },
                     board = {
@@ -566,8 +573,7 @@ fun SnakesGameScreen(
                             canHumanRoll = canHumanRoll,
                             slotHeight = 0.dp,
                             compactMode = isCompactHeight,
-                            onRollDice = onRollDice,
-                            onConfirmMove = onConfirmMove
+                            onRollDice = onRollDice
                         )
                     },
                     modifier = Modifier

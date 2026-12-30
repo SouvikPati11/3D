@@ -610,11 +610,10 @@ fun LudoBoardCanvas(
         }
 
         // 12. Responsive Player Labels inside Ludo Home Areas:
-        //     Green (top-left): Computer 1 (top band)
-        //     Yellow (top-right): Computer 2 (top band)
-        //     Blue (bottom-right): Computer 3 (bottom band)
-        //     Red (bottom-left): You (bottom band, no Computer label)
-        if (!gameState.isLocalMultiplayer) {
+        //     - Computer mode: Green "Computer 1" (top), Yellow "Computer 2" (top),
+        //                      Blue "Computer 3" (bottom), Red "You" (bottom)
+        //     - Local Multiplayer mode: "Player 1".."Player 4" inside corresponding Home Areas
+        run {
             val boardSizeDp = minOf(maxWidth, maxHeight)
             val boardLeftDp = (maxWidth - boardSizeDp) / 2f
             val boardTopDp = (maxHeight - boardSizeDp) / 2f
@@ -630,58 +629,68 @@ fun LudoBoardCanvas(
                 val startCol: Int,
                 val startRow: Int,
                 val placeAtBottom: Boolean,
-                val labelText: String,
-                val requireHuman: Boolean
+                val labelText: String
             )
 
-            val homeLabelSpecs = listOf(
-                HomeAreaLabelSpec(PlayerColor.GREEN, 0, 0, placeAtBottom = false, labelText = "Computer 1", requireHuman = false),
-                HomeAreaLabelSpec(PlayerColor.YELLOW, 9, 0, placeAtBottom = false, labelText = "Computer 2", requireHuman = false),
-                HomeAreaLabelSpec(PlayerColor.BLUE, 9, 9, placeAtBottom = true, labelText = "Computer 3", requireHuman = false),
-                HomeAreaLabelSpec(PlayerColor.RED, 0, 9, placeAtBottom = true, labelText = "You", requireHuman = true)
-            )
+            val homeLabelSpecs: List<HomeAreaLabelSpec> = if (gameState.isLocalMultiplayer) {
+                gameState.players.mapIndexed { idx, player ->
+                    when (player.color) {
+                        PlayerColor.GREEN -> HomeAreaLabelSpec(player.color, 0, 0, placeAtBottom = false, labelText = "Player ${idx + 1}")
+                        PlayerColor.YELLOW -> HomeAreaLabelSpec(player.color, 9, 0, placeAtBottom = false, labelText = "Player ${idx + 1}")
+                        PlayerColor.BLUE -> HomeAreaLabelSpec(player.color, 9, 9, placeAtBottom = true, labelText = "Player ${idx + 1}")
+                        PlayerColor.RED -> HomeAreaLabelSpec(player.color, 0, 9, placeAtBottom = true, labelText = "Player ${idx + 1}")
+                    }
+                }
+            } else {
+                listOfNotNull(
+                    HomeAreaLabelSpec(PlayerColor.GREEN, 0, 0, placeAtBottom = false, labelText = "Computer 1")
+                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
+                    HomeAreaLabelSpec(PlayerColor.YELLOW, 9, 0, placeAtBottom = false, labelText = "Computer 2")
+                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
+                    HomeAreaLabelSpec(PlayerColor.BLUE, 9, 9, placeAtBottom = true, labelText = "Computer 3")
+                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
+                    HomeAreaLabelSpec(PlayerColor.RED, 0, 9, placeAtBottom = true, labelText = "You")
+                        .takeIf { spec -> gameState.players.any { it.color == spec.color && it.isHuman } }
+                )
+            }
 
             homeLabelSpecs.forEach { spec ->
-                val player = gameState.players.firstOrNull { it.color == spec.color }
-                val shouldShow = player != null && if (spec.requireHuman) player.isHuman else !player.isHuman
-                if (shouldShow) {
-                    val isYellow = spec.color == PlayerColor.YELLOW
-                    val textColor = if (isYellow) Color(0xFF2B1A00) else Color.White
-                    val textShadow = if (isYellow) {
-                        Shadow(color = Color.White.copy(alpha = 0.50f), offset = Offset(0f, 1f), blurRadius = 1.5f)
-                    } else {
-                        Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
-                    }
-                    val bandTopOffset = if (spec.placeAtBottom) {
-                        cellDp * (spec.startRow.toFloat() + 5.18f)
-                    } else {
-                        cellDp * (spec.startRow.toFloat() + 0.14f)
-                    }
+                val isYellow = spec.color == PlayerColor.YELLOW
+                val textColor = if (isYellow) Color(0xFF2B1A00) else Color.White
+                val textShadow = if (isYellow) {
+                    Shadow(color = Color.White.copy(alpha = 0.50f), offset = Offset(0f, 1f), blurRadius = 1.5f)
+                } else {
+                    Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
+                }
+                val bandTopOffset = if (spec.placeAtBottom) {
+                    cellDp * (spec.startRow.toFloat() + 5.18f)
+                } else {
+                    cellDp * (spec.startRow.toFloat() + 0.14f)
+                }
 
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .offset(
-                                x = originXDp + cellDp * spec.startCol.toFloat(),
-                                y = originYDp + bandTopOffset
-                            )
-                            .size(width = cellDp * 6f, height = cellDp * 0.68f)
-                            .testTag("home_area_label_${spec.color.name.lowercase()}")
-                    ) {
-                        Text(
-                            text = spec.labelText,
-                            style = TextStyle(
-                                color = textColor,
-                                fontSize = labelFontSize,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.2.sp,
-                                shadow = textShadow
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .offset(
+                            x = originXDp + cellDp * spec.startCol.toFloat(),
+                            y = originYDp + bandTopOffset
                         )
-                    }
+                        .size(width = cellDp * 6f, height = cellDp * 0.68f)
+                        .testTag("home_area_label_${spec.color.name.lowercase()}")
+                ) {
+                    Text(
+                        text = spec.labelText,
+                        style = TextStyle(
+                            color = textColor,
+                            fontSize = labelFontSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.2.sp,
+                            shadow = textShadow
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
                 }
             }
         }

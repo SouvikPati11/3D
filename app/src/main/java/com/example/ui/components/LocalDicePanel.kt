@@ -491,15 +491,8 @@ fun CornerDiceDisplayCard(
         if (player.isHuman) "dice_button" else "dice_${player.color.name.lowercase()}"
     }
 
-    val showOpponentArrow = isActive &&
-        !canRoll &&
-        !isThisDiceRolling &&
-        gameState.turnPhase == TurnPhase.AWAITING_ROLL &&
-        !gameState.isPaused &&
-        gameState.winner == null &&
-        !player.hasWon
-    val showArrow = canRoll || showOpponentArrow
-    val arrowTag = if (canRoll) "human_turn_arrow" else "active_opponent_turn_arrow"
+    val showArrow = canRoll
+    val arrowTag = "human_turn_arrow"
 
     val cardShape = RoundedCornerShape(16.dp)
 

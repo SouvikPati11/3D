@@ -299,12 +299,23 @@ class GameplayAndRewardsFixTest {
         // Only Human (active) dice is visible on Human turn; inactive computer dice are hidden
         composeTestRule.onNodeWithTag("dice_button").assertIsDisplayed().assertIsEnabled()
         composeTestRule.onNodeWithTag("roll_dice_button").assertDoesNotExist()
+        assertEquals(1, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_green").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_yellow").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_blue").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
 
-        // Switch to Yellow opponent turn with rolling animation active; ONLY Yellow dice is visible
+        // Switch to Yellow opponent AWAITING_ROLL -> ZERO arrows anywhere
+        composeTestRule.runOnUiThread {
+            snakesState = fourPlayerSnakes.copy(currentPlayerIndex = 2, turnPhase = SnakesTurnPhase.AWAITING_ROLL)
+            isRolling = false
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
+
+        // Switch to Yellow opponent turn with rolling animation active; ONLY Yellow dice is visible and ZERO arrows
         composeTestRule.runOnUiThread {
             snakesState = fourPlayerSnakes.copy(currentPlayerIndex = 2, turnPhase = SnakesTurnPhase.ROLLING_DICE)
             isRolling = true
@@ -315,6 +326,8 @@ class GameplayAndRewardsFixTest {
         composeTestRule.onNodeWithTag("snakes_computer_dice_yellow").assertIsDisplayed()
         assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_green").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_computer_dice_blue").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
     }
 
     @Test

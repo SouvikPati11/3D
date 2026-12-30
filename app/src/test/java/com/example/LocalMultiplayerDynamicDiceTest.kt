@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -286,6 +287,26 @@ class LocalMultiplayerDynamicDiceTest {
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
         ).assertIsDisplayed()
+
+        // Local Multiplayer Home Areas display Player 1..4 inside corresponding bases and zero Computer labels
+        composeTestRule.onNode(
+            hasText("Player 1") and hasAnyAncestor(hasTestTag("home_area_label_red"))
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Player 2") and hasAnyAncestor(hasTestTag("home_area_label_green"))
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Player 3") and hasAnyAncestor(hasTestTag("home_area_label_yellow"))
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Player 4") and hasAnyAncestor(hasTestTag("home_area_label_blue"))
+        ).assertIsDisplayed()
+        assertEquals(
+            0,
+            composeTestRule.onAllNodes(
+                hasText("Computer", substring = true, ignoreCase = true)
+            ).fetchSemanticsNodes().size
+        )
     }
 
     @Test

@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,13 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.game.PlayerColor
@@ -56,7 +48,6 @@ import com.example.game.SnakesTurnPhase
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.SnakesUiState
-import kotlin.math.ceil
 
 data class ResolvedSnakesCorners(
     val topLeft: SnakesPlayerState? = null,
@@ -101,7 +92,6 @@ fun SnakesCornerPairRow(
     slotHeight: Dp,
     compactMode: Boolean,
     onRollDice: () -> Unit,
-    onConfirmMove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val leftCornerTag = if (slotSide == BoardVerticalSide.TOP) {
@@ -156,7 +146,6 @@ fun SnakesCornerPairRow(
                                 canHumanRoll = canHumanRoll,
                                 compactMode = useCompact,
                                 onRollDice = onRollDice,
-                                onConfirmMove = onConfirmMove,
                                 modifier = Modifier.wrapContentWidth(Alignment.Start)
                             )
                         } else {
@@ -190,7 +179,6 @@ fun SnakesCornerPairRow(
                                 canHumanRoll = canHumanRoll,
                                 compactMode = useCompact,
                                 onRollDice = onRollDice,
-                                onConfirmMove = onConfirmMove,
                                 modifier = Modifier.wrapContentWidth(Alignment.End)
                             )
                         } else {
@@ -266,25 +254,11 @@ fun SnakesComputerPlayerAreaCard(
         else -> uiState.playerDiceValues[bot.color] ?: 1
     }
 
-    val showOpponentArrow = isActiveTurn &&
-        !uiState.isDiceRolling &&
-        gameState.turnPhase == SnakesTurnPhase.AWAITING_ROLL &&
-        !gameState.isPaused &&
-        gameState.winner == null
-
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         modifier = modifier.testTag("snakes_hud_${bot.color.name.lowercase()}")
     ) {
-        if (horizontalSide == BoardHorizontalSide.RIGHT && showOpponentArrow) {
-            Yellow3DTurnArrow(
-                visible = true,
-                direction = ArrowDirection.RIGHT,
-                arrowSize = arrowSize,
-                tag = "active_opponent_turn_arrow"
-            )
-        }
 
         Box(
             modifier = Modifier.drawBehind {
@@ -416,15 +390,6 @@ fun SnakesComputerPlayerAreaCard(
                 }
             }
         }
-
-        if (horizontalSide == BoardHorizontalSide.LEFT && showOpponentArrow) {
-            Yellow3DTurnArrow(
-                visible = true,
-                direction = ArrowDirection.LEFT,
-                arrowSize = arrowSize,
-                tag = "active_opponent_turn_arrow"
-            )
-        }
     }
 }
 
@@ -436,7 +401,6 @@ fun SnakesHumanDicePanel(
     canHumanRoll: Boolean,
     compactMode: Boolean,
     onRollDice: () -> Unit,
-    onConfirmMove: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
@@ -482,11 +446,6 @@ fun SnakesHumanDicePanel(
     val boxPadding = if (compactMode) 2.dp else 3.dp
     val ringSize = diceBoxSize + 10.dp
     val arrowSize = if (compactMode) 19.dp else 23.dp
-    val secsLeft = if (isDecisionActive) {
-        ceil(uiState.decisionRemainingMs / 1000.0).toInt().coerceIn(1, 3)
-    } else {
-        0
-    }
     val sqLabel = if (human.position == 0) "Start" else "#${human.position}"
 
     Row(
@@ -608,49 +567,6 @@ fun SnakesHumanDicePanel(
                                         )
                                     }
                                 }
-                            }
-                        }
-
-                        if (isDecisionActive) {
-                            Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                LudoGameButton(
-                                    onClick = onConfirmMove,
-                                    enabled = true,
-                                    containerColor = GoldAccent,
-                                    contentColor = Color(0xFF2B1A00),
-                                    borderColor = Color(0xFFA66E00),
-                                    minHeight = 48.dp,
-                                    contentPadding = PaddingValues(
-                                        horizontal = if (compactMode) 8.dp else 10.dp,
-                                        vertical = 4.dp
-                                    ),
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 84.dp, minHeight = 48.dp)
-                                        .testTag("snakes_confirm_move_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
-                                        contentDescription = "Move token",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = "Move",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                        maxLines = 1
-                                    )
-                                }
-                                Text(
-                                    text = "Tap Token (${secsLeft}s)",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = humanAccent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }

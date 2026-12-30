@@ -332,7 +332,7 @@ class TurnRotationAndPerformanceTest {
                 assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
             } else {
                 assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
-                assertEquals(1, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
+                assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
             }
         }
 

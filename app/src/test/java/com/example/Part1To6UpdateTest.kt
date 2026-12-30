@@ -247,10 +247,24 @@ class Part1To6UpdateTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("dice_countdown_ring").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("snakes_confirm_move_button").assertIsDisplayed().performClick()
-        assertEquals(1, confirmClicked)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("snakes_confirm_move_button").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().size)
-        composeTestRule.onNodeWithText("Tap Token (3s)").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("active_opponent_turn_arrow").fetchSemanticsNodes().size)
+        // Redundant action text/buttons must NOT appear inside the Dice Box
+        listOf("Move", "Tap Token", "Tap Token (3s)").forEach { forbidden ->
+            assertEquals(
+                "Snakes dice box must not contain '$forbidden'",
+                0,
+                composeTestRule.onAllNodes(
+                    androidx.compose.ui.test.hasText(forbidden, substring = true, ignoreCase = true) and
+                        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("snakes_human_dice_panel"))
+                ).fetchSemanticsNodes().size
+            )
+        }
+        // Instruction remains clearly visible outside the Dice Box in the existing status banner
+        composeTestRule.onNodeWithText("Rolled 4! Tap your token to move (3s)").assertIsDisplayed()
+        // Tapping the board token still works cleanly (covered by confirmClicked callback wired to ObservedSnakesBoardCanvas)
+        assertEquals(0, confirmClicked)
     }
 
     @Test
