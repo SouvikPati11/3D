@@ -200,17 +200,40 @@ class DiceBoxAndHomeLabelsTest {
         val blueLabel = composeTestRule.onNode(
             hasText("Computer 3") and hasAnyAncestor(hasTestTag("home_area_label_blue"))
         ).assertIsDisplayed().getBoundsInRoot()
+        val redLabel = composeTestRule.onNode(
+            hasText("You") and hasAnyAncestor(hasTestTag("home_area_label_red"))
+        ).assertIsDisplayed().getBoundsInRoot()
 
-        // No computer label on Red (bottom-left human home area)
-        assertEquals(0, composeTestRule.onAllNodesWithTag("home_area_label_red").fetchSemanticsNodes().size)
+        // No Computer label inside Red (bottom-left human home area)
+        assertEquals(
+            0,
+            composeTestRule.onAllNodes(
+                hasText("Computer", substring = true, ignoreCase = true) and
+                    hasAnyAncestor(hasTestTag("home_area_label_red"))
+            ).fetchSemanticsNodes().size
+        )
         composeTestRule.onNode(
             hasText("You • Red") and hasAnyAncestor(hasTestTag("dice_area_red"))
         ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Computer 1") and hasAnyAncestor(hasTestTag("dice_area_green"))
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Computer 2") and hasAnyAncestor(hasTestTag("dice_area_yellow"))
+        ).assertIsDisplayed()
+        composeTestRule.onNode(
+            hasText("Computer 3") and hasAnyAncestor(hasTestTag("dice_area_blue"))
+        ).assertIsDisplayed()
 
-        // Verify exact quadrant containment & non-clipping inside the board
-        assertTrue("Computer 1 must be in top-left Green base", greenLabel.left >= board.left && greenLabel.right < midX && greenLabel.top >= board.top && greenLabel.bottom < midY)
-        assertTrue("Computer 2 must be in top-right Yellow base", yellowLabel.left > midX && yellowLabel.right <= board.right && yellowLabel.top >= board.top && yellowLabel.bottom < midY)
-        assertTrue("Computer 3 must be in bottom-right Blue base", blueLabel.left > midX && blueLabel.right <= board.right && blueLabel.top > midY && blueLabel.bottom <= board.bottom)
+        // Verify exact quadrant containment, top/bottom band placement & non-clipping inside the board
+        val greenBaseMidY = board.top + (board.bottom - board.top) * (3f / 15f)
+        val yellowBaseMidY = board.top + (board.bottom - board.top) * (3f / 15f)
+        val blueBaseMidY = board.top + (board.bottom - board.top) * (12f / 15f)
+        val redBaseMidY = board.top + (board.bottom - board.top) * (12f / 15f)
+        assertTrue("Computer 1 must be in top band of top-left Green base", greenLabel.left >= board.left && greenLabel.right < midX && greenLabel.top >= board.top && greenLabel.bottom < greenBaseMidY)
+        assertTrue("Computer 2 must be in top band of top-right Yellow base", yellowLabel.left > midX && yellowLabel.right <= board.right && yellowLabel.top >= board.top && yellowLabel.bottom < yellowBaseMidY)
+        assertTrue("Computer 3 must be in bottom band of bottom-right Blue base", blueLabel.left > midX && blueLabel.right <= board.right && blueLabel.top > blueBaseMidY && blueLabel.bottom <= board.bottom)
+        assertTrue("You must be in bottom band of bottom-left Red base", redLabel.left >= board.left && redLabel.right < midX && redLabel.top > redBaseMidY && redLabel.bottom <= board.bottom)
     }
 
     @Test
@@ -236,11 +259,12 @@ class DiceBoxAndHomeLabelsTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Computer 1").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Computer 2").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Computer 3").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Computer 1") and hasAnyAncestor(hasTestTag("home_area_label_green"))).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Computer 2") and hasAnyAncestor(hasTestTag("home_area_label_yellow"))).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Computer 3") and hasAnyAncestor(hasTestTag("home_area_label_blue"))).assertIsDisplayed()
+        composeTestRule.onNode(hasText("You") and hasAnyAncestor(hasTestTag("home_area_label_red"))).assertIsDisplayed()
         val board = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
-        listOf("home_area_label_green", "home_area_label_yellow", "home_area_label_blue").forEach { tag ->
+        listOf("home_area_label_green", "home_area_label_yellow", "home_area_label_blue", "home_area_label_red").forEach { tag ->
             val b = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
             assertTrue("$tag clipped horizontally on compact screen", b.left >= board.left && b.right <= board.right)
             assertTrue("$tag clipped vertically on compact screen", b.top >= board.top && b.bottom <= board.bottom)
@@ -278,13 +302,20 @@ class DiceBoxAndHomeLabelsTest {
         listOf(
             "home_area_label_green" to "Computer 1",
             "home_area_label_yellow" to "Computer 2",
-            "home_area_label_blue" to "Computer 3"
+            "home_area_label_blue" to "Computer 3",
+            "home_area_label_red" to "You"
         ).forEach { (tag, text) ->
             val b = composeTestRule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)))
                 .assertIsDisplayed()
                 .getBoundsInRoot()
             assertTrue("$tag must remain inside board", b.left >= board.left && b.right <= board.right && b.top >= board.top && b.bottom <= board.bottom)
         }
-        assertEquals(0, composeTestRule.onAllNodesWithTag("home_area_label_red").fetchSemanticsNodes().size)
+        assertEquals(
+            0,
+            composeTestRule.onAllNodes(
+                hasText("Computer", substring = true, ignoreCase = true) and
+                    hasAnyAncestor(hasTestTag("home_area_label_red"))
+            ).fetchSemanticsNodes().size
+        )
     }
 }

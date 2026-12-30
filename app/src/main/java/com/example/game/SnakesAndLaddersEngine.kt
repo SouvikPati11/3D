@@ -38,7 +38,7 @@ object SnakesAndLaddersEngine {
 
     fun createNewGame(playerSpecs: List<Pair<PlayerColor, String>>): SnakesGameState {
         val count = playerSpecs.size.coerceIn(2, 4)
-        val availableColors = PlayerColor.entries
+        val availableColors = PlayerColor.TURN_ORDER
         val used = mutableSetOf<PlayerColor>()
 
         val players = (0 until count).map { idx ->
@@ -64,7 +64,7 @@ object SnakesAndLaddersEngine {
             diceValue = 6,
             consecutiveSixes = 0,
             winner = null,
-            statusMessage = "${players.first().name}'s turn — Roll the dice!",
+            statusMessage = "${if (players.first().isHuman && players.first().name == "You") "Your" else "${players.first().name}'s"} turn — Roll the dice!",
             turnCount = 1,
             laddersClimbed = 0,
             snakesHit = 0,
@@ -86,7 +86,8 @@ object SnakesAndLaddersEngine {
             val needed = WIN_SQUARE - fromSquare
             val nextIdx = (state.currentPlayerIndex + 1) % state.players.size
             val nextPlayer = state.players[nextIdx]
-            val msg = "${activePlayer.name} rolled $rolledValue (needs $needed). ${nextPlayer.name}'s turn!"
+            val nextLabel = if (nextPlayer.isHuman && nextPlayer.name == "You") "Your" else "${nextPlayer.name}'s"
+            val msg = "${activePlayer.name} rolled $rolledValue (needs $needed). $nextLabel turn!"
             val nextState = state.copy(
                 currentPlayerIndex = nextIdx,
                 turnPhase = SnakesTurnPhase.AWAITING_ROLL,
@@ -137,8 +138,11 @@ object SnakesAndLaddersEngine {
                 "${activePlayer.name} climbed ladder $candidate -> $finalSquare!"
             jumpType == SnakesJumpType.SNAKE ->
                 "${activePlayer.name} slid down snake $candidate -> $finalSquare!"
-            else ->
-                "${updatedPlayers[nextIdx].name}'s turn — Roll the dice!"
+            else -> {
+                val nextPlayer = updatedPlayers[nextIdx]
+                val nextLabel = if (nextPlayer.isHuman && nextPlayer.name == "You") "Your" else "${nextPlayer.name}'s"
+                "$nextLabel turn — Roll the dice!"
+            }
         }
 
         val nextState = state.copy(

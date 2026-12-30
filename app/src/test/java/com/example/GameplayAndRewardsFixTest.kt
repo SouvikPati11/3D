@@ -110,22 +110,22 @@ class GameplayAndRewardsFixTest {
         val yellowBounds = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
 
         // All 4 corner dice areas strictly surround the stationary board:
-        // Red (Human) Bottom-Left, Blue Top-Left, Green Top-Right, Yellow Bottom-Right
+        // Red (Human) Bottom-Left, Green Top-Left, Yellow Top-Right, Blue Bottom-Right
         assertTrue(topSlotBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
         assertTrue(bottomSlotBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
         assertTrue("Red (Human) must be Bottom-Left", redBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Blue must be Top-Left", blueBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Green must be Top-Right", greenBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Yellow must be Bottom-Right", yellowBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Blue must be left of Green", blueBounds.right < greenBounds.left)
-        assertTrue("Red must be left of Yellow", redBounds.right < yellowBounds.left)
+        assertTrue("Green must be Top-Left", greenBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Yellow must be Top-Right", yellowBounds.bottom <= boardBoundsHuman.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Blue must be Bottom-Right", blueBounds.top >= boardBoundsHuman.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be left of Yellow", greenBounds.right < yellowBounds.left)
+        assertTrue("Red must be left of Blue", redBounds.right < blueBounds.left)
 
         composeTestRule.onNodeWithTag("roll_dice_button").assertIsEnabled()
         assertTrue(composeTestRule.onAllNodesWithTag("human_turn_arrow").fetchSemanticsNodes().isNotEmpty())
         assertEquals(0, composeTestRule.onAllNodesWithText("Bot 1", substring = true).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("Computer Area", substring = true).fetchSemanticsNodes().size)
 
-        // Switch to Green (Top-Right) turn -> board stays stationary, yellow arrow hides, human controls disable
+        // Switch to Blue (Bottom-Right) turn -> board stays stationary, yellow arrow hides, human controls disable
         composeTestRule.runOnUiThread {
             currentState = baseState.copy(currentPlayerIndex = 1, turnPhase = TurnPhase.AWAITING_ROLL)
         }
@@ -279,13 +279,13 @@ class GameplayAndRewardsFixTest {
         val blueBounds = composeTestRule.onNodeWithTag("snakes_computer_area_blue").getBoundsInRoot()
 
         // 4 independent corner areas around the stationary board:
-        // Human (You / Red) Bottom-Left, Blue Top-Left, Green Top-Right, Yellow Bottom-Right
+        // Human (You / Red) Bottom-Left, Green Top-Left, Yellow Top-Right, Blue Bottom-Right
         assertTrue("Human dice panel must be Bottom-Left below Snakes board", humanBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Blue must be Top-Left above Snakes board", blueBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Green must be Top-Right above Snakes board", greenBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Yellow must be Bottom-Right below Snakes board", yellowBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
-        assertTrue("Blue must be left of Green", blueBounds.right < greenBounds.left)
-        assertTrue("Human must be left of Yellow", humanBounds.right < yellowBounds.left)
+        assertTrue("Green must be Top-Left above Snakes board", greenBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Yellow must be Top-Right above Snakes board", yellowBounds.bottom <= boardBounds.top + androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Blue must be Bottom-Right below Snakes board", blueBounds.top >= boardBounds.bottom - androidx.compose.ui.unit.Dp(4f))
+        assertTrue("Green must be left of Yellow", greenBounds.right < yellowBounds.left)
+        assertTrue("Human must be left of Blue", humanBounds.right < blueBounds.left)
 
         composeTestRule.onNodeWithTag("snakes_corner_slot_top_left").assertIsDisplayed()
         composeTestRule.onNodeWithTag("snakes_corner_slot_top_right").assertIsDisplayed()
@@ -496,10 +496,10 @@ class GameplayAndRewardsFixTest {
         val red = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
         val blue = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
 
-        assertTrue("Blue gap should be balanced (16-26dp): ${board.top - blue.bottom}", (board.top - blue.bottom).value in 16f..26f)
         assertTrue("Green gap should be balanced (16-26dp): ${board.top - green.bottom}", (board.top - green.bottom).value in 16f..26f)
+        assertTrue("Yellow gap should be balanced (16-26dp): ${board.top - yellow.bottom}", (board.top - yellow.bottom).value in 16f..26f)
         assertTrue("Red gap should be balanced (16-26dp): ${red.top - board.bottom}", (red.top - board.bottom).value in 16f..26f)
-        assertTrue("Yellow gap should be balanced (16-26dp): ${yellow.top - board.bottom}", (yellow.top - board.bottom).value in 16f..26f)
+        assertTrue("Blue gap should be balanced (16-26dp): ${blue.top - board.bottom}", (blue.top - board.bottom).value in 16f..26f)
     }
 
     @Test
@@ -539,10 +539,10 @@ class GameplayAndRewardsFixTest {
         val human = composeTestRule.onNodeWithTag("snakes_hud_red").getBoundsInRoot()
         val yellow = composeTestRule.onNodeWithTag("snakes_hud_yellow").getBoundsInRoot()
 
-        assertTrue("Snakes Blue gap should be balanced (16-26dp): ${board.top - blue.bottom}", (board.top - blue.bottom).value in 16f..26f)
         assertTrue("Snakes Green gap should be balanced (16-26dp): ${board.top - green.bottom}", (board.top - green.bottom).value in 16f..26f)
+        assertTrue("Snakes Yellow gap should be balanced (16-26dp): ${board.top - yellow.bottom}", (board.top - yellow.bottom).value in 16f..26f)
         assertTrue("Snakes Human gap should be balanced (16-26dp): ${human.top - board.bottom}", (human.top - board.bottom).value in 16f..26f)
-        assertTrue("Snakes Yellow gap should be balanced (16-26dp): ${yellow.top - board.bottom}", (yellow.top - board.bottom).value in 16f..26f)
+        assertTrue("Snakes Blue gap should be balanced (16-26dp): ${blue.top - board.bottom}", (blue.top - board.bottom).value in 16f..26f)
     }
 
     @Test
@@ -582,9 +582,9 @@ class GameplayAndRewardsFixTest {
         val green = composeTestRule.onNodeWithTag("snakes_hud_green").getBoundsInRoot()
         val yellow = composeTestRule.onNodeWithTag("snakes_hud_yellow").getBoundsInRoot()
 
-        assertTrue("Landscape Blue gap should be balanced (14-26dp): ${board.left - blue.right}", (board.left - blue.right).value in 14f..26f)
+        assertTrue("Landscape Green gap should be balanced (14-26dp): ${board.left - green.right}", (board.left - green.right).value in 14f..26f)
         assertTrue("Landscape Human gap should be balanced (14-26dp): ${board.left - human.right}", (board.left - human.right).value in 14f..26f)
-        assertTrue("Landscape Green gap should be balanced (14-26dp): ${green.left - board.right}", (green.left - board.right).value in 14f..26f)
         assertTrue("Landscape Yellow gap should be balanced (14-26dp): ${yellow.left - board.right}", (yellow.left - board.right).value in 14f..26f)
+        assertTrue("Landscape Blue gap should be balanced (14-26dp): ${blue.left - board.right}", (blue.left - board.right).value in 14f..26f)
     }
 }

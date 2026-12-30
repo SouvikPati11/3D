@@ -609,9 +609,11 @@ fun LudoBoardCanvas(
         }
         }
 
-        // 12. Responsive Computer Player Labels inside top band of Home Areas
-        //     Green (top-left): Computer 1 | Yellow (top-right): Computer 2 | Blue (bottom-right): Computer 3
-        //     Red (bottom-left): No computer label (Human / You)
+        // 12. Responsive Player Labels inside Ludo Home Areas:
+        //     Green (top-left): Computer 1 (top band)
+        //     Yellow (top-right): Computer 2 (top band)
+        //     Blue (bottom-right): Computer 3 (bottom band)
+        //     Red (bottom-left): You (bottom band, no Computer label)
         if (!gameState.isLocalMultiplayer) {
             val boardSizeDp = minOf(maxWidth, maxHeight)
             val boardLeftDp = (maxWidth - boardSizeDp) / 2f
@@ -623,36 +625,51 @@ fun LudoBoardCanvas(
             val cellDp = innerSizeDp / LudoBoardGeometry.GRID_SIZE
             val labelFontSize = (cellDp.value * 0.45f).coerceIn(8.5f, 14f).sp
 
-            val computerHomeSpecs = listOf(
-                Triple(PlayerColor.GREEN, 0 to 0, "Computer 1"),
-                Triple(PlayerColor.YELLOW, 9 to 0, "Computer 2"),
-                Triple(PlayerColor.BLUE, 9 to 9, "Computer 3")
+            data class HomeAreaLabelSpec(
+                val color: PlayerColor,
+                val startCol: Int,
+                val startRow: Int,
+                val placeAtBottom: Boolean,
+                val labelText: String,
+                val requireHuman: Boolean
             )
 
-            computerHomeSpecs.forEach { (color, gridOrigin, labelText) ->
-                val player = gameState.players.firstOrNull { it.color == color }
-                if (player != null && !player.isHuman) {
-                    val (startCol, startRow) = gridOrigin
-                    val isYellow = color == PlayerColor.YELLOW
+            val homeLabelSpecs = listOf(
+                HomeAreaLabelSpec(PlayerColor.GREEN, 0, 0, placeAtBottom = false, labelText = "Computer 1", requireHuman = false),
+                HomeAreaLabelSpec(PlayerColor.YELLOW, 9, 0, placeAtBottom = false, labelText = "Computer 2", requireHuman = false),
+                HomeAreaLabelSpec(PlayerColor.BLUE, 9, 9, placeAtBottom = true, labelText = "Computer 3", requireHuman = false),
+                HomeAreaLabelSpec(PlayerColor.RED, 0, 9, placeAtBottom = true, labelText = "You", requireHuman = true)
+            )
+
+            homeLabelSpecs.forEach { spec ->
+                val player = gameState.players.firstOrNull { it.color == spec.color }
+                val shouldShow = player != null && if (spec.requireHuman) player.isHuman else !player.isHuman
+                if (shouldShow) {
+                    val isYellow = spec.color == PlayerColor.YELLOW
                     val textColor = if (isYellow) Color(0xFF2B1A00) else Color.White
                     val textShadow = if (isYellow) {
                         Shadow(color = Color.White.copy(alpha = 0.50f), offset = Offset(0f, 1f), blurRadius = 1.5f)
                     } else {
                         Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
                     }
+                    val bandTopOffset = if (spec.placeAtBottom) {
+                        cellDp * (spec.startRow.toFloat() + 5.18f)
+                    } else {
+                        cellDp * (spec.startRow.toFloat() + 0.14f)
+                    }
 
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .offset(
-                                x = originXDp + cellDp * startCol.toFloat(),
-                                y = originYDp + cellDp * startRow.toFloat() + cellDp * 0.14f
+                                x = originXDp + cellDp * spec.startCol.toFloat(),
+                                y = originYDp + bandTopOffset
                             )
-                            .size(width = cellDp * 6f, height = cellDp * 0.70f)
-                            .testTag("home_area_label_${color.name.lowercase()}")
+                            .size(width = cellDp * 6f, height = cellDp * 0.68f)
+                            .testTag("home_area_label_${spec.color.name.lowercase()}")
                     ) {
                         Text(
-                            text = labelText,
+                            text = spec.labelText,
                             style = TextStyle(
                                 color = textColor,
                                 fontSize = labelFontSize,

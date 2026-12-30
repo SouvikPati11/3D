@@ -68,10 +68,11 @@ data class ResolvedSnakesCorners(
 )
 
 /**
- * Anchors the real human player ("You") at Bottom-Left and positions opponents cleanly
- * at the remaining corners around the Snakes & Ladders board:
+ * Anchors the real human player ("You") at Bottom-Left and matches the exact four
+ * player corners used by Ludo:
  * - 2 players: Human Bottom-Left, Opponent Top-Right (diagonal duel).
- * - 3–4 players: Human ("You" / Red) Bottom-Left, Blue Top-Left, Green Top-Right, Yellow Bottom-Right.
+ * - 3–4 players: Green (Computer 1) Top-Left, Yellow (Computer 2) Top-Right,
+ *                Blue (Computer 3) Bottom-Right, Red ("You") Bottom-Left.
  */
 fun resolveSnakesCornerPlayers(gameState: SnakesGameState): ResolvedSnakesCorners {
     val byColor = gameState.players.associateBy { it.color }
@@ -84,10 +85,10 @@ fun resolveSnakesCornerPlayers(gameState: SnakesGameState): ResolvedSnakesCorner
         )
     }
     return ResolvedSnakesCorners(
-        topLeft = byColor[PlayerColor.BLUE],
-        topRight = byColor[PlayerColor.GREEN],
+        topLeft = byColor[PlayerColor.GREEN],
+        topRight = byColor[PlayerColor.YELLOW],
         bottomLeft = byColor[PlayerColor.RED],
-        bottomRight = byColor[PlayerColor.YELLOW]
+        bottomRight = byColor[PlayerColor.BLUE]
     )
 }
 
@@ -249,9 +250,11 @@ fun SnakesComputerPlayerAreaCard(
         label = "snakes_opponent_card_border"
     )
 
-    val diceSize = if (compact) 40.dp else 46.dp
+    val diceBoxSize = if (compact) 50.dp else 56.dp
+    val diceSize = if (compact) 36.dp else 42.dp
+    val cardWidth = if (compact) 118.dp else 134.dp
     val pinBadgeSize = if (compact) 34.dp else 40.dp
-    val boxPadding = if (compact) 3.dp else 4.dp
+    val boxPadding = if (compact) 2.dp else 3.dp
     val arrowSize = if (compact) 19.dp else 23.dp
     val isRollOwnedByBot = uiState.activeRollOwnerColor == bot.color
     val isBotRolling = isActiveTurn && uiState.isDiceRolling && isRollOwnedByBot
@@ -260,9 +263,15 @@ fun SnakesComputerPlayerAreaCard(
         isRollOwnedByBot &&
         uiState.activeRollResult != null
     val displayedOpponentDice = when {
-        isBotResultLocked -> uiState.activeRollResult!!
+        isBotResultLocked -> uiState.activeRollResult ?: 1
         isBotRolling -> uiState.rollingFacePreview
         else -> uiState.playerDiceValues[bot.color] ?: 1
+    }
+    val botLabel = when (bot.color) {
+        PlayerColor.GREEN -> "Computer 1"
+        PlayerColor.YELLOW -> "Computer 2"
+        PlayerColor.BLUE -> "Computer 3"
+        else -> bot.color.displayName
     }
 
     val showOpponentArrow = isActiveTurn &&
@@ -309,10 +318,12 @@ fun SnakesComputerPlayerAreaCard(
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isActiveTurn) 8.dp else 4.dp),
                 border = BorderStroke(if (isActiveTurn) 2.2.dp else 1.3.dp, borderColor),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                colors = CardDefaults.cardColors(containerColor = if (themeColors.isDark) themeColors.cardSurface else Color.White),
+                modifier = Modifier.width(cardWidth)
             ) {
                 Box(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(topBg, bottomBg)))
                         .testTag("snakes_computer_area_${bot.color.name.lowercase()}")
                         .padding(
@@ -325,7 +336,8 @@ fun SnakesComputerPlayerAreaCard(
                             Alignment.Start
                         } else {
                             Alignment.End
-                        }
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -343,7 +355,7 @@ fun SnakesComputerPlayerAreaCard(
                                     .border(1.dp, palette.dark.copy(alpha = 0.65f), CircleShape)
                             )
                             Text(
-                                text = bot.color.displayName,
+                                text = botLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isActiveTurn) FontWeight.ExtraBold else FontWeight.Bold
                                 ),
@@ -381,7 +393,8 @@ fun SnakesComputerPlayerAreaCard(
                                 BeveledDiceDisplayBox(
                                     palette = palette,
                                     isActive = isActiveTurn,
-                                    boxPadding = boxPadding
+                                    boxPadding = boxPadding,
+                                    boxSize = diceBoxSize
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedOpponentDice,
@@ -400,7 +413,8 @@ fun SnakesComputerPlayerAreaCard(
                                 BeveledDiceDisplayBox(
                                     palette = palette,
                                     isActive = isActiveTurn,
-                                    boxPadding = boxPadding
+                                    boxPadding = boxPadding,
+                                    boxSize = diceBoxSize
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedOpponentDice,
@@ -486,10 +500,11 @@ fun SnakesHumanDicePanel(
         label = "snakes_human_panel_border"
     )
 
-    val diceSize = if (compactMode) 40.dp else 46.dp
+    val diceBoxSize = if (compactMode) 50.dp else 56.dp
+    val diceSize = if (compactMode) 36.dp else 42.dp
     val pinBadgeSize = if (compactMode) 34.dp else 40.dp
-    val boxPadding = if (compactMode) 3.dp else 4.dp
-    val ringSize = diceSize + 14.dp
+    val boxPadding = if (compactMode) 2.dp else 3.dp
+    val ringSize = diceBoxSize + 10.dp
     val arrowSize = if (compactMode) 19.dp else 23.dp
     val secsLeft = if (isDecisionActive) {
         ceil(uiState.decisionRemainingMs / 1000.0).toInt().coerceIn(1, 3)
@@ -527,7 +542,7 @@ fun SnakesHumanDicePanel(
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isHumanTurn) 9.dp else 4.dp),
                 border = BorderStroke(if (isHumanTurn) 2.2.dp else 1.3.dp, borderColor),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                colors = CardDefaults.cardColors(containerColor = if (themeColors.isDark) themeColors.cardSurface else Color.White)
             ) {
                 Box(
                     modifier = Modifier
@@ -618,14 +633,15 @@ fun SnakesHumanDicePanel(
                                     isRollOwnedByHuman &&
                                     uiState.activeRollResult != null
                                 val displayedHumanDice = when {
-                                    isHumanResultLocked -> uiState.activeRollResult!!
+                                    isHumanResultLocked -> uiState.activeRollResult ?: 1
                                     isHumanRolling -> uiState.rollingFacePreview
                                     else -> uiState.playerDiceValues[human.color] ?: 1
                                 }
                                 BeveledDiceDisplayBox(
                                     palette = humanPalette,
                                     isActive = isHumanTurn,
-                                    boxPadding = boxPadding
+                                    boxPadding = boxPadding,
+                                    boxSize = diceBoxSize
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedHumanDice,

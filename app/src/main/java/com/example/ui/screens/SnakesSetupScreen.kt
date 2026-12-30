@@ -70,7 +70,7 @@ fun SnakesSetupScreen(
         mutableStateListOf("You", "Bot 1", "Bot 2", "Bot 3")
     }
     val activeColors = remember(playerCount) {
-        PlayerColor.entries.take(playerCount)
+        PlayerColor.TURN_ORDER.take(playerCount)
     }
 
     BoxWithConstraints(

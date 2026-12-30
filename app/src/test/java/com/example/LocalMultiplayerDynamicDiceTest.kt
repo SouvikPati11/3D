@@ -60,23 +60,23 @@ class LocalMultiplayerDynamicDiceTest {
 
         assertEquals(BoardVerticalSide.BOTTOM, PlayerColor.RED.boardQuadrant().verticalSide)
         assertEquals(BoardHorizontalSide.LEFT, PlayerColor.RED.boardQuadrant().horizontalSide)
-        assertEquals(BoardVerticalSide.TOP, PlayerColor.BLUE.boardQuadrant().verticalSide)
-        assertEquals(BoardHorizontalSide.LEFT, PlayerColor.BLUE.boardQuadrant().horizontalSide)
         assertEquals(BoardVerticalSide.TOP, PlayerColor.GREEN.boardQuadrant().verticalSide)
-        assertEquals(BoardHorizontalSide.RIGHT, PlayerColor.GREEN.boardQuadrant().horizontalSide)
-        assertEquals(BoardVerticalSide.BOTTOM, PlayerColor.YELLOW.boardQuadrant().verticalSide)
+        assertEquals(BoardHorizontalSide.LEFT, PlayerColor.GREEN.boardQuadrant().horizontalSide)
+        assertEquals(BoardVerticalSide.TOP, PlayerColor.YELLOW.boardQuadrant().verticalSide)
         assertEquals(BoardHorizontalSide.RIGHT, PlayerColor.YELLOW.boardQuadrant().horizontalSide)
+        assertEquals(BoardVerticalSide.BOTTOM, PlayerColor.BLUE.boardQuadrant().verticalSide)
+        assertEquals(BoardHorizontalSide.RIGHT, PlayerColor.BLUE.boardQuadrant().horizontalSide)
     }
 
     @Test
-    fun `computer ludo always keeps fixed corners BLUE TL, GREEN TR, RED BL, YELLOW BR for all chosen colors`() {
+    fun `computer ludo always keeps fixed corners GREEN TL, YELLOW TR, BLUE BR, RED BL for all chosen colors`() {
         PlayerColor.entries.forEach { chosenColor ->
             val game = LudoRulesEngine.createNewGame(4, chosenColor, AiDifficulty.MEDIUM)
             val corners = resolveLudoCornerColors(game, isLocalMultiplayer = false)
             assertEquals("BL must stay RED for humanColor=$chosenColor", PlayerColor.RED, corners.bottomLeft)
-            assertEquals("TL must stay BLUE for humanColor=$chosenColor", PlayerColor.BLUE, corners.topLeft)
-            assertEquals("TR must stay GREEN for humanColor=$chosenColor", PlayerColor.GREEN, corners.topRight)
-            assertEquals("BR must stay YELLOW for humanColor=$chosenColor", PlayerColor.YELLOW, corners.bottomRight)
+            assertEquals("TL must stay GREEN for humanColor=$chosenColor", PlayerColor.GREEN, corners.topLeft)
+            assertEquals("TR must stay YELLOW for humanColor=$chosenColor", PlayerColor.YELLOW, corners.topRight)
+            assertEquals("BR must stay BLUE for humanColor=$chosenColor", PlayerColor.BLUE, corners.bottomRight)
         }
     }
 
@@ -146,7 +146,7 @@ class LocalMultiplayerDynamicDiceTest {
     }
 
     @Test
-    fun `three player mode anchors Red Bottom-Left, Green Top-Right, and Yellow Bottom-Right`() {
+    fun `three player mode anchors Red Bottom-Left, Green Top-Left, and Yellow Top-Right`() {
         val threePlayerGame = LudoRulesEngine.createLocalMultiplayerGame(
             listOf(
                 PlayerColor.RED to "Red One",
@@ -179,21 +179,21 @@ class LocalMultiplayerDynamicDiceTest {
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_left"))
         ).assertIsDisplayed()
         composeTestRule.onNode(
-            hasTestTag("dice_area_green") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
+            hasTestTag("dice_area_green") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
         ).assertIsDisplayed()
         composeTestRule.onNode(
-            hasTestTag("dice_area_yellow") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
+            hasTestTag("dice_area_yellow") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed()
-        val redBounds = composeTestRule.onNodeWithTag("dice_area_red").fetchSemanticsNode().boundsInRoot
+        val greenBounds = composeTestRule.onNodeWithTag("dice_area_green").fetchSemanticsNode().boundsInRoot
         val yellowBounds = composeTestRule.onNodeWithTag("dice_area_yellow").fetchSemanticsNode().boundsInRoot
-        assertTrue(redBounds.right < yellowBounds.left)
+        assertTrue(greenBounds.right < yellowBounds.left)
 
         composeTestRule.runOnUiThread {
             currentState = threePlayerGame.copy(currentPlayerIndex = 1, turnCount = 2)
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(
-            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
+            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
         ).assertIsDisplayed()
 
         composeTestRule.runOnUiThread {
@@ -201,7 +201,7 @@ class LocalMultiplayerDynamicDiceTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNode(
-            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
+            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed()
     }
 
@@ -236,54 +236,54 @@ class LocalMultiplayerDynamicDiceTest {
         }
         composeTestRule.waitForIdle()
 
-        // Blue Top-Left, Green Top-Right, Red Bottom-Left, Yellow Bottom-Right
-        val blueBounds = composeTestRule.onNode(
-            hasTestTag("dice_area_blue") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
-        ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        // Green Top-Left, Yellow Top-Right, Red Bottom-Left, Blue Bottom-Right
         val greenBounds = composeTestRule.onNode(
-            hasTestTag("dice_area_green") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
+            hasTestTag("dice_area_green") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
+        ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val yellowBounds = composeTestRule.onNode(
+            hasTestTag("dice_area_yellow") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val redBounds = composeTestRule.onNode(
             hasTestTag("dice_area_red") and hasAnyAncestor(hasTestTag("corner_slot_bottom_left"))
         ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val yellowBounds = composeTestRule.onNode(
-            hasTestTag("dice_area_yellow") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
+        val blueBounds = composeTestRule.onNode(
+            hasTestTag("dice_area_blue") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
         ).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 
         val boardBounds = composeTestRule.onNodeWithTag("ludo_board_canvas")
             .getBoundsInRoot()
-        val blueDp = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
         val greenDp = composeTestRule.onNodeWithTag("dice_area_green").getBoundsInRoot()
-        val redDp = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
         val yellowDp = composeTestRule.onNodeWithTag("dice_area_yellow").getBoundsInRoot()
+        val redDp = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
+        val blueDp = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
 
-        assertTrue("Blue gap should be balanced (16-26dp), got ${boardBounds.top - blueDp.bottom}", (boardBounds.top - blueDp.bottom).value in 16f..26f)
         assertTrue("Green gap should be balanced (16-26dp), got ${boardBounds.top - greenDp.bottom}", (boardBounds.top - greenDp.bottom).value in 16f..26f)
+        assertTrue("Yellow gap should be balanced (16-26dp), got ${boardBounds.top - yellowDp.bottom}", (boardBounds.top - yellowDp.bottom).value in 16f..26f)
         assertTrue("Red gap should be balanced (16-26dp), got ${redDp.top - boardBounds.bottom}", (redDp.top - boardBounds.bottom).value in 16f..26f)
-        assertTrue("Yellow gap should be balanced (16-26dp), got ${yellowDp.top - boardBounds.bottom}", (yellowDp.top - boardBounds.bottom).value in 16f..26f)
+        assertTrue("Blue gap should be balanced (16-26dp), got ${blueDp.top - boardBounds.bottom}", (blueDp.top - boardBounds.bottom).value in 16f..26f)
 
-        assertTrue(blueBounds.right < greenBounds.left)
-        assertTrue(redBounds.right < yellowBounds.left)
-        assertTrue(blueBounds.bottom < redBounds.top)
-        assertTrue(greenBounds.bottom < yellowBounds.top)
+        assertTrue(greenBounds.right < yellowBounds.left)
+        assertTrue(redBounds.right < blueBounds.left)
+        assertTrue(greenBounds.bottom < redBounds.top)
+        assertTrue(yellowBounds.bottom < blueBounds.top)
 
         // Confirm active panel follows each turn into its exact corner
-        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 1) }
+        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 1) } // Green -> TL
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(
+            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
+        ).assertIsDisplayed()
+
+        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 2) } // Yellow -> TR
         composeTestRule.waitForIdle()
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_right"))
         ).assertIsDisplayed()
 
-        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 2) }
+        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 3) } // Blue -> BR
         composeTestRule.waitForIdle()
         composeTestRule.onNode(
             hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_bottom_right"))
-        ).assertIsDisplayed()
-
-        composeTestRule.runOnUiThread { currentState = fourPlayerGame.copy(currentPlayerIndex = 3) }
-        composeTestRule.waitForIdle()
-        composeTestRule.onNode(
-            hasTestTag("local_active_dice_panel") and hasAnyAncestor(hasTestTag("corner_slot_top_left"))
         ).assertIsDisplayed()
     }
 
@@ -324,10 +324,10 @@ class LocalMultiplayerDynamicDiceTest {
         val redDp = composeTestRule.onNodeWithTag("dice_area_red").getBoundsInRoot()
         val blueDp = composeTestRule.onNodeWithTag("dice_area_blue").getBoundsInRoot()
 
-        assertTrue("Landscape Blue gap should be balanced (14-26dp), got ${boardBounds.left - blueDp.right}", (boardBounds.left - blueDp.right).value in 14f..26f)
+        assertTrue("Landscape Green gap should be balanced (14-26dp), got ${boardBounds.left - greenDp.right}", (boardBounds.left - greenDp.right).value in 14f..26f)
         assertTrue("Landscape Red gap should be balanced (14-26dp), got ${boardBounds.left - redDp.right}", (boardBounds.left - redDp.right).value in 14f..26f)
-        assertTrue("Landscape Green gap should be balanced (14-26dp), got ${greenDp.left - boardBounds.right}", (greenDp.left - boardBounds.right).value in 14f..26f)
         assertTrue("Landscape Yellow gap should be balanced (14-26dp), got ${yellowDp.left - boardBounds.right}", (yellowDp.left - boardBounds.right).value in 14f..26f)
+        assertTrue("Landscape Blue gap should be balanced (14-26dp), got ${blueDp.left - boardBounds.right}", (blueDp.left - boardBounds.right).value in 14f..26f)
 
         fourPlayerGame.players.forEachIndexed { idx, player ->
             composeTestRule.runOnUiThread {

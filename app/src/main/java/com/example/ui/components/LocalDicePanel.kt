@@ -81,41 +81,42 @@ data class ResolvedBoardCorners(
 }
 
 /**
- * Maps each Ludo color to its configured Dice Display Area corner around the board:
+ * Maps each Ludo color to its matching board Home Area corner around the board:
+ * - Green (Computer 1): Top-Left
+ * - Yellow (Computer 2): Top-Right
+ * - Blue (Computer 3): Bottom-Right
  * - Red (You / default human): Bottom-Left
- * - Blue: Top-Left
- * - Green: Top-Right
- * - Yellow: Bottom-Right
  */
 fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
+    PlayerColor.GREEN -> BoardQuadrantPosition(
+        verticalSide = BoardVerticalSide.TOP,
+        horizontalSide = BoardHorizontalSide.LEFT,
+        quadrantLabel = "Top-Left"
+    )
+    PlayerColor.YELLOW -> BoardQuadrantPosition(
+        verticalSide = BoardVerticalSide.TOP,
+        horizontalSide = BoardHorizontalSide.RIGHT,
+        quadrantLabel = "Top-Right"
+    )
+    PlayerColor.BLUE -> BoardQuadrantPosition(
+        verticalSide = BoardVerticalSide.BOTTOM,
+        horizontalSide = BoardHorizontalSide.RIGHT,
+        quadrantLabel = "Bottom-Right"
+    )
     PlayerColor.RED -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.BOTTOM,
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Bottom-Left"
     )
-    PlayerColor.BLUE -> BoardQuadrantPosition(
-        verticalSide = BoardVerticalSide.TOP,
-        horizontalSide = BoardHorizontalSide.LEFT,
-        quadrantLabel = "Top-Left"
-    )
-    PlayerColor.GREEN -> BoardQuadrantPosition(
-        verticalSide = BoardVerticalSide.TOP,
-        horizontalSide = BoardHorizontalSide.RIGHT,
-        quadrantLabel = "Top-Right"
-    )
-    PlayerColor.YELLOW -> BoardQuadrantPosition(
-        verticalSide = BoardVerticalSide.BOTTOM,
-        horizontalSide = BoardHorizontalSide.RIGHT,
-        quadrantLabel = "Bottom-Right"
-    )
 }
 
 /**
- * Single source of truth for the four fixed Dice Display Area corner assignments:
- * - TOP-LEFT:     BLUE
- * - TOP-RIGHT:    GREEN
- * - BOTTOM-LEFT:  RED (You / Human)
- * - BOTTOM-RIGHT: YELLOW
+ * Single source of truth for the four fixed Dice Display Area corner assignments,
+ * matching the four Ludo board Home Areas directly:
+ * - TOP-LEFT:     GREEN  (Computer 1)
+ * - TOP-RIGHT:    YELLOW (Computer 2)
+ * - BOTTOM-RIGHT: BLUE   (Computer 3)
+ * - BOTTOM-LEFT:  RED    (You / Human)
  *
  * These positions never change depending on the active player, turn order,
  * or human color choice.
@@ -136,18 +137,18 @@ fun resolveLudoCornerColors(
             )
         } else {
             ResolvedBoardCorners(
-                topLeft = PlayerColor.BLUE.takeIf { it in present },
-                topRight = PlayerColor.GREEN.takeIf { it in present },
+                topLeft = PlayerColor.GREEN.takeIf { it in present },
+                topRight = PlayerColor.YELLOW.takeIf { it in present },
                 bottomLeft = PlayerColor.RED.takeIf { it in present },
-                bottomRight = PlayerColor.YELLOW.takeIf { it in present }
+                bottomRight = PlayerColor.BLUE.takeIf { it in present }
             )
         }
     }
     return ResolvedBoardCorners(
-        topLeft = PlayerColor.BLUE.takeIf { it in present },
-        topRight = PlayerColor.GREEN.takeIf { it in present },
+        topLeft = PlayerColor.GREEN.takeIf { it in present },
+        topRight = PlayerColor.YELLOW.takeIf { it in present },
         bottomLeft = PlayerColor.RED.takeIf { it in present },
-        bottomRight = PlayerColor.YELLOW.takeIf { it in present }
+        bottomRight = PlayerColor.BLUE.takeIf { it in present }
     )
 }
 
@@ -478,7 +479,7 @@ fun CornerDiceDisplayCard(
         isRollOwnedByThisPlayer &&
         uiState.activeRollResult != null
     val displayedFace = when {
-        isThisFinalFaceLocked -> uiState.activeRollResult!!
+        isThisFinalFaceLocked -> uiState.activeRollResult ?: 1
         isThisDiceRolling -> uiState.rollingFacePreview
         else -> uiState.playerDiceValues[player.color] ?: 1
     }
@@ -506,6 +507,9 @@ fun CornerDiceDisplayCard(
     val headerLabel = when {
         isLocalMultiplayer -> player.name
         player.isHuman -> "You • ${player.color.displayName}"
+        player.color == PlayerColor.GREEN -> "Computer 1"
+        player.color == PlayerColor.YELLOW -> "Computer 2"
+        player.color == PlayerColor.BLUE -> "Computer 3"
         else -> player.color.displayName
     }
 

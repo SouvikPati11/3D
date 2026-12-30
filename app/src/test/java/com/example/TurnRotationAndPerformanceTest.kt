@@ -306,9 +306,9 @@ class TurnRotationAndPerformanceTest {
 
         val sequence = listOf(
             0 to ("corner_slot_bottom_left" to true),   // Red (You)
-            1 to ("corner_slot_top_left" to false),     // Blue
-            2 to ("corner_slot_bottom_right" to false), // Yellow
-            3 to ("corner_slot_top_right" to false)     // Green
+            1 to ("corner_slot_bottom_right" to false), // Blue (Computer 3)
+            2 to ("corner_slot_top_right" to false),    // Yellow (Computer 2)
+            3 to ("corner_slot_top_left" to false)      // Green (Computer 1)
         )
 
         sequence.forEach { (idx, slotInfo) ->
@@ -343,10 +343,10 @@ class TurnRotationAndPerformanceTest {
         val greenRect = composeTestRule.onNodeWithTag("dice_area_green").fetchSemanticsNode().boundsInRoot
         val yellowRect = composeTestRule.onNodeWithTag("dice_area_yellow").fetchSemanticsNode().boundsInRoot
 
-        assertTrue(redRect.top >= boardRect.bottom - 8f && redRect.right < yellowRect.left)
-        assertTrue(blueRect.bottom <= boardRect.top + 8f && blueRect.right < greenRect.left)
-        assertTrue(greenRect.bottom <= boardRect.top + 8f && greenRect.left > blueRect.right)
-        assertTrue(yellowRect.top >= boardRect.bottom - 8f && yellowRect.left > redRect.right)
+        assertTrue(redRect.top >= boardRect.bottom - 8f && redRect.right < blueRect.left)
+        assertTrue(greenRect.bottom <= boardRect.top + 8f && greenRect.right < yellowRect.left)
+        assertTrue(yellowRect.bottom <= boardRect.top + 8f && yellowRect.left > greenRect.right)
+        assertTrue(blueRect.top >= boardRect.bottom - 8f && blueRect.left > redRect.right)
     }
 
     @Test
@@ -418,16 +418,16 @@ class TurnRotationAndPerformanceTest {
             val ludo = LudoRulesEngine.createNewGame(4, humanColor, AiDifficulty.MEDIUM)
             for (idx in 0 until 4) {
                 val computerCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = false)
-                assertEquals(PlayerColor.BLUE, computerCorners.topLeft)
-                assertEquals(PlayerColor.GREEN, computerCorners.topRight)
+                assertEquals(PlayerColor.GREEN, computerCorners.topLeft)
+                assertEquals(PlayerColor.YELLOW, computerCorners.topRight)
                 assertEquals(PlayerColor.RED, computerCorners.bottomLeft)
-                assertEquals(PlayerColor.YELLOW, computerCorners.bottomRight)
+                assertEquals(PlayerColor.BLUE, computerCorners.bottomRight)
 
                 val localCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = true)
-                assertEquals(PlayerColor.BLUE, localCorners.topLeft)
-                assertEquals(PlayerColor.GREEN, localCorners.topRight)
+                assertEquals(PlayerColor.GREEN, localCorners.topLeft)
+                assertEquals(PlayerColor.YELLOW, localCorners.topRight)
                 assertEquals(PlayerColor.RED, localCorners.bottomLeft)
-                assertEquals(PlayerColor.YELLOW, localCorners.bottomRight)
+                assertEquals(PlayerColor.BLUE, localCorners.bottomRight)
             }
         }
 
@@ -441,10 +441,10 @@ class TurnRotationAndPerformanceTest {
         )
         for (idx in 0 until 4) {
             val corners = resolveSnakesCornerPlayers(snakes.copy(currentPlayerIndex = idx))
-            assertEquals(PlayerColor.BLUE, corners.topLeft?.color)
-            assertEquals(PlayerColor.GREEN, corners.topRight?.color)
+            assertEquals(PlayerColor.GREEN, corners.topLeft?.color)
+            assertEquals(PlayerColor.YELLOW, corners.topRight?.color)
             assertEquals(PlayerColor.RED, corners.bottomLeft?.color)
-            assertEquals(PlayerColor.YELLOW, corners.bottomRight?.color)
+            assertEquals(PlayerColor.BLUE, corners.bottomRight?.color)
         }
     }
 
