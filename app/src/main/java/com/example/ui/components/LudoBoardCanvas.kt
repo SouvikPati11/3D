@@ -10,17 +10,27 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -132,7 +142,7 @@ fun LudoBoardCanvas(
     val activeColors = gameState.activeColors
     val currentTurnColor = gameState.currentPlayer.color
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
@@ -597,6 +607,66 @@ fun LudoBoardCanvas(
                 )
             }
         }
+        }
+
+        // 12. Responsive Computer Player Labels inside top band of Home Areas
+        //     Green (top-left): Computer 1 | Yellow (top-right): Computer 2 | Blue (bottom-right): Computer 3
+        //     Red (bottom-left): No computer label (Human / You)
+        if (!gameState.isLocalMultiplayer) {
+            val boardSizeDp = minOf(maxWidth, maxHeight)
+            val boardLeftDp = (maxWidth - boardSizeDp) / 2f
+            val boardTopDp = (maxHeight - boardSizeDp) / 2f
+            val framePadDp = boardSizeDp * 0.032f
+            val innerSizeDp = boardSizeDp - framePadDp * 2f
+            val originXDp = boardLeftDp + framePadDp
+            val originYDp = boardTopDp + framePadDp
+            val cellDp = innerSizeDp / LudoBoardGeometry.GRID_SIZE
+            val labelFontSize = (cellDp.value * 0.45f).coerceIn(8.5f, 14f).sp
+
+            val computerHomeSpecs = listOf(
+                Triple(PlayerColor.GREEN, 0 to 0, "Computer 1"),
+                Triple(PlayerColor.YELLOW, 9 to 0, "Computer 2"),
+                Triple(PlayerColor.BLUE, 9 to 9, "Computer 3")
+            )
+
+            computerHomeSpecs.forEach { (color, gridOrigin, labelText) ->
+                val player = gameState.players.firstOrNull { it.color == color }
+                if (player != null && !player.isHuman) {
+                    val (startCol, startRow) = gridOrigin
+                    val isYellow = color == PlayerColor.YELLOW
+                    val textColor = if (isYellow) Color(0xFF2B1A00) else Color.White
+                    val textShadow = if (isYellow) {
+                        Shadow(color = Color.White.copy(alpha = 0.50f), offset = Offset(0f, 1f), blurRadius = 1.5f)
+                    } else {
+                        Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .offset(
+                                x = originXDp + cellDp * startCol.toFloat(),
+                                y = originYDp + cellDp * startRow.toFloat() + cellDp * 0.14f
+                            )
+                            .size(width = cellDp * 6f, height = cellDp * 0.70f)
+                            .testTag("home_area_label_${color.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = labelText,
+                            style = TextStyle(
+                                color = textColor,
+                                fontSize = labelFontSize,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.2.sp,
+                                shadow = textShadow
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
+                    }
+                }
+            }
         }
     }
 }

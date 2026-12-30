@@ -193,14 +193,15 @@ fun Dice3DView(
                 val airArc = sin(p * PI).toFloat()
                 val readyWave = readyWaveState?.value ?: 0f
 
+                // Keep the entire spinning die comfortably inside its fixed display box
                 val scale = when {
-                    isSpinning -> 1f + airArc * 0.22f
-                    showReadyAttention -> 1f + 0.06f * readyWave
-                    else -> restingScaleState.value * settleBounce.value
+                    isSpinning -> 0.80f + airArc * 0.05f
+                    showReadyAttention -> 0.96f + 0.03f * readyWave
+                    else -> restingScaleState.value * settleBounce.value.coerceAtMost(1.04f)
                 }
                 val liftHeightPx = when {
-                    isSpinning -> airArc * 11f
-                    showReadyAttention -> readyWave * 3.5f
+                    isSpinning -> airArc * 1.5f
+                    showReadyAttention -> readyWave * 0.8f
                     else -> 0f
                 }
 
@@ -208,8 +209,8 @@ fun Dice3DView(
                 scaleY = scale
                 translationY = -liftHeightPx * density
                 rotationZ = deg
-                rotationX = if (isSpinning) airArc * 20f else 0f
-                rotationY = if (isSpinning) airArc * 12f else 0f
+                rotationX = if (isSpinning) airArc * 16f else 0f
+                rotationY = if (isSpinning) airArc * 10f else 0f
                 cameraDistance = 14f * density
             }
             .then(
@@ -228,137 +229,79 @@ fun Dice3DView(
         Canvas(modifier = Modifier.size(size)) {
             val w = this.size.width
             val h = this.size.height
-            val corner = w * 0.25f
+            val inset = w * 0.04f
+            val dieW = w - inset * 2f
+            val dieH = h - inset * 2f
+            val corner = dieW * 0.24f
 
-            val deg = rollRotation.value
-            val isSpinning = isRolling || deg > 0.5f
-            val p = (deg / 720f).coerceIn(0f, 1f)
-            val airArc = sin(p * PI).toFloat()
-            val readyWave = readyWaveState?.value ?: 0f
-            val liftHeightPx = when {
-                isSpinning -> airArc * 11f
-                showReadyAttention -> readyWave * 3.5f
-                else -> 0f
-            }
-            val flashAlpha = landFlash.value
-
-            // Ready glow prompt or rolling / landing flash halo
-            val auraAlpha = when {
-                isRolling -> 0.26f
-                flashAlpha > 0.02f -> flashAlpha * 0.55f
-                showReadyAttention -> 0.24f + 0.44f * readyWave
-                else -> 0f
-            }
-            if (auraAlpha > 0f) {
-                drawRoundRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            GoldAccent.copy(alpha = auraAlpha),
-                            palette.light.copy(alpha = auraAlpha * 0.78f),
-                            Color.Transparent
-                        ),
-                        center = Offset(w / 2f, h / 2f),
-                        radius = w * (if (showReadyAttention) 0.82f + 0.08f * readyWave else 0.76f)
-                    ),
-                    topLeft = Offset(-w * 0.16f, -h * 0.16f),
-                    size = Size(w * 1.32f, h * 1.32f),
-                    cornerRadius = CornerRadius(corner * 1.4f)
-                )
-            }
-
-            if (showReadyAttention) {
-                val ringExpand = w * (0.04f + 0.05f * readyWave)
-                drawRoundRect(
-                    color = GoldAccent.copy(alpha = 0.45f + 0.45f * readyWave),
-                    topLeft = Offset(-ringExpand, -ringExpand),
-                    size = Size(w + ringExpand * 2f, h * 0.92f + ringExpand * 2f),
-                    cornerRadius = CornerRadius(corner * 1.25f),
-                    style = Stroke(width = w * 0.045f)
-                )
-            }
-
-            // Grounded 3D cast shadow (shifts and softens while airborne)
-            val liftNorm = (liftHeightPx / 11f).coerceIn(0f, 1f)
-            val shadowDrop = h * (0.10f + liftNorm * 0.08f)
+            // Grounded 3D cast shadow strictly inside canvas bounds (no clipped black strip)
             drawRoundRect(
                 color = if (themeColors.isDark) {
-                    Color.Black.copy(alpha = (0.50f - liftNorm * 0.16f).coerceIn(0f, 1f))
+                    Color.Black.copy(alpha = 0.34f)
                 } else {
-                    Color(0xFF2B2016).copy(alpha = (0.30f - liftNorm * 0.10f).coerceIn(0f, 1f))
+                    Color(0xFF3A2D1F).copy(alpha = 0.16f)
                 },
-                topLeft = Offset(w * 0.04f, shadowDrop),
-                size = Size(w * 0.94f, h * 0.90f),
+                topLeft = Offset(inset, inset + dieH * 0.08f),
+                size = Size(dieW, dieH * 0.92f),
                 cornerRadius = CornerRadius(corner)
             )
 
             // 3D extruded lower block depth
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFD5C7AD), Color(0xFFAA9A7C))
+                    colors = listOf(Color(0xFFD8CCB8), Color(0xFFB5A68C))
                 ),
-                topLeft = Offset(0f, h * 0.06f),
-                size = Size(w, h * 0.94f),
+                topLeft = Offset(inset, inset + dieH * 0.04f),
+                size = Size(dieW, dieH * 0.92f),
                 cornerRadius = CornerRadius(corner)
             )
 
-            // Top ivory die face with warm 3D gradient
+            // Clean, uniform ivory die face (no diagonal white patch or blotches)
+            val faceTop = inset
+            val faceHeight = dieH * 0.89f
             drawRoundRect(
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color(0xFFFFFFFF),
-                        Color(0xFFF8F1E3),
-                        Color(0xFFE7DAC2)
+                        Color(0xFFFAF5EA),
+                        Color(0xFFF0E6D3)
                     ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h)
+                    start = Offset(inset, faceTop),
+                    end = Offset(inset + dieW, faceTop + faceHeight)
                 ),
-                topLeft = Offset(0f, 0f),
-                size = Size(w, h * 0.90f),
+                topLeft = Offset(inset, faceTop),
+                size = Size(dieW, faceHeight),
                 cornerRadius = CornerRadius(corner)
             )
 
-            // Glossy top-left sheen highlight
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.88f),
-                        Color.Transparent
-                    ),
-                    start = Offset(w * 0.05f, h * 0.04f),
-                    end = Offset(w * 0.65f, h * 0.48f)
-                ),
-                topLeft = Offset(w * 0.04f, h * 0.04f),
-                size = Size(w * 0.92f, h * 0.82f),
-                cornerRadius = CornerRadius(corner * 0.85f)
-            )
-
-            // Active border / chamfer edge
+            // Subtle crisp border / chamfer edge (highlighted gently when ready or rolled 6)
             val borderColor = when {
-                canRoll -> themeColors.accentBorder
+                canRoll -> GoldAccent
                 displayedFace == 6 && !isRolling -> GoldAccent
-                else -> Color(0xFFB5A280)
+                else -> Color(0xFFC2B296)
             }
+            val borderWidth = if (canRoll) dieW * 0.045f else dieW * 0.028f
             drawRoundRect(
                 color = borderColor,
-                topLeft = Offset(w * 0.025f, h * 0.025f),
-                size = Size(w * 0.95f, h * 0.85f),
-                cornerRadius = CornerRadius(corner * 0.90f),
-                style = Stroke(width = if (canRoll) w * 0.048f else w * 0.026f)
+                topLeft = Offset(inset + borderWidth * 0.5f, faceTop + borderWidth * 0.5f),
+                size = Size(dieW - borderWidth, faceHeight - borderWidth),
+                cornerRadius = CornerRadius(corner * 0.92f),
+                style = Stroke(width = borderWidth)
             )
 
-            // Crisp Carved Pips (1..6)
+            // Clean, sharp pips (1..6) with zero white halo crescents or dark smudge artifacts
             val pipColor = when (displayedFace) {
                 6 -> palette.dark
                 1 -> palette.base
-                else -> Color(0xFF1A2233)
+                else -> Color(0xFF1F2735)
             }
-            val pipRadius = if (displayedFace == 1) w * 0.12f else w * 0.090f
-            val leftX = w * 0.27f
-            val midX = w * 0.50f
-            val rightX = w * 0.73f
-            val topY = h * 0.235f
-            val midY = h * 0.45f
-            val botY = h * 0.665f
+            val pipRadius = if (displayedFace == 1) dieW * 0.125f else dieW * 0.092f
+            val leftX = inset + dieW * 0.27f
+            val midX = inset + dieW * 0.50f
+            val rightX = inset + dieW * 0.73f
+            val topY = faceTop + faceHeight * 0.25f
+            val midY = faceTop + faceHeight * 0.50f
+            val botY = faceTop + faceHeight * 0.75f
 
             val pipCoords = when (displayedFace) {
                 1 -> listOf(Offset(midX, midY))
@@ -382,20 +325,7 @@ fun Dice3DView(
 
             pipCoords.forEach { center ->
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.92f),
-                    radius = pipRadius * 1.06f,
-                    center = Offset(center.x + pipRadius * 0.08f, center.y + pipRadius * 0.18f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            pipColor.copy(alpha = 0.88f),
-                            pipColor,
-                            Color.Black.copy(alpha = 0.85f)
-                        ),
-                        center = Offset(center.x + pipRadius * 0.20f, center.y + pipRadius * 0.20f),
-                        radius = pipRadius * 1.3f
-                    ),
+                    color = pipColor,
                     radius = pipRadius,
                     center = center
                 )

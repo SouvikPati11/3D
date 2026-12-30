@@ -362,31 +362,33 @@ internal fun BeveledDiceDisplayBox(
     isActive: Boolean,
     boxPadding: Dp = 4.dp,
     modifier: Modifier = Modifier,
+    boxSize: Dp? = null,
     content: @Composable () -> Unit
 ) {
     val themeColors = LudoTheme.colors
     val shape = RoundedCornerShape(12.dp)
     val bgTop = when {
-        isActive && themeColors.isDark -> Color(0xFF3E352B)
-        isActive -> Color(0xFFFFF8F2)
+        isActive && themeColors.isDark -> Color(0xFF3A3226)
+        isActive -> Color(0xFFFFFCF6)
         themeColors.isDark -> Color(0xFF283344)
-        else -> Color(0xFFF7EFEF)
+        else -> Color(0xFFF6F2F2)
     }
     val bgBottom = when {
-        isActive && themeColors.isDark -> Color(0xFF2C241E)
-        isActive -> palette.light.copy(alpha = 0.24f)
-        themeColors.isDark -> Color(0xFF1E2736)
-        else -> Color(0xFFECE0E2)
+        isActive && themeColors.isDark -> Color(0xFF2A241C)
+        isActive -> Color(0xFFFFF3DC)
+        themeColors.isDark -> Color(0xFF1F2937)
+        else -> Color(0xFFECE5E5)
     }
     val outerBorder = when {
         isActive -> GoldAccent
         themeColors.isDark -> palette.base.copy(alpha = 0.45f)
         else -> palette.dark.copy(alpha = 0.30f)
     }
+    val sizedModifier = if (boxSize != null) modifier.size(boxSize) else modifier
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
+        modifier = sizedModifier
             .clip(shape)
             .background(
                 Brush.verticalGradient(
@@ -395,19 +397,19 @@ internal fun BeveledDiceDisplayBox(
             )
             .border(
                 BorderStroke(
-                    width = if (isActive) 2.dp else 1.2.dp,
+                    width = if (isActive) 1.8.dp else 1.2.dp,
                     color = outerBorder
                 ),
                 shape = shape
             )
             .drawBehind {
-                // Crisp inner top highlight bevel for recessed tactile depth
+                // Subtle clean inner rim without bright white corner streaks
                 drawRoundRect(
-                    color = Color.White.copy(alpha = if (themeColors.isDark) 0.14f else 0.72f),
+                    color = Color.White.copy(alpha = if (themeColors.isDark) 0.08f else 0.22f),
                     topLeft = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
                     size = Size(size.width - 3.dp.toPx(), size.height - 3.dp.toPx()),
                     cornerRadius = CornerRadius(10.5.dp.toPx()),
-                    style = Stroke(width = 1.dp.toPx())
+                    style = Stroke(width = 0.8.dp.toPx())
                 )
             }
             .padding(boxPadding)
@@ -481,14 +483,11 @@ fun CornerDiceDisplayCard(
         else -> uiState.playerDiceValues[player.color] ?: 1
     }
 
-    val diceSize = when {
-        showRollControl && compactMode -> 40.dp
-        showRollControl -> 46.dp
-        compactMode -> 42.dp
-        else -> 48.dp
-    }
+    val diceBoxSize = if (compactMode) 50.dp else 56.dp
+    val diceSize = if (compactMode) 36.dp else 42.dp
+    val cardWidth = if (compactMode) 114.dp else 130.dp
     val pinBadgeSize = if (compactMode) 34.dp else 40.dp
-    val boxPadding = if (compactMode) 3.dp else 4.dp
+    val boxPadding = if (compactMode) 2.dp else 3.dp
     val arrowSize = if (compactMode) 19.dp else 23.dp
     val activePanelTag = if (isLocalMultiplayer) "local_active_dice_panel" else "computer_active_dice_panel"
 
@@ -575,12 +574,15 @@ fun CornerDiceDisplayCard(
                 shape = cardShape,
                 elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 8.dp else 4.dp),
                 border = BorderStroke(if (isActive) 2.2.dp else 1.3.dp, borderColor),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                colors = CardDefaults.cardColors(containerColor = if (themeColors.isDark) themeColors.cardSurface else Color.White),
                 modifier = Modifier
+                    .width(cardWidth)
                     .let { if (isActive) it.testTag(activePanelTag) else it }
             ) {
                 Box(
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dice_panel_card_${player.color.name.lowercase()}")
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(topBg, bottomBg)
@@ -596,9 +598,10 @@ fun CornerDiceDisplayCard(
                             Alignment.Start
                         } else {
                             Alignment.End
-                        }
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Compact player header (name + status cue for bonus/pick token; no Bot labels)
+                        // Compact player header (name only; no Bot labels)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -648,26 +651,45 @@ fun CornerDiceDisplayCard(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = if (isActive) Modifier.testTag("active_panel_color_turn_label") else Modifier
                             )
-                            if (isActive && (gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION || gameState.consecutiveSixes > 0 || player.hasWon || gameState.winner == player.color)) {
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = if (player.hasWon || gameState.winner == player.color) GoldAccent else uiAccent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("active_panel_turn_title")
-                                )
-                            }
                         }
 
-                        Spacer(modifier = Modifier.height(if (compactMode) 3.dp else 4.dp))
+                        // Fixed-height status line prevents card expansion or jumping across turn phases
+                        Box(
+                            contentAlignment = if (horizontalSide == BoardHorizontalSide.LEFT) {
+                                Alignment.CenterStart
+                            } else {
+                                Alignment.CenterEnd
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                        ) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium
+                                ),
+                                color = when {
+                                    isActive && (player.hasWon || gameState.winner == player.color) -> GoldAccent
+                                    isActive -> uiAccent
+                                    else -> themeColors.textSecondary
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = if (isActive) Modifier.testTag("active_panel_turn_title") else Modifier
+                            )
+                        }
 
-                        // Reference-matched horizontal tray: [Pin][DiceBox] on Left, [DiceBox][Pin] on Right
+                        Spacer(modifier = Modifier.height(if (compactMode) 2.dp else 3.dp))
+
+                        // Reference-matched horizontal tray: [Pin][FixedDiceBox] on Left, [FixedDiceBox][Pin] on Right
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(if (compactMode) 5.dp else 7.dp)
+                            horizontalArrangement = Arrangement.spacedBy(
+                                space = if (compactMode) 5.dp else 7.dp,
+                                alignment = if (horizontalSide == BoardHorizontalSide.LEFT) Alignment.Start else Alignment.End
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             if (horizontalSide == BoardHorizontalSide.LEFT) {
                                 PlayerPinTokenBadge(
@@ -678,7 +700,9 @@ fun CornerDiceDisplayCard(
                                 BeveledDiceDisplayBox(
                                     palette = palette,
                                     isActive = isActive,
-                                    boxPadding = boxPadding
+                                    boxPadding = boxPadding,
+                                    boxSize = diceBoxSize,
+                                    modifier = Modifier.testTag("dice_display_box_${player.color.name.lowercase()}")
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedFace,
@@ -697,7 +721,9 @@ fun CornerDiceDisplayCard(
                                 BeveledDiceDisplayBox(
                                     palette = palette,
                                     isActive = isActive,
-                                    boxPadding = boxPadding
+                                    boxPadding = boxPadding,
+                                    boxSize = diceBoxSize,
+                                    modifier = Modifier.testTag("dice_display_box_${player.color.name.lowercase()}")
                                 ) {
                                     Dice3DView(
                                         faceValue = displayedFace,
@@ -730,10 +756,11 @@ fun CornerDiceDisplayCard(
                                 borderColor = palette.dark.copy(alpha = 0.85f),
                                 minHeight = 48.dp,
                                 contentPadding = PaddingValues(
-                                    horizontal = if (compactMode) 8.dp else 12.dp,
+                                    horizontal = if (compactMode) 6.dp else 10.dp,
                                     vertical = 4.dp
                                 ),
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
                                     .testTag(rollButtonTag)
                             ) {
@@ -745,7 +772,6 @@ fun CornerDiceDisplayCard(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = when {
-                                        canRoll && gameState.consecutiveSixes > 0 -> "Roll"
                                         canRoll -> "Roll"
                                         isThisDiceRolling -> "Rolling"
                                         isActive && gameState.turnPhase == TurnPhase.AWAITING_TOKEN_SELECTION -> "Move"

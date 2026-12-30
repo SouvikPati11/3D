@@ -1,0 +1,290 @@
+package com.example
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import com.example.game.AiDifficulty
+import com.example.game.GameSettings
+import com.example.game.LudoRulesEngine
+import com.example.game.PlayerColor
+import com.example.game.TurnPhase
+import com.example.ui.screens.GameScreen
+import com.example.ui.theme.LudoMaster3DTheme
+import com.example.viewmodel.MatchUiState
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp")
+class DiceBoxAndHomeLabelsTest {
+
+    @get:Rule
+    val timeoutRule: TestRule = MainThreadTimeoutRule(45)
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun `all four dice display boxes keep identical fixed size during rolling and faces 1 to 6`() {
+        val baseGame = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        var uiState by mutableStateOf(MatchUiState(gameState = baseGame))
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = uiState,
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val boxTags = listOf(
+            "dice_display_box_red",
+            "dice_display_box_blue",
+            "dice_display_box_green",
+            "dice_display_box_yellow"
+        )
+        val initialBoxSizes = boxTags.associateWith { tag ->
+            val b = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+            (b.right - b.left).value to (b.bottom - b.top).value
+        }
+        val redCardInitial = composeTestRule.onNodeWithTag("dice_panel_card_red").getBoundsInRoot()
+        val initialRedCardW = (redCardInitial.right - redCardInitial.left).value
+        val initialRedCardH = (redCardInitial.bottom - redCardInitial.top).value
+
+        // All 4 dice display boxes must have identical fixed width & height
+        val refSize = initialBoxSizes.getValue("dice_display_box_red")
+        initialBoxSizes.forEach { (tag, size) ->
+            assertTrue("$tag width ${size.first} must match ${refSize.first}", abs(size.first - refSize.first) <= 0.5f)
+            assertTrue("$tag height ${size.second} must match ${refSize.second}", abs(size.second - refSize.second) <= 0.5f)
+            assertTrue("$tag must be square", abs(size.first - size.second) <= 0.5f)
+        }
+
+        // Test rolling frames + every face 1..6 + bonus/pick token phase changes
+        for (face in 1..6) {
+            composeTestRule.runOnUiThread {
+                uiState = MatchUiState(
+                    gameState = baseGame.copy(
+                        currentPlayerIndex = 0,
+                        diceValue = face,
+                        turnPhase = TurnPhase.ROLLING_DICE
+                    ),
+                    isDiceRolling = true,
+                    rollId = face.toLong(),
+                    activeRollResult = face,
+                    activeRollOwnerColor = PlayerColor.RED,
+                    rollingFacePreview = face,
+                    playerDiceValues = mapOf(
+                        PlayerColor.RED to face,
+                        PlayerColor.BLUE to face,
+                        PlayerColor.YELLOW to face,
+                        PlayerColor.GREEN to face
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+            boxTags.forEach { tag ->
+                val b = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+                val w = (b.right - b.left).value
+                val h = (b.bottom - b.top).value
+                assertTrue("Rolling face $face resized $tag width: $w vs ${refSize.first}", abs(w - refSize.first) <= 0.5f)
+                assertTrue("Rolling face $face resized $tag height: $h vs ${refSize.second}", abs(h - refSize.second) <= 0.5f)
+            }
+
+            // Locked token-selection phase with longer status text ("Pick a Token")
+            composeTestRule.runOnUiThread {
+                uiState = MatchUiState(
+                    gameState = baseGame.copy(
+                        currentPlayerIndex = 0,
+                        diceValue = face,
+                        consecutiveSixes = if (face == 6) 1 else 0,
+                        turnPhase = TurnPhase.AWAITING_TOKEN_SELECTION
+                    ),
+                    isDiceRolling = false,
+                    rollId = face.toLong(),
+                    activeRollResult = face,
+                    activeRollOwnerColor = PlayerColor.RED,
+                    isFinalFaceLocked = true,
+                    rollingFacePreview = face,
+                    playerDiceValues = mapOf(
+                        PlayerColor.RED to face,
+                        PlayerColor.BLUE to ((face % 6) + 1),
+                        PlayerColor.YELLOW to (((face + 1) % 6) + 1),
+                        PlayerColor.GREEN to (((face + 2) % 6) + 1)
+                    )
+                )
+            }
+            composeTestRule.waitForIdle()
+            boxTags.forEach { tag ->
+                val b = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+                val w = (b.right - b.left).value
+                val h = (b.bottom - b.top).value
+                assertTrue("Face $face resized $tag width: $w vs ${refSize.first}", abs(w - refSize.first) <= 0.5f)
+                assertTrue("Face $face resized $tag height: $h vs ${refSize.second}", abs(h - refSize.second) <= 0.5f)
+            }
+            val redCardAfter = composeTestRule.onNodeWithTag("dice_panel_card_red").getBoundsInRoot()
+            assertTrue(
+                "Red card width shifted on face $face: ${(redCardAfter.right - redCardAfter.left).value} vs $initialRedCardW",
+                abs((redCardAfter.right - redCardAfter.left).value - initialRedCardW) <= 0.5f
+            )
+            assertTrue(
+                "Red card height shifted on face $face: ${(redCardAfter.bottom - redCardAfter.top).value} vs $initialRedCardH",
+                abs((redCardAfter.bottom - redCardAfter.top).value - initialRedCardH) <= 0.5f
+            )
+            assertTrue(
+                "Red card shifted horizontally on face $face: ${redCardAfter.left.value} vs ${redCardInitial.left.value}",
+                abs(redCardAfter.left.value - redCardInitial.left.value) <= 0.5f
+            )
+        }
+    }
+
+    @Test
+    fun `home areas show Computer 1, 2, 3 inside Green, Yellow, Blue and none inside Red`() {
+        val game = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = game),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val board = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        val midX = (board.left + board.right) / 2f
+        val midY = (board.top + board.bottom) / 2f
+
+        val greenLabel = composeTestRule.onNode(
+            hasText("Computer 1") and hasAnyAncestor(hasTestTag("home_area_label_green"))
+        ).assertIsDisplayed().getBoundsInRoot()
+        val yellowLabel = composeTestRule.onNode(
+            hasText("Computer 2") and hasAnyAncestor(hasTestTag("home_area_label_yellow"))
+        ).assertIsDisplayed().getBoundsInRoot()
+        val blueLabel = composeTestRule.onNode(
+            hasText("Computer 3") and hasAnyAncestor(hasTestTag("home_area_label_blue"))
+        ).assertIsDisplayed().getBoundsInRoot()
+
+        // No computer label on Red (bottom-left human home area)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("home_area_label_red").fetchSemanticsNodes().size)
+        composeTestRule.onNode(
+            hasText("You • Red") and hasAnyAncestor(hasTestTag("dice_area_red"))
+        ).assertIsDisplayed()
+
+        // Verify exact quadrant containment & non-clipping inside the board
+        assertTrue("Computer 1 must be in top-left Green base", greenLabel.left >= board.left && greenLabel.right < midX && greenLabel.top >= board.top && greenLabel.bottom < midY)
+        assertTrue("Computer 2 must be in top-right Yellow base", yellowLabel.left > midX && yellowLabel.right <= board.right && yellowLabel.top >= board.top && yellowLabel.bottom < midY)
+        assertTrue("Computer 3 must be in bottom-right Blue base", blueLabel.left > midX && blueLabel.right <= board.right && blueLabel.top > midY && blueLabel.bottom <= board.bottom)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    fun `compact phone keeps computer home labels inside board and dice boxes uniformly sized`() {
+        val game = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = game),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Computer 1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Computer 2").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Computer 3").assertIsDisplayed()
+        val board = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        listOf("home_area_label_green", "home_area_label_yellow", "home_area_label_blue").forEach { tag ->
+            val b = composeTestRule.onNodeWithTag(tag).getBoundsInRoot()
+            assertTrue("$tag clipped horizontally on compact screen", b.left >= board.left && b.right <= board.right)
+            assertTrue("$tag clipped vertically on compact screen", b.top >= board.top && b.bottom <= board.bottom)
+        }
+        val redBox = composeTestRule.onNodeWithTag("dice_display_box_red").getBoundsInRoot()
+        val greenBox = composeTestRule.onNodeWithTag("dice_display_box_green").getBoundsInRoot()
+        assertTrue(abs((redBox.right - redBox.left).value - (greenBox.right - greenBox.left).value) <= 0.5f)
+        assertTrue(abs((redBox.bottom - redBox.top).value - (greenBox.bottom - greenBox.top).value) <= 0.5f)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w840dp-h480dp-land")
+    fun `landscape wide screen keeps computer labels inside home areas without overlap`() {
+        val game = LudoRulesEngine.createNewGame(4, PlayerColor.RED, AiDifficulty.MEDIUM)
+        composeTestRule.setContent {
+            LudoMaster3DTheme {
+                GameScreen(
+                    uiState = MatchUiState(gameState = game),
+                    settings = GameSettings(),
+                    onRollDice = {},
+                    onTokenTap = {},
+                    onPauseClick = {},
+                    onResumeFromPause = {},
+                    onRestartClick = {},
+                    onToggleSound = {},
+                    onToggleVibration = {},
+                    onExitToHome = {},
+                    onMatchFinished = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val board = composeTestRule.onNodeWithTag("ludo_board_canvas").getBoundsInRoot()
+        listOf(
+            "home_area_label_green" to "Computer 1",
+            "home_area_label_yellow" to "Computer 2",
+            "home_area_label_blue" to "Computer 3"
+        ).forEach { (tag, text) ->
+            val b = composeTestRule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)))
+                .assertIsDisplayed()
+                .getBoundsInRoot()
+            assertTrue("$tag must remain inside board", b.left >= board.left && b.right <= board.right && b.top >= board.top && b.bottom <= board.bottom)
+        }
+        assertEquals(0, composeTestRule.onAllNodesWithTag("home_area_label_red").fetchSemanticsNodes().size)
+    }
+}
