@@ -6,6 +6,95 @@ data class GridCoord(val col: Int, val row: Int) {
 
 data class BoardPoint(val x: Float, val y: Float)
 
+/**
+ * Pure visual board orientation mapping that places the selected anchor player color
+ * at the Bottom-Left corner while preserving the canonical clockwise cycle:
+ * - RED selected:    BL=Red,    TL=Green,  TR=Yellow, BR=Blue   (0° CW)
+ * - BLUE selected:   BL=Blue,   TL=Red,    TR=Green,  BR=Yellow (90° CW)
+ * - YELLOW selected: BL=Yellow, TL=Blue,   TR=Red,    BR=Green  (180° CW)
+ * - GREEN selected:  BL=Green,  TL=Yellow, TR=Blue,   BR=Red    (270° CW)
+ */
+enum class BoardOrientation(
+    val anchorBottomLeft: PlayerColor,
+    val quarterTurnsClockwise: Int
+) {
+    RED_BOTTOM_LEFT(PlayerColor.RED, 0),
+    BLUE_BOTTOM_LEFT(PlayerColor.BLUE, 1),
+    YELLOW_BOTTOM_LEFT(PlayerColor.YELLOW, 2),
+    GREEN_BOTTOM_LEFT(PlayerColor.GREEN, 3);
+
+    val bottomLeft: PlayerColor get() = anchorBottomLeft
+
+    val topLeft: PlayerColor
+        get() = when (this) {
+            RED_BOTTOM_LEFT -> PlayerColor.GREEN
+            BLUE_BOTTOM_LEFT -> PlayerColor.RED
+            YELLOW_BOTTOM_LEFT -> PlayerColor.BLUE
+            GREEN_BOTTOM_LEFT -> PlayerColor.YELLOW
+        }
+
+    val topRight: PlayerColor
+        get() = when (this) {
+            RED_BOTTOM_LEFT -> PlayerColor.YELLOW
+            BLUE_BOTTOM_LEFT -> PlayerColor.GREEN
+            YELLOW_BOTTOM_LEFT -> PlayerColor.RED
+            GREEN_BOTTOM_LEFT -> PlayerColor.BLUE
+        }
+
+    val bottomRight: PlayerColor
+        get() = when (this) {
+            RED_BOTTOM_LEFT -> PlayerColor.BLUE
+            BLUE_BOTTOM_LEFT -> PlayerColor.YELLOW
+            YELLOW_BOTTOM_LEFT -> PlayerColor.GREEN
+            GREEN_BOTTOM_LEFT -> PlayerColor.RED
+        }
+
+    fun rotateGridCoord(
+        coord: GridCoord,
+        gridSize: Int = LudoBoardGeometry.GRID_SIZE
+    ): GridCoord {
+        val last = gridSize - 1
+        return when (quarterTurnsClockwise) {
+            1 -> GridCoord(last - coord.row, coord.col)
+            2 -> GridCoord(last - coord.col, last - coord.row)
+            3 -> GridCoord(coord.row, last - coord.col)
+            else -> coord
+        }
+    }
+
+    fun rotateBoardPoint(
+        point: BoardPoint,
+        gridSize: Float = LudoBoardGeometry.GRID_SIZE.toFloat()
+    ): BoardPoint = when (quarterTurnsClockwise) {
+        1 -> BoardPoint(gridSize - point.y, point.x)
+        2 -> BoardPoint(gridSize - point.x, gridSize - point.y)
+        3 -> BoardPoint(point.y, gridSize - point.x)
+        else -> point
+    }
+
+    fun homeBaseOrigin(color: PlayerColor): Pair<Int, Int> = when (color) {
+        topLeft -> 0 to 0
+        topRight -> 9 to 0
+        bottomRight -> 9 to 9
+        else -> 0 to 9
+    }
+
+    fun isTopHomeBase(color: PlayerColor): Boolean =
+        color == topLeft || color == topRight
+
+    fun rotateAngleDeg(baseAngleDeg: Float): Float =
+        (baseAngleDeg + quarterTurnsClockwise * 90f) % 360f
+
+    companion object {
+        fun forBottomLeftColor(color: PlayerColor): BoardOrientation = when (color) {
+            PlayerColor.RED -> RED_BOTTOM_LEFT
+            PlayerColor.BLUE -> BLUE_BOTTOM_LEFT
+            PlayerColor.YELLOW -> YELLOW_BOTTOM_LEFT
+            PlayerColor.GREEN -> GREEN_BOTTOM_LEFT
+        }
+    }
+}
+
 object LudoBoardGeometry {
     const val GRID_SIZE = 15
     const val TRACK_LENGTH = 52

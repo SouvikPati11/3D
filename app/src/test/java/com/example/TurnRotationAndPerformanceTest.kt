@@ -405,38 +405,41 @@ class TurnRotationAndPerformanceTest {
     }
 
     @Test
-    fun `ludo and snakes fixed corner mappings stay locked across all human colors and turn indices`() {
+    fun `ludo and snakes dynamic corner mappings place selected color Bottom-Left and stay locked across turns`() {
+        val expected = mapOf(
+            PlayerColor.RED to listOf(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE),
+            PlayerColor.BLUE to listOf(PlayerColor.BLUE, PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW),
+            PlayerColor.YELLOW to listOf(PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED, PlayerColor.GREEN),
+            PlayerColor.GREEN to listOf(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED)
+        )
         PlayerColor.entries.forEach { humanColor ->
+            val (bl, tl, tr, br) = expected.getValue(humanColor)
             val ludo = LudoRulesEngine.createNewGame(4, humanColor, AiDifficulty.MEDIUM)
             for (idx in 0 until 4) {
                 val computerCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = false)
-                assertEquals(PlayerColor.GREEN, computerCorners.topLeft)
-                assertEquals(PlayerColor.YELLOW, computerCorners.topRight)
-                assertEquals(PlayerColor.RED, computerCorners.bottomLeft)
-                assertEquals(PlayerColor.BLUE, computerCorners.bottomRight)
+                assertEquals(tl, computerCorners.topLeft)
+                assertEquals(tr, computerCorners.topRight)
+                assertEquals(bl, computerCorners.bottomLeft)
+                assertEquals(br, computerCorners.bottomRight)
 
                 val localCorners = resolveLudoCornerColors(ludo.copy(currentPlayerIndex = idx), isLocalMultiplayer = true)
-                assertEquals(PlayerColor.GREEN, localCorners.topLeft)
-                assertEquals(PlayerColor.YELLOW, localCorners.topRight)
-                assertEquals(PlayerColor.RED, localCorners.bottomLeft)
-                assertEquals(PlayerColor.BLUE, localCorners.bottomRight)
+                assertEquals(tl, localCorners.topLeft)
+                assertEquals(tr, localCorners.topRight)
+                assertEquals(bl, localCorners.bottomLeft)
+                assertEquals(br, localCorners.bottomRight)
             }
-        }
 
-        val snakes = SnakesAndLaddersEngine.createNewGame(
-            listOf(
-                PlayerColor.RED to "You",
-                PlayerColor.BLUE to "Blue",
-                PlayerColor.YELLOW to "Yellow",
-                PlayerColor.GREEN to "Green"
+            val others = PlayerColor.TURN_ORDER.filter { it != humanColor }
+            val snakes = SnakesAndLaddersEngine.createNewGame(
+                listOf(humanColor to "You") + others.map { it to it.displayName }
             )
-        )
-        for (idx in 0 until 4) {
-            val corners = resolveSnakesCornerPlayers(snakes.copy(currentPlayerIndex = idx))
-            assertEquals(PlayerColor.GREEN, corners.topLeft?.color)
-            assertEquals(PlayerColor.YELLOW, corners.topRight?.color)
-            assertEquals(PlayerColor.RED, corners.bottomLeft?.color)
-            assertEquals(PlayerColor.BLUE, corners.bottomRight?.color)
+            for (idx in 0 until 4) {
+                val corners = resolveSnakesCornerPlayers(snakes.copy(currentPlayerIndex = idx))
+                assertEquals(tl, corners.topLeft?.color)
+                assertEquals(tr, corners.topRight?.color)
+                assertEquals(bl, corners.bottomLeft?.color)
+                assertEquals(br, corners.bottomRight?.color)
+            }
         }
     }
 

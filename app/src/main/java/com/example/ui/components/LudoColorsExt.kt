@@ -212,11 +212,12 @@ fun MiniBoardPreview(
             cornerRadius = CornerRadius(inner * 0.05f)
         )
 
+        val orientation = com.example.game.BoardOrientation.forBottomLeftColor(humanColor)
         val corners = listOf(
-            PlayerColor.GREEN to Offset(iLeft, iTop),
-            PlayerColor.YELLOW to Offset(iLeft + 9f * iCell, iTop),
-            PlayerColor.BLUE to Offset(iLeft + 9f * iCell, iTop + 9f * iCell),
-            PlayerColor.RED to Offset(iLeft, iTop + 9f * iCell)
+            orientation.topLeft to Offset(iLeft, iTop),
+            orientation.topRight to Offset(iLeft + 9f * iCell, iTop),
+            orientation.bottomRight to Offset(iLeft + 9f * iCell, iTop + 9f * iCell),
+            orientation.bottomLeft to Offset(iLeft, iTop + 9f * iCell)
         )
 
         corners.forEach { (color, pos) ->
@@ -262,10 +263,10 @@ fun MiniBoardPreview(
         fun triColor(color: PlayerColor): Color =
             if (color in activeColors) color.palette().base else themeColors.inactiveBaseFill
 
-        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cx, cy); lineTo(cLeft, cBottom); close() }, triColor(PlayerColor.GREEN))
-        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cRight, cTop); lineTo(cx, cy); close() }, triColor(PlayerColor.YELLOW))
-        drawPath(Path().apply { moveTo(cRight, cTop); lineTo(cRight, cBottom); lineTo(cx, cy); close() }, triColor(PlayerColor.BLUE))
-        drawPath(Path().apply { moveTo(cLeft, cBottom); lineTo(cx, cy); lineTo(cRight, cBottom); close() }, triColor(PlayerColor.RED))
+        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cx, cy); lineTo(cLeft, cBottom); close() }, triColor(orientation.topLeft))
+        drawPath(Path().apply { moveTo(cLeft, cTop); lineTo(cRight, cTop); lineTo(cx, cy); close() }, triColor(orientation.topRight))
+        drawPath(Path().apply { moveTo(cRight, cTop); lineTo(cRight, cBottom); lineTo(cx, cy); close() }, triColor(orientation.bottomRight))
+        drawPath(Path().apply { moveTo(cLeft, cBottom); lineTo(cx, cy); lineTo(cRight, cBottom); close() }, triColor(orientation.bottomLeft))
 
         drawCircle(
             color = GoldAccent,

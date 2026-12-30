@@ -75,29 +75,42 @@ data class ResolvedBoardCorners(
 }
 
 /**
- * Maps each Ludo color to its matching board Home Area corner around the board:
- * - Green (Computer 1): Top-Left
- * - Yellow (Computer 2): Top-Right
- * - Blue (Computer 3): Bottom-Right
- * - Red (You / default human): Bottom-Left
+ * Resolves the board orientation from the match configuration so the human player's
+ * selected color (or Player 1 in Local Multiplayer) always sits at the Bottom-Left corner.
  */
-fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
-    PlayerColor.GREEN -> BoardQuadrantPosition(
+fun resolveLudoBoardOrientation(gameState: LudoGameState): com.example.game.BoardOrientation {
+    val anchorColor = if (gameState.isLocalMultiplayer) {
+        gameState.players.firstOrNull()?.color
+    } else {
+        gameState.players.firstOrNull { it.isHuman }?.color
+            ?: gameState.players.firstOrNull()?.color
+    } ?: PlayerColor.RED
+    return com.example.game.BoardOrientation.forBottomLeftColor(anchorColor)
+}
+
+/**
+ * Maps each Ludo color to its board Home Area corner for the given [orientation].
+ * Defaults to [com.example.game.BoardOrientation.RED_BOTTOM_LEFT].
+ */
+fun PlayerColor.boardQuadrant(
+    orientation: com.example.game.BoardOrientation = com.example.game.BoardOrientation.RED_BOTTOM_LEFT
+): BoardQuadrantPosition = when (this) {
+    orientation.topLeft -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Top-Left"
     )
-    PlayerColor.YELLOW -> BoardQuadrantPosition(
+    orientation.topRight -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.TOP,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Top-Right"
     )
-    PlayerColor.BLUE -> BoardQuadrantPosition(
+    orientation.bottomRight -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.BOTTOM,
         horizontalSide = BoardHorizontalSide.RIGHT,
         quadrantLabel = "Bottom-Right"
     )
-    PlayerColor.RED -> BoardQuadrantPosition(
+    else -> BoardQuadrantPosition(
         verticalSide = BoardVerticalSide.BOTTOM,
         horizontalSide = BoardHorizontalSide.LEFT,
         quadrantLabel = "Bottom-Left"
@@ -105,44 +118,34 @@ fun PlayerColor.boardQuadrant(): BoardQuadrantPosition = when (this) {
 }
 
 /**
- * Single source of truth for the four fixed Dice Display Area corner assignments,
- * matching the four Ludo board Home Areas directly:
- * - TOP-LEFT:     GREEN  (Computer 1)
- * - TOP-RIGHT:    YELLOW (Computer 2)
- * - BOTTOM-RIGHT: BLUE   (Computer 3)
- * - BOTTOM-LEFT:  RED    (You / Human)
+ * Single source of truth for the four Dice Display Area corner assignments,
+ * rotated dynamically so the selected human player (or Player 1 in Local Multiplayer)
+ * always appears at the Bottom-Left corner matching the rotated Ludo board:
+ * - Red selected:    BL=Red,    TL=Green,  TR=Yellow, BR=Blue
+ * - Blue selected:   BL=Blue,   TL=Red,    TR=Green,  BR=Yellow
+ * - Yellow selected: BL=Yellow, TL=Blue,   TR=Red,    BR=Green
+ * - Green selected:  BL=Green,  TL=Yellow, TR=Blue,   BR=Red
  *
- * These positions never change depending on the active player, turn order,
- * or human color choice.
+ * Positions remain locked throughout the match regardless of whose turn is active.
  */
 fun resolveLudoCornerColors(
     gameState: LudoGameState,
     isLocalMultiplayer: Boolean
 ): ResolvedBoardCorners {
     val present = gameState.players.map { it.color }.toSet()
-    if (gameState.players.size == 2) {
-        val first = gameState.players.firstOrNull()?.color
-        val second = gameState.players.getOrNull(1)?.color
-        return if (first == PlayerColor.RED || second == PlayerColor.RED) {
-            val other = if (first == PlayerColor.RED) second else first
-            ResolvedBoardCorners(
-                topRight = other,
-                bottomLeft = PlayerColor.RED
-            )
-        } else {
-            ResolvedBoardCorners(
-                topLeft = PlayerColor.GREEN.takeIf { it in present },
-                topRight = PlayerColor.YELLOW.takeIf { it in present },
-                bottomLeft = PlayerColor.RED.takeIf { it in present },
-                bottomRight = PlayerColor.BLUE.takeIf { it in present }
-            )
-        }
-    }
+    val anchorColor = if (isLocalMultiplayer) {
+        gameState.players.firstOrNull()?.color
+    } else {
+        gameState.players.firstOrNull { it.isHuman }?.color
+            ?: gameState.players.firstOrNull()?.color
+    } ?: PlayerColor.RED
+    val orientation = com.example.game.BoardOrientation.forBottomLeftColor(anchorColor)
+
     return ResolvedBoardCorners(
-        topLeft = PlayerColor.GREEN.takeIf { it in present },
-        topRight = PlayerColor.YELLOW.takeIf { it in present },
-        bottomLeft = PlayerColor.RED.takeIf { it in present },
-        bottomRight = PlayerColor.BLUE.takeIf { it in present }
+        topLeft = orientation.topLeft.takeIf { it in present },
+        topRight = orientation.topRight.takeIf { it in present },
+        bottomLeft = orientation.bottomLeft.takeIf { it in present },
+        bottomRight = orientation.bottomRight.takeIf { it in present }
     )
 }
 

@@ -57,27 +57,32 @@ data class ResolvedSnakesCorners(
 )
 
 /**
- * Anchors the real human player ("You") at Bottom-Left and matches the exact four
- * player corners used by Ludo:
+ * Anchors the real human player ("You") at Bottom-Left and positions the remaining
+ * opponents using the exact rotational orientation shared with Ludo:
  * - 2 players: Human Bottom-Left, Opponent Top-Right (diagonal duel).
- * - 3–4 players: Green (Computer 1) Top-Left, Yellow (Computer 2) Top-Right,
- *                Blue (Computer 3) Bottom-Right, Red ("You") Bottom-Left.
+ * - 3–4 players:
+ *   - Red human:    BL=Red,    TL=Green,  TR=Yellow, BR=Blue
+ *   - Blue human:   BL=Blue,   TL=Red,    TR=Green,  BR=Yellow
+ *   - Yellow human: BL=Yellow, TL=Blue,   TR=Red,    BR=Green
+ *   - Green human:  BL=Green,  TL=Yellow, TR=Blue,   BR=Red
  */
 fun resolveSnakesCornerPlayers(gameState: SnakesGameState): ResolvedSnakesCorners {
     val byColor = gameState.players.associateBy { it.color }
+    val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
     if (gameState.players.size == 2) {
-        val human = gameState.players.firstOrNull { it.isHuman } ?: gameState.players.firstOrNull()
         val opp = gameState.players.firstOrNull { it.color != human?.color }
         return ResolvedSnakesCorners(
             topRight = opp,
             bottomLeft = human
         )
     }
+    val anchorColor = human?.color ?: PlayerColor.RED
+    val orientation = com.example.game.BoardOrientation.forBottomLeftColor(anchorColor)
     return ResolvedSnakesCorners(
-        topLeft = byColor[PlayerColor.GREEN],
-        topRight = byColor[PlayerColor.YELLOW],
-        bottomLeft = byColor[PlayerColor.RED],
-        bottomRight = byColor[PlayerColor.BLUE]
+        topLeft = byColor[orientation.topLeft],
+        topRight = byColor[orientation.topRight],
+        bottomLeft = byColor[orientation.bottomLeft],
+        bottomRight = byColor[orientation.bottomRight]
     )
 }
 

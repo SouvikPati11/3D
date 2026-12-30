@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.example.game.BoardOrientation
 import com.example.game.LudoBoardGeometry
 import com.example.game.LudoGameState
 import com.example.game.PlayerColor
@@ -141,6 +142,7 @@ fun LudoBoardCanvas(
 
     val activeColors = gameState.activeColors
     val currentTurnColor = gameState.currentPlayer.color
+    val orientation = resolveLudoBoardOrientation(gameState)
 
     BoxWithConstraints(
         modifier = modifier
@@ -162,6 +164,7 @@ fun LudoBoardCanvas(
                         return@detectTapGestures
                     }
 
+                    val tapOrientation = resolveLudoBoardOrientation(state)
                     val boardSize = minOf(size.width.toFloat(), size.height.toFloat())
                     val framePad = boardSize * 0.032f
                     val innerSize = boardSize - framePad * 2f
@@ -179,7 +182,9 @@ fun LudoBoardCanvas(
                     val hitThreshold = cellSize * 1.15f
 
                     for (token in selectableTokens) {
-                        val pt = LudoBoardGeometry.getBoardPoint(token.color, token.id, token.progress)
+                        val pt = tapOrientation.rotateBoardPoint(
+                            LudoBoardGeometry.getBoardPoint(token.color, token.id, token.progress)
+                        )
                         val cx = originX + pt.x * cellSize
                         val cy = originY + pt.y * cellSize
                         val dist = hypot(tapOffset.x - cx, tapOffset.y - cy)
@@ -299,7 +304,8 @@ fun LudoBoardCanvas(
                         )
 
                         // 3. 52 Outer Track Tactile Ceramic Tiles
-                        LudoBoardGeometry.OUTER_TRACK.forEachIndexed { trackIdx, coord ->
+                        LudoBoardGeometry.OUTER_TRACK.forEachIndexed { trackIdx, rawCoord ->
+                            val coord = orientation.rotateGridCoord(rawCoord)
                             val cellTopLeft = Offset(origin.x + coord.col * cell, origin.y + coord.row * cell)
                             val startColor = when (trackIdx) {
                                 PlayerColor.RED.startTrackIndex -> PlayerColor.RED
@@ -326,6 +332,7 @@ fun LudoBoardCanvas(
                                 accentDark = if (isActiveStart) startColor.palette().dark else null,
                                 isStarSafe = isStarSafe,
                                 startColor = if (isActiveStart) startColor else null,
+                                orientation = orientation,
                                 themeColors = themeColors,
                                 starPath = reusableStarPath,
                                 chevronPath = reusableChevronPath
@@ -336,7 +343,8 @@ fun LudoBoardCanvas(
                         LudoBoardGeometry.HOME_STRETCH_COORDS.forEach { (color, coords) ->
                             val isActive = color in activeColors
                             val palette = color.palette()
-                            coords.forEachIndexed { idx, coord ->
+                            coords.forEachIndexed { idx, rawCoord ->
+                                val coord = orientation.rotateGridCoord(rawCoord)
                                 val fill = when {
                                     !isActive -> themeColors.inactiveBaseFill
                                     idx == coords.lastIndex -> palette.light
@@ -352,6 +360,7 @@ fun LudoBoardCanvas(
                                     isStarSafe = false,
                                     startColor = null,
                                     homeArrowColor = if (isActive) color else null,
+                                    orientation = orientation,
                                     themeColors = themeColors,
                                     starPath = reusableStarPath,
                                     chevronPath = reusableChevronPath
@@ -359,14 +368,14 @@ fun LudoBoardCanvas(
                             }
                         }
 
-                        // 5. Raised 3D Corner Home Bases (static geometry)
-                        drawHomeBase(origin, cell, PlayerColor.GREEN, 0, 0, activeColors, themeColors)
-                        drawHomeBase(origin, cell, PlayerColor.YELLOW, 9, 0, activeColors, themeColors)
-                        drawHomeBase(origin, cell, PlayerColor.BLUE, 9, 9, activeColors, themeColors)
-                        drawHomeBase(origin, cell, PlayerColor.RED, 0, 9, activeColors, themeColors)
+                        // 5. Raised 3D Corner Home Bases (rotated dynamically by orientation)
+                        drawHomeBase(origin, cell, orientation.topLeft, 0, 0, orientation, activeColors, themeColors)
+                        drawHomeBase(origin, cell, orientation.topRight, 9, 0, orientation, activeColors, themeColors)
+                        drawHomeBase(origin, cell, orientation.bottomRight, 9, 9, orientation, activeColors, themeColors)
+                        drawHomeBase(origin, cell, orientation.bottomLeft, 0, 9, orientation, activeColors, themeColors)
 
                         // 6. Faceted 3D Pyramid Central 3x3 Finishing Area
-                        drawCenterHomeArea(origin, cell, activeColors, themeColors, reusableTriPath, reusableStarPath)
+                        drawCenterHomeArea(origin, cell, orientation, activeColors, themeColors, reusableTriPath, reusableStarPath)
                     }
                 }
         )
@@ -384,12 +393,7 @@ fun LudoBoardCanvas(
 
             // Active turn pulsing theme accent halo on the active player's home base
             if (currentTurnColor in activeColors) {
-                val (startCol, startRow) = when (currentTurnColor) {
-                    PlayerColor.GREEN -> 0 to 0
-                    PlayerColor.YELLOW -> 9 to 0
-                    PlayerColor.BLUE -> 9 to 9
-                    PlayerColor.RED -> 0 to 9
-                }
+                val (startCol, startRow) = orientation.homeBaseOrigin(currentTurnColor)
                 val baseLeft = origin.x + startCol * cell
                 val baseTop = origin.y + startRow * cell
                 val baseSize = 6f * cell
@@ -434,7 +438,9 @@ fun LudoBoardCanvas(
         groupedBySpot.values.forEach { group ->
             val count = group.size
             group.forEachIndexed { index, token ->
-                val basePt = LudoBoardGeometry.getBoardPoint(token.color, token.id, token.progress)
+                val basePt = orientation.rotateBoardPoint(
+                    LudoBoardGeometry.getBoardPoint(token.color, token.id, token.progress)
+                )
                 val offsetDelta = computeClusterOffset(index, count, cell)
                 val center = Offset(
                     x = origin.x + basePt.x * cell + offsetDelta.x,
@@ -459,9 +465,10 @@ fun LudoBoardCanvas(
         }
 
         if (animatedToken != null) {
+            val rotatedAnimPt = orientation.rotateBoardPoint(animatedToken.point)
             val animCenter = Offset(
-                x = origin.x + animatedToken.point.x * cell,
-                y = origin.y + animatedToken.point.y * cell - animatedToken.hopElevation * cell * 0.54f
+                x = origin.x + rotatedAnimPt.x * cell,
+                y = origin.y + rotatedAnimPt.y * cell - animatedToken.hopElevation * cell * 0.54f
             )
             val tokenObj = allTokens.firstOrNull {
                 it.color == animatedToken.color && it.id == animatedToken.tokenId
@@ -494,9 +501,10 @@ fun LudoBoardCanvas(
         // 8. Base Deploy Golden Ring Effect
         if (baseDeployEffect != null) {
             val progress = deployAnim.value
+            val pt = orientation.rotateBoardPoint(baseDeployEffect.point)
             val center = Offset(
-                x = origin.x + baseDeployEffect.point.x * cell,
-                y = origin.y + baseDeployEffect.point.y * cell
+                x = origin.x + pt.x * cell,
+                y = origin.y + pt.y * cell
             )
             val palette = baseDeployEffect.color.palette()
             val alpha = (1f - progress).coerceIn(0f, 1f)
@@ -516,9 +524,10 @@ fun LudoBoardCanvas(
         // 9. Capture Shockwave Burst Effect
         if (captureBurst != null) {
             val progress = captureAnim.value
+            val pt = orientation.rotateBoardPoint(captureBurst.point)
             val burstCenter = Offset(
-                x = origin.x + captureBurst.point.x * cell,
-                y = origin.y + captureBurst.point.y * cell
+                x = origin.x + pt.x * cell,
+                y = origin.y + pt.y * cell
             )
             val alpha = (1f - progress * 0.7f).coerceIn(0f, 1f)
             drawCircle(
@@ -549,9 +558,10 @@ fun LudoBoardCanvas(
         // 10. Safe Cell / Home-Stretch Shield Shimmer Effect
         if (safeLandingEffect != null) {
             val progress = safeAnim.value
+            val pt = orientation.rotateBoardPoint(safeLandingEffect.point)
             val safeCenter = Offset(
-                x = origin.x + safeLandingEffect.point.x * cell,
-                y = origin.y + safeLandingEffect.point.y * cell
+                x = origin.x + pt.x * cell,
+                y = origin.y + pt.y * cell
             )
             val alpha = (1f - progress).coerceIn(0f, 1f)
             val ringColor = if (safeLandingEffect.isHomeStretch) {
@@ -575,9 +585,10 @@ fun LudoBoardCanvas(
         // 11. Token Finished Home Crown Celebration Burst
         if (homeFinishEffect != null) {
             val progress = homeAnim.value
+            val pt = orientation.rotateBoardPoint(homeFinishEffect.point)
             val finishCenter = Offset(
-                x = origin.x + homeFinishEffect.point.x * cell,
-                y = origin.y + homeFinishEffect.point.y * cell
+                x = origin.x + pt.x * cell,
+                y = origin.y + pt.y * cell
             )
             val alpha = (1f - progress * 0.8f).coerceIn(0f, 1f)
             val palette = homeFinishEffect.color.palette()
@@ -634,23 +645,34 @@ fun LudoBoardCanvas(
 
             val homeLabelSpecs: List<HomeAreaLabelSpec> = if (gameState.isLocalMultiplayer) {
                 gameState.players.mapIndexed { idx, player ->
-                    when (player.color) {
-                        PlayerColor.GREEN -> HomeAreaLabelSpec(player.color, 0, 0, placeAtBottom = false, labelText = "Player ${idx + 1}")
-                        PlayerColor.YELLOW -> HomeAreaLabelSpec(player.color, 9, 0, placeAtBottom = false, labelText = "Player ${idx + 1}")
-                        PlayerColor.BLUE -> HomeAreaLabelSpec(player.color, 9, 9, placeAtBottom = true, labelText = "Player ${idx + 1}")
-                        PlayerColor.RED -> HomeAreaLabelSpec(player.color, 0, 9, placeAtBottom = true, labelText = "Player ${idx + 1}")
-                    }
+                    val (startCol, startRow) = orientation.homeBaseOrigin(player.color)
+                    val isTop = orientation.isTopHomeBase(player.color)
+                    HomeAreaLabelSpec(
+                        color = player.color,
+                        startCol = startCol,
+                        startRow = startRow,
+                        placeAtBottom = !isTop,
+                        labelText = "Player ${idx + 1}"
+                    )
                 }
             } else {
                 listOfNotNull(
-                    HomeAreaLabelSpec(PlayerColor.GREEN, 0, 0, placeAtBottom = false, labelText = "Computer 1")
-                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
-                    HomeAreaLabelSpec(PlayerColor.YELLOW, 9, 0, placeAtBottom = false, labelText = "Computer 2")
-                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
-                    HomeAreaLabelSpec(PlayerColor.BLUE, 9, 9, placeAtBottom = true, labelText = "Computer 3")
-                        .takeIf { spec -> gameState.players.any { it.color == spec.color && !it.isHuman } },
-                    HomeAreaLabelSpec(PlayerColor.RED, 0, 9, placeAtBottom = true, labelText = "You")
-                        .takeIf { spec -> gameState.players.any { it.color == spec.color && it.isHuman } }
+                    orientation.topLeft.takeIf { c -> gameState.players.any { it.color == c && !it.isHuman } }?.let { c ->
+                        val (col, row) = orientation.homeBaseOrigin(c)
+                        HomeAreaLabelSpec(c, col, row, placeAtBottom = false, labelText = "Computer 1")
+                    },
+                    orientation.topRight.takeIf { c -> gameState.players.any { it.color == c && !it.isHuman } }?.let { c ->
+                        val (col, row) = orientation.homeBaseOrigin(c)
+                        HomeAreaLabelSpec(c, col, row, placeAtBottom = false, labelText = "Computer 2")
+                    },
+                    orientation.bottomRight.takeIf { c -> gameState.players.any { it.color == c && !it.isHuman } }?.let { c ->
+                        val (col, row) = orientation.homeBaseOrigin(c)
+                        HomeAreaLabelSpec(c, col, row, placeAtBottom = true, labelText = "Computer 3")
+                    },
+                    orientation.bottomLeft.takeIf { c -> gameState.players.any { it.color == c && it.isHuman } }?.let { c ->
+                        val (col, row) = orientation.homeBaseOrigin(c)
+                        HomeAreaLabelSpec(c, col, row, placeAtBottom = true, labelText = "You")
+                    }
                 )
             }
 
@@ -716,6 +738,7 @@ private fun DrawScope.drawTrackCell(
     isStarSafe: Boolean,
     startColor: PlayerColor?,
     homeArrowColor: PlayerColor? = null,
+    orientation: BoardOrientation,
     themeColors: LudoExtendedColors,
     starPath: Path,
     chevronPath: Path
@@ -797,8 +820,8 @@ private fun DrawScope.drawTrackCell(
             radius = cellSize * 0.36f,
             center = center
         )
-        // Directional start chevron pointing along clockwise path
-        val angleDeg = when (startColor) {
+        // Directional start chevron pointing along rotated clockwise path
+        val baseAngleDeg = when (startColor) {
             PlayerColor.RED -> 270f
             PlayerColor.GREEN -> 0f
             PlayerColor.YELLOW -> 90f
@@ -807,12 +830,12 @@ private fun DrawScope.drawTrackCell(
         drawDirectionalChevron(
             center = center,
             radius = cellSize * 0.24f,
-            angleDeg = angleDeg,
+            angleDeg = orientation.rotateAngleDeg(baseAngleDeg),
             color = Color.White.copy(alpha = 0.96f),
             reusablePath = chevronPath
         )
     } else if (homeArrowColor != null) {
-        val angleDeg = when (homeArrowColor) {
+        val baseAngleDeg = when (homeArrowColor) {
             PlayerColor.RED -> 270f
             PlayerColor.GREEN -> 0f
             PlayerColor.YELLOW -> 90f
@@ -821,7 +844,7 @@ private fun DrawScope.drawTrackCell(
         drawDirectionalChevron(
             center = center,
             radius = cellSize * 0.16f,
-            angleDeg = angleDeg,
+            angleDeg = orientation.rotateAngleDeg(baseAngleDeg),
             color = Color.White.copy(alpha = 0.48f),
             reusablePath = chevronPath
         )
@@ -860,6 +883,7 @@ private fun DrawScope.drawHomeBase(
     color: PlayerColor,
     startCol: Int,
     startRow: Int,
+    orientation: BoardOrientation,
     activeColors: Set<PlayerColor>,
     themeColors: LudoExtendedColors
 ) {
@@ -935,7 +959,8 @@ private fun DrawScope.drawHomeBase(
 
     // 4 sculpted 3D concave token sockets
     val slots = LudoBoardGeometry.HOME_BASE_SLOTS.getValue(color)
-    slots.forEach { slot ->
+    slots.forEach { rawSlot ->
+        val slot = orientation.rotateBoardPoint(rawSlot)
         val slotCenter = Offset(origin.x + slot.x * cell, origin.y + slot.y * cell)
         val socketRadius = cell * 0.62f
         // Outer recessed well shadow
@@ -975,6 +1000,7 @@ private fun DrawScope.drawHomeBase(
 private fun DrawScope.drawCenterHomeArea(
     origin: Offset,
     cell: Float,
+    orientation: BoardOrientation,
     activeColors: Set<PlayerColor>,
     themeColors: LudoExtendedColors,
     triPath: Path,
@@ -1012,11 +1038,11 @@ private fun DrawScope.drawCenterHomeArea(
         drawPath(path = triPath, color = c2)
     }
 
-    // 3D faceted pyramid triangles
-    drawFacetTriangle(PlayerColor.GREEN, Offset(left, top), Offset(left, bottom))
-    drawFacetTriangle(PlayerColor.YELLOW, Offset(left, top), Offset(right, top))
-    drawFacetTriangle(PlayerColor.BLUE, Offset(right, top), Offset(right, bottom))
-    drawFacetTriangle(PlayerColor.RED, Offset(left, bottom), Offset(right, bottom))
+    // 3D faceted pyramid triangles rotated to match each player's home stretch arm
+    drawFacetTriangle(orientation.topLeft, Offset(left, top), Offset(left, bottom))
+    drawFacetTriangle(orientation.topRight, Offset(left, top), Offset(right, top))
+    drawFacetTriangle(orientation.bottomRight, Offset(right, top), Offset(right, bottom))
+    drawFacetTriangle(orientation.bottomLeft, Offset(left, bottom), Offset(right, bottom))
 
     // Crisp beveled diagonal cross ribs
     drawLine(Color.White.copy(alpha = 0.90f), Offset(left, top), Offset(right, bottom), strokeWidth = cell * 0.07f)

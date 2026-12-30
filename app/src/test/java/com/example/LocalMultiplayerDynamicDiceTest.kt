@@ -70,14 +70,21 @@ class LocalMultiplayerDynamicDiceTest {
     }
 
     @Test
-    fun `computer ludo always keeps fixed corners GREEN TL, YELLOW TR, BLUE BR, RED BL for all chosen colors`() {
+    fun `computer ludo dynamically rotates corners so chosen human color is always Bottom-Left`() {
+        val expected = mapOf(
+            PlayerColor.RED to listOf(PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE),
+            PlayerColor.BLUE to listOf(PlayerColor.BLUE, PlayerColor.RED, PlayerColor.GREEN, PlayerColor.YELLOW),
+            PlayerColor.YELLOW to listOf(PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED, PlayerColor.GREEN),
+            PlayerColor.GREEN to listOf(PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED)
+        )
         PlayerColor.entries.forEach { chosenColor ->
+            val (bl, tl, tr, br) = expected.getValue(chosenColor)
             val game = LudoRulesEngine.createNewGame(4, chosenColor, AiDifficulty.MEDIUM)
             val corners = resolveLudoCornerColors(game, isLocalMultiplayer = false)
-            assertEquals("BL must stay RED for humanColor=$chosenColor", PlayerColor.RED, corners.bottomLeft)
-            assertEquals("TL must stay GREEN for humanColor=$chosenColor", PlayerColor.GREEN, corners.topLeft)
-            assertEquals("TR must stay YELLOW for humanColor=$chosenColor", PlayerColor.YELLOW, corners.topRight)
-            assertEquals("BR must stay BLUE for humanColor=$chosenColor", PlayerColor.BLUE, corners.bottomRight)
+            assertEquals("BL must be $bl for humanColor=$chosenColor", bl, corners.bottomLeft)
+            assertEquals("TL must be $tl for humanColor=$chosenColor", tl, corners.topLeft)
+            assertEquals("TR must be $tr for humanColor=$chosenColor", tr, corners.topRight)
+            assertEquals("BR must be $br for humanColor=$chosenColor", br, corners.bottomRight)
         }
     }
 
