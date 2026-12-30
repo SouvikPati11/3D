@@ -659,15 +659,15 @@ class FixesVerificationTest {
         assertEquals("BP_Interstitial_Android", AdConstants.INTERSTITIAL_PLACEMENT_ID)
         assertEquals("BP_Rewarded_Android", AdConstants.REWARDED_PLACEMENT_ID)
 
-        assertEquals(2, BuildConfig.VERSION_CODE)
-        assertEquals("1.0.1", BuildConfig.VERSION_NAME)
+        assertEquals(3, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.2", BuildConfig.VERSION_NAME)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pkgInfo = context.packageManager.getPackageInfo(
             context.packageName,
             PackageManager.PackageInfoFlags.of(0)
         )
-        assertEquals(2L, pkgInfo.longVersionCode)
-        assertEquals("1.0.1", pkgInfo.versionName)
+        assertEquals(3L, pkgInfo.longVersionCode)
+        assertEquals("1.0.2", pkgInfo.versionName)
     }
 }
