@@ -27,6 +27,7 @@ import com.example.ui.screens.GameScreen
 import com.example.ui.screens.GameSetupScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LocalLudoSetupScreen
+import com.example.ui.preview.PreviewMainScaffold
 import com.example.ui.screens.SnakesGameScreen
 import com.example.ui.screens.SnakesSetupScreen
 import com.example.ui.screens.SplashScreen
@@ -38,6 +39,9 @@ enum class ResultGameMode {
     LUDO_LOCAL,
     SNAKES_AND_LADDERS
 }
+
+// Toggle to false to instantly revert to the original HomeScreen without deleting any code.
+internal const val ENABLE_UI_REDESIGN_PREVIEW = true
 
 object LudoRoutes {
     const val SPLASH = "splash"
@@ -114,52 +118,98 @@ fun LudoNavGraph(
                 )
             }
 
-            HomeScreen(
-                settings = settings,
-                savedGame = savedGame,
-                savedSnakesGame = savedSnakesGame,
-                onPlayGameClick = {
-                    navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
-                },
-                onLocalMultiplayerClick = {
-                    navController.navigate(LudoRoutes.LOCAL_LUDO_SETUP) { launchSingleTop = true }
-                },
-                onSnakesAndLaddersClick = {
-                    navController.navigate(LudoRoutes.SNAKES_SETUP) { launchSingleTop = true }
-                },
-                onSelectPlayersClick = {
-                    navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
-                },
-                onResumeMatchClick = {
-                    if (viewModel.resumeSavedGame()) {
-                        navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
-                    }
-                },
-                onResumeSnakesClick = {
-                    if (snakesViewModel.resumeSavedMatch()) {
-                        navController.navigate(LudoRoutes.SNAKES_GAME) { launchSingleTop = true }
-                    }
-                },
-                onToggleSound = { viewModel.toggleSound() },
-                onToggleMusic = { viewModel.toggleMusic() },
-                onToggleVibration = { viewModel.toggleVibration() },
-                onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
-                onThemeModeChange = { viewModel.updateThemeMode(it) },
-                onPrivacyModeChange = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = it) },
-                onWatchRewardedAd = {
-                    viewModel.watchRewardedAd(
-                        activity = activity,
-                        contextTag = "home_rewards_shop",
-                        onStatusMessage = {}
-                    )
-                },
-                onSelectOrUnlockCosmetic = { id, cost ->
-                    viewModel.unlockOrSelectBoardTheme(id, cost)
-                },
-                rewardStatusMessage = adsUiState.statusNotice,
-                isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
-                onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
-            )
+            if (ENABLE_UI_REDESIGN_PREVIEW) {
+                PreviewMainScaffold(
+                    settings = settings,
+                    savedGame = savedGame,
+                    savedSnakesGame = savedSnakesGame,
+                    onPlayGameClick = {
+                        navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
+                    },
+                    onLocalMultiplayerClick = {
+                        navController.navigate(LudoRoutes.LOCAL_LUDO_SETUP) { launchSingleTop = true }
+                    },
+                    onSnakesAndLaddersClick = {
+                        navController.navigate(LudoRoutes.SNAKES_SETUP) { launchSingleTop = true }
+                    },
+                    onResumeMatchClick = {
+                        if (viewModel.resumeSavedGame()) {
+                            navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
+                        }
+                    },
+                    onResumeSnakesClick = {
+                        if (snakesViewModel.resumeSavedMatch()) {
+                            navController.navigate(LudoRoutes.SNAKES_GAME) { launchSingleTop = true }
+                        }
+                    },
+                    onToggleSound = { viewModel.toggleSound() },
+                    onToggleMusic = { viewModel.toggleMusic() },
+                    onToggleVibration = { viewModel.toggleVibration() },
+                    onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
+                    onThemeModeChange = { viewModel.updateThemeMode(it) },
+                    onPrivacyModeChange = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = it) },
+                    onWatchRewardedAd = {
+                        viewModel.watchRewardedAd(
+                            activity = activity,
+                            contextTag = "home_rewards_shop",
+                            onStatusMessage = {}
+                        )
+                    },
+                    onSelectOrUnlockCosmetic = { id, cost ->
+                        viewModel.unlockOrSelectBoardTheme(id, cost)
+                    },
+                    rewardStatusMessage = adsUiState.statusNotice,
+                    isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
+                    onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
+                )
+            } else {
+                HomeScreen(
+                    settings = settings,
+                    savedGame = savedGame,
+                    savedSnakesGame = savedSnakesGame,
+                    onPlayGameClick = {
+                        navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
+                    },
+                    onLocalMultiplayerClick = {
+                        navController.navigate(LudoRoutes.LOCAL_LUDO_SETUP) { launchSingleTop = true }
+                    },
+                    onSnakesAndLaddersClick = {
+                        navController.navigate(LudoRoutes.SNAKES_SETUP) { launchSingleTop = true }
+                    },
+                    onSelectPlayersClick = {
+                        navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
+                    },
+                    onResumeMatchClick = {
+                        if (viewModel.resumeSavedGame()) {
+                            navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
+                        }
+                    },
+                    onResumeSnakesClick = {
+                        if (snakesViewModel.resumeSavedMatch()) {
+                            navController.navigate(LudoRoutes.SNAKES_GAME) { launchSingleTop = true }
+                        }
+                    },
+                    onToggleSound = { viewModel.toggleSound() },
+                    onToggleMusic = { viewModel.toggleMusic() },
+                    onToggleVibration = { viewModel.toggleVibration() },
+                    onQuickDifficultyChange = { viewModel.updateDefaultDifficulty(it) },
+                    onThemeModeChange = { viewModel.updateThemeMode(it) },
+                    onPrivacyModeChange = { viewModel.saveAgeGatePrivacyChoice(isOverAgeLimit = it) },
+                    onWatchRewardedAd = {
+                        viewModel.watchRewardedAd(
+                            activity = activity,
+                            contextTag = "home_rewards_shop",
+                            onStatusMessage = {}
+                        )
+                    },
+                    onSelectOrUnlockCosmetic = { id, cost ->
+                        viewModel.unlockOrSelectBoardTheme(id, cost)
+                    },
+                    rewardStatusMessage = adsUiState.statusNotice,
+                    isRewardedAdBusy = adsUiState.isShowingFullscreenAd || adsUiState.isRewardedLoading,
+                    onButtonTapSound = { viewModel.soundPlayer.playButtonClick() }
+                )
+            }
         }
 
         composable(LudoRoutes.SETUP) {
