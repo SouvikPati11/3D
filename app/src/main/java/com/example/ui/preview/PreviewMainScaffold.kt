@@ -56,11 +56,13 @@ import com.example.game.AiDifficulty
 import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoGameState
+import com.example.game.PlayerColor
 import com.example.game.SnakesGameState
 import com.example.ui.screens.HomeModal
 import com.example.ui.screens.HomeModalsHost
 import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoTheme
+import com.example.viewmodel.SetupConfig
 
 enum class PreviewDestination(
     val label: String,
@@ -87,9 +89,15 @@ fun PreviewMainScaffold(
     settings: GameSettings,
     savedGame: LudoGameState?,
     savedSnakesGame: SnakesGameState?,
-    onPlayGameClick: () -> Unit,
-    onLocalMultiplayerClick: () -> Unit,
-    onSnakesAndLaddersClick: () -> Unit,
+    setupConfig: SetupConfig = SetupConfig(),
+    onSetupPlayerCountChange: (Int) -> Unit = {},
+    onSetupHumanColorChange: (PlayerColor) -> Unit = {},
+    onStartComputerGame: () -> Unit = {},
+    onStartLocalMultiplayerGame: (List<Pair<PlayerColor, String>>) -> Unit = {},
+    onStartSnakesGame: (List<Pair<PlayerColor, String>>) -> Unit = {},
+    onPlayGameClick: () -> Unit = {},
+    onLocalMultiplayerClick: () -> Unit = {},
+    onSnakesAndLaddersClick: () -> Unit = {},
     onResumeMatchClick: () -> Unit,
     onResumeSnakesClick: () -> Unit,
     onToggleSound: () -> Unit,
@@ -109,8 +117,11 @@ fun PreviewMainScaffold(
     var currentDestination by rememberSaveable { mutableStateOf(PreviewDestination.HOME) }
     var previousTab by rememberSaveable { mutableStateOf(PreviewDestination.HOME) }
     var activeModal by rememberSaveable { mutableStateOf(HomeModal.NONE) }
+    var activeSetupPopup by rememberSaveable { mutableStateOf(PreviewSetupPopupType.NONE) }
+    var openShopToVip by rememberSaveable { mutableStateOf(false) }
 
-    fun navigateToTab(tab: PreviewDestination) {
+    fun navigateToTab(tab: PreviewDestination, toVip: Boolean = false) {
+        openShopToVip = (tab == PreviewDestination.SHOP && toVip)
         if (currentDestination != tab) {
             previousTab = tab
             currentDestination = tab
@@ -141,136 +152,186 @@ fun PreviewMainScaffold(
         onThemeModeChange(next)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        themeColors.backgroundTop,
-                        themeColors.backgroundMiddle,
-                        themeColors.backgroundBottom
-                    )
-                )
-            )
-            .statusBarsPadding()
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 580.dp)
-                .align(Alignment.TopCenter)
-        ) {
-            val isBottomNavVisible = currentDestination in BOTTOM_NAV_TABS
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(
-                        if (isBottomNavVisible) {
-                            Modifier.consumeWindowInsets(WindowInsets.navigationBars)
-                        } else {
-                            Modifier.navigationBarsPadding()
-                        }
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            themeColors.backgroundTop,
+                            themeColors.backgroundMiddle,
+                            themeColors.backgroundBottom
+                        )
                     )
+                )
+                .statusBarsPadding()
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 580.dp)
+                    .align(Alignment.TopCenter)
             ) {
-                Crossfade(
-                    targetState = currentDestination,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "preview_screen_transition"
-                ) { dest ->
-                    when (dest) {
-                        PreviewDestination.HOME -> RedesignHomeScreen(
-                            settings = settings,
-                            savedGame = savedGame,
-                            savedSnakesGame = savedSnakesGame,
-                            onPlayGameClick = onPlayGameClick,
-                            onLocalMultiplayerClick = onLocalMultiplayerClick,
-                            onSnakesAndLaddersClick = onSnakesAndLaddersClick,
-                            onResumeMatchClick = onResumeMatchClick,
-                            onResumeSnakesClick = onResumeSnakesClick,
-                            onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
-                            onOpenRewards = { navigateToTab(PreviewDestination.REWARDS) },
-                            onOpenProfile = { navigateToTab(PreviewDestination.PROFILE) },
-                            onOpenSettings = { openSubScreen(PreviewDestination.SETTINGS) },
-                            onOpenGameModes = { openSubScreen(PreviewDestination.GAME_MODES) },
-                            onCycleThemeMode = cycleTheme,
-                            onButtonTapSound = onButtonTapSound,
-                            showBannerAd = showBannerAd
-                        )
+                val isBottomNavVisible = currentDestination in BOTTOM_NAV_TABS
 
-                        PreviewDestination.SHOP -> ShopScreen(
-                            settings = settings,
-                            rewardStatusMessage = rewardStatusMessage,
-                            isRewardedAdBusy = isRewardedAdBusy,
-                            onBackClick = { navigateToTab(PreviewDestination.HOME) },
-                            onWatchRewardedAd = onWatchRewardedAd,
-                            onSelectOrUnlockCosmetic = onSelectOrUnlockCosmetic,
-                            onButtonTapSound = onButtonTapSound
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(
+                            if (isBottomNavVisible) {
+                                Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                            } else {
+                                Modifier.navigationBarsPadding()
+                            }
                         )
+                ) {
+                    Crossfade(
+                        targetState = currentDestination,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "preview_screen_transition"
+                    ) { dest ->
+                        when (dest) {
+                            PreviewDestination.HOME -> RedesignHomeScreen(
+                                settings = settings,
+                                savedGame = savedGame,
+                                savedSnakesGame = savedSnakesGame,
+                                onPlayGameClick = {
+                                    onPlayGameClick()
+                                    activeSetupPopup = PreviewSetupPopupType.PLAY_COMPUTER
+                                },
+                                onLocalMultiplayerClick = {
+                                    onLocalMultiplayerClick()
+                                    activeSetupPopup = PreviewSetupPopupType.LOCAL_MULTIPLAYER
+                                },
+                                onSnakesAndLaddersClick = {
+                                    onSnakesAndLaddersClick()
+                                    activeSetupPopup = PreviewSetupPopupType.SNAKES_AND_LADDERS
+                                },
+                                onResumeMatchClick = onResumeMatchClick,
+                                onResumeSnakesClick = onResumeSnakesClick,
+                                onOpenShop = { navigateToTab(PreviewDestination.SHOP, toVip = false) },
+                                onOpenRewards = { navigateToTab(PreviewDestination.REWARDS) },
+                                onOpenPremium = { navigateToTab(PreviewDestination.SHOP, toVip = true) },
+                                onOpenProfile = { navigateToTab(PreviewDestination.PROFILE) },
+                                onOpenSettings = { openSubScreen(PreviewDestination.SETTINGS) },
+                                onOpenGameModes = { openSubScreen(PreviewDestination.GAME_MODES) },
+                                onCycleThemeMode = cycleTheme,
+                                onButtonTapSound = onButtonTapSound,
+                                showBannerAd = showBannerAd
+                            )
 
-                        PreviewDestination.REWARDS -> RewardsScreen(
-                            settings = settings,
-                            rewardStatusMessage = rewardStatusMessage,
-                            isRewardedAdBusy = isRewardedAdBusy,
-                            onBackClick = { navigateToTab(PreviewDestination.HOME) },
-                            onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
-                            onWatchRewardedAd = onWatchRewardedAd,
-                            onPlayComputer = onPlayGameClick,
-                            onPlaySnakes = onSnakesAndLaddersClick,
-                            onButtonTapSound = onButtonTapSound
-                        )
+                            PreviewDestination.SHOP -> ShopScreen(
+                                settings = settings,
+                                rewardStatusMessage = rewardStatusMessage,
+                                isRewardedAdBusy = isRewardedAdBusy,
+                                onBackClick = { navigateToTab(PreviewDestination.HOME) },
+                                onWatchRewardedAd = onWatchRewardedAd,
+                                onSelectOrUnlockCosmetic = onSelectOrUnlockCosmetic,
+                                onButtonTapSound = onButtonTapSound,
+                                openVipTab = openShopToVip
+                            )
 
-                        PreviewDestination.PROFILE -> ProfileScreen(
-                            settings = settings,
-                            onBackClick = { navigateToTab(PreviewDestination.HOME) },
-                            onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
-                            onOpenSettings = { openSubScreen(PreviewDestination.SETTINGS) },
-                            onOpenHelp = { activeModal = HomeModal.HOW_TO_PLAY },
-                            onOpenAbout = { activeModal = HomeModal.ABOUT },
-                            onButtonTapSound = onButtonTapSound
-                        )
+                            PreviewDestination.REWARDS -> RewardsScreen(
+                                settings = settings,
+                                rewardStatusMessage = rewardStatusMessage,
+                                isRewardedAdBusy = isRewardedAdBusy,
+                                onBackClick = { navigateToTab(PreviewDestination.HOME) },
+                                onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
+                                onWatchRewardedAd = onWatchRewardedAd,
+                                onPlayComputer = {
+                                    onPlayGameClick()
+                                    activeSetupPopup = PreviewSetupPopupType.PLAY_COMPUTER
+                                },
+                                onPlaySnakes = {
+                                    onSnakesAndLaddersClick()
+                                    activeSetupPopup = PreviewSetupPopupType.SNAKES_AND_LADDERS
+                                },
+                                onButtonTapSound = onButtonTapSound
+                            )
 
-                        PreviewDestination.SETTINGS -> SettingsScreen(
-                            settings = settings,
-                            onBackClick = { currentDestination = previousTab },
-                            onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
-                            onToggleSound = onToggleSound,
-                            onToggleMusic = onToggleMusic,
-                            onToggleVibration = onToggleVibration,
-                            onQuickDifficultyChange = onQuickDifficultyChange,
-                            onThemeModeChange = onThemeModeChange,
-                            onPrivacyModeChange = onPrivacyModeChange,
-                            onOpenHelp = { activeModal = HomeModal.HOW_TO_PLAY },
-                            onOpenAbout = { activeModal = HomeModal.ABOUT },
-                            onButtonTapSound = onButtonTapSound
-                        )
+                            PreviewDestination.PROFILE -> ProfileScreen(
+                                settings = settings,
+                                onBackClick = { navigateToTab(PreviewDestination.HOME) },
+                                onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
+                                onOpenSettings = { openSubScreen(PreviewDestination.SETTINGS) },
+                                onOpenHelp = { activeModal = HomeModal.HOW_TO_PLAY },
+                                onOpenAbout = { activeModal = HomeModal.ABOUT },
+                                onButtonTapSound = onButtonTapSound
+                            )
 
-                        PreviewDestination.GAME_MODES -> GameModesScreen(
-                            settings = settings,
-                            onBackClick = { currentDestination = previousTab },
-                            onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
-                            onPlayComputer = onPlayGameClick,
-                            onLocalMultiplayer = onLocalMultiplayerClick,
-                            onSnakesAndLadders = onSnakesAndLaddersClick,
-                            onButtonTapSound = onButtonTapSound
-                        )
+                            PreviewDestination.SETTINGS -> SettingsScreen(
+                                settings = settings,
+                                onBackClick = { currentDestination = previousTab },
+                                onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
+                                onToggleSound = onToggleSound,
+                                onToggleMusic = onToggleMusic,
+                                onToggleVibration = onToggleVibration,
+                                onQuickDifficultyChange = onQuickDifficultyChange,
+                                onThemeModeChange = onThemeModeChange,
+                                onPrivacyModeChange = onPrivacyModeChange,
+                                onOpenHelp = { activeModal = HomeModal.HOW_TO_PLAY },
+                                onOpenAbout = { activeModal = HomeModal.ABOUT },
+                                onButtonTapSound = onButtonTapSound
+                            )
+
+                            PreviewDestination.GAME_MODES -> GameModesScreen(
+                                settings = settings,
+                                onBackClick = { currentDestination = previousTab },
+                                onOpenShop = { navigateToTab(PreviewDestination.SHOP) },
+                                onPlayComputer = {
+                                    onPlayGameClick()
+                                    activeSetupPopup = PreviewSetupPopupType.PLAY_COMPUTER
+                                },
+                                onLocalMultiplayer = {
+                                    onLocalMultiplayerClick()
+                                    activeSetupPopup = PreviewSetupPopupType.LOCAL_MULTIPLAYER
+                                },
+                                onSnakesAndLadders = {
+                                    onSnakesAndLaddersClick()
+                                    activeSetupPopup = PreviewSetupPopupType.SNAKES_AND_LADDERS
+                                },
+                                onButtonTapSound = onButtonTapSound
+                            )
+                        }
                     }
                 }
-            }
 
-            if (isBottomNavVisible) {
-                PreviewBottomNavBar(
-                    selectedDestination = currentDestination,
-                    onSelectTab = { tab ->
-                        onButtonTapSound()
-                        navigateToTab(tab)
-                    }
-                )
+                if (isBottomNavVisible) {
+                    PreviewBottomNavBar(
+                        selectedDestination = currentDestination,
+                        onSelectTab = { tab ->
+                            onButtonTapSound()
+                            navigateToTab(tab)
+                        }
+                    )
+                }
             }
         }
+
+        // Centered animated Setup Popups for Play Computer (no AI difficulty), Local Multiplayer & Snakes
+        PreviewSetupPopupHost(
+            popupType = activeSetupPopup,
+            setupConfig = setupConfig,
+            onPlayerCountChange = onSetupPlayerCountChange,
+            onHumanColorChange = onSetupHumanColorChange,
+            onStartComputerGame = {
+                activeSetupPopup = PreviewSetupPopupType.NONE
+                onStartComputerGame()
+            },
+            onStartLocalMultiplayerGame = { specs ->
+                activeSetupPopup = PreviewSetupPopupType.NONE
+                onStartLocalMultiplayerGame(specs)
+            },
+            onStartSnakesGame = { specs ->
+                activeSetupPopup = PreviewSetupPopupType.NONE
+                onStartSnakesGame(specs)
+            },
+            onDismiss = { activeSetupPopup = PreviewSetupPopupType.NONE },
+            onButtonTapSound = onButtonTapSound
+        )
     }
 
     // Reuse existing How-to-Play and About dialogs without duplicating logic

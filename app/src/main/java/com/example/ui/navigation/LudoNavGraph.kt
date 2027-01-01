@@ -123,14 +123,20 @@ fun LudoNavGraph(
                     settings = settings,
                     savedGame = savedGame,
                     savedSnakesGame = savedSnakesGame,
-                    onPlayGameClick = {
-                        navController.navigate(LudoRoutes.SETUP) { launchSingleTop = true }
+                    setupConfig = setupConfig,
+                    onSetupPlayerCountChange = { viewModel.updateSetupPlayerCount(it) },
+                    onSetupHumanColorChange = { viewModel.updateSetupHumanColor(it) },
+                    onStartComputerGame = {
+                        viewModel.startNewGame()
+                        navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
                     },
-                    onLocalMultiplayerClick = {
-                        navController.navigate(LudoRoutes.LOCAL_LUDO_SETUP) { launchSingleTop = true }
+                    onStartLocalMultiplayerGame = { specs ->
+                        viewModel.startLocalMultiplayerGame(specs)
+                        navController.navigate(LudoRoutes.GAME) { launchSingleTop = true }
                     },
-                    onSnakesAndLaddersClick = {
-                        navController.navigate(LudoRoutes.SNAKES_SETUP) { launchSingleTop = true }
+                    onStartSnakesGame = { specs ->
+                        snakesViewModel.startNewMatch(specs)
+                        navController.navigate(LudoRoutes.SNAKES_GAME) { launchSingleTop = true }
                     },
                     onResumeMatchClick = {
                         if (viewModel.resumeSavedGame()) {

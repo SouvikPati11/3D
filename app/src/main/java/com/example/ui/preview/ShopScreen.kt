@@ -124,9 +124,12 @@ fun ShopScreen(
     onWatchRewardedAd: () -> Unit,
     onSelectOrUnlockCosmetic: (String, Int) -> Unit,
     onButtonTapSound: () -> Unit,
+    openVipTab: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    var selectedCategory by remember { mutableStateOf(ShopCategory.COINS) }
+    var selectedCategory by remember(openVipTab) {
+        mutableStateOf(if (openVipTab) ShopCategory.VIP else ShopCategory.COINS)
+    }
     var previewDialogMessage by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scrollState = rememberScrollState()
     androidx.compose.runtime.LaunchedEffect(selectedCategory) {

@@ -1,19 +1,23 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.height
 import com.example.game.AiDifficulty
 import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoRulesEngine
 import com.example.game.PlayerColor
 import com.example.game.SnakesAndLaddersEngine
+import com.example.ui.preview.GameModesScreen
 import com.example.ui.preview.PreviewMainScaffold
 import com.example.ui.theme.LudoMaster3DTheme
+import com.example.viewmodel.SetupConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,9 +44,6 @@ class PreviewUiRedesignTest {
                     settings = GameSettings(coinsBalance = 250),
                     savedGame = null,
                     savedSnakesGame = null,
-                    onPlayGameClick = {},
-                    onLocalMultiplayerClick = {},
-                    onSnakesAndLaddersClick = {},
                     onResumeMatchClick = {},
                     onResumeSnakesClick = {},
                     onToggleSound = {},
@@ -62,40 +63,29 @@ class PreviewUiRedesignTest {
         }
         composeTestRule.waitForIdle()
 
-        // Home is shown initially
         composeTestRule.onNodeWithTag("preview_bottom_nav").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("redesign_hero_board").assertIsDisplayed()
         composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
 
-        // Switch to Shop
         composeTestRule.onNodeWithTag("bottom_nav_shop").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Coin Packs").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("shop_tab_coins").assertIsDisplayed()
 
-        // Switch to Rewards
         composeTestRule.onNodeWithTag("bottom_nav_rewards").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Daily Login Rewards").assertIsDisplayed()
 
-        // Switch to Profile
         composeTestRule.onNodeWithTag("bottom_nav_profile").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Offline Local Profile • No Login Needed").assertIsDisplayed()
 
-        // Return to Home
         composeTestRule.onNodeWithTag("bottom_nav_home").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("redesign_hero_board").assertIsDisplayed()
     }
 
     @Test
-    fun `home screen triggers all real game modes and displays both resume cards`() {
-        var playComputerClicked = false
-        var localClicked = false
-        var snakesClicked = false
-        var resumeLudoClicked = false
-        var resumeSnakesClicked = false
-
+    fun `refined home omits resume cards and keeps secondary buttons compact`() {
         val savedLudo = LudoRulesEngine.createNewGame(
             playerCount = 2,
             humanColor = PlayerColor.RED,
@@ -111,11 +101,8 @@ class PreviewUiRedesignTest {
                     settings = GameSettings(coinsBalance = 120),
                     savedGame = savedLudo,
                     savedSnakesGame = savedSnakes,
-                    onPlayGameClick = { playComputerClicked = true },
-                    onLocalMultiplayerClick = { localClicked = true },
-                    onSnakesAndLaddersClick = { snakesClicked = true },
-                    onResumeMatchClick = { resumeLudoClicked = true },
-                    onResumeSnakesClick = { resumeSnakesClicked = true },
+                    onResumeMatchClick = {},
+                    onResumeSnakesClick = {},
                     onToggleSound = {},
                     onToggleMusic = {},
                     onToggleVibration = {},
@@ -133,19 +120,146 @@ class PreviewUiRedesignTest {
         }
         composeTestRule.waitForIdle()
 
+        // No Resume cards on the refined Home Screen
+        composeTestRule.onNodeWithTag("resume_match_card").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("resume_snakes_card").assertDoesNotExist()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("resume_match_card").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("resume_snakes_card").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("local_multiplayer_button").performScrollTo().performClick()
-        composeTestRule.onNodeWithTag("snakes_ladders_button").performScrollTo().performClick()
+        // Secondary buttons must be significantly shorter than main game mode cards
+        val mainCardHeight = composeTestRule.onNodeWithTag("play_game_button").getUnclippedBoundsInRoot().height
+        val snakesCardHeight = composeTestRule.onNodeWithTag("snakes_ladders_button").getUnclippedBoundsInRoot().height
+        val dailyRewardsHeight = composeTestRule.onNodeWithTag("rewards_shop_button").getUnclippedBoundsInRoot().height
+        val dailyChallengeHeight = composeTestRule.onNodeWithTag("daily_challenge_card").getUnclippedBoundsInRoot().height
+        val goPremiumHeight = composeTestRule.onNodeWithTag("go_premium_button").getUnclippedBoundsInRoot().height
 
-        assertTrue(resumeLudoClicked)
-        assertTrue(resumeSnakesClicked)
-        assertTrue(playComputerClicked)
-        assertTrue(localClicked)
-        assertTrue(snakesClicked)
+        assertTrue("Daily Rewards ($dailyRewardsHeight) must be smaller than Play Computer ($mainCardHeight)", dailyRewardsHeight < mainCardHeight * 0.6f)
+        assertTrue("Daily Challenge ($dailyChallengeHeight) must be smaller than Play Computer ($mainCardHeight)", dailyChallengeHeight < mainCardHeight * 0.6f)
+        assertTrue("Go Premium ($goPremiumHeight) must be smaller than Snakes card ($snakesCardHeight)", goPremiumHeight < snakesCardHeight * 0.7f)
+
+        // Go Premium opens Shop directly on VIP tab
+        composeTestRule.onNodeWithTag("go_premium_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("shop_vip_preview_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `play computer popup omits AI difficulty, closes cleanly, and launches game`() {
+        var selectedCount: Int? = null
+        var selectedColor: PlayerColor? = null
+        var started = false
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                PreviewMainScaffold(
+                    settings = GameSettings(coinsBalance = 100),
+                    savedGame = null,
+                    savedSnakesGame = null,
+                    setupConfig = SetupConfig(playerCount = 4, difficulty = AiDifficulty.MEDIUM, humanColor = PlayerColor.RED),
+                    onSetupPlayerCountChange = { selectedCount = it },
+                    onSetupHumanColorChange = { selectedColor = it },
+                    onStartComputerGame = { started = true },
+                    onResumeMatchClick = {},
+                    onResumeSnakesClick = {},
+                    onToggleSound = {},
+                    onToggleMusic = {},
+                    onToggleVibration = {},
+                    onQuickDifficultyChange = {},
+                    onThemeModeChange = {},
+                    onPrivacyModeChange = {},
+                    onWatchRewardedAd = {},
+                    onSelectOrUnlockCosmetic = { _, _ -> },
+                    rewardStatusMessage = null,
+                    isRewardedAdBusy = false,
+                    onButtonTapSound = {},
+                    showBannerAd = false
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Open Play Computer popup
+        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("play_computer_setup_dialog").assertIsDisplayed()
+
+        // AI Difficulty MUST NOT appear anywhere in Play Computer popup
+        composeTestRule.onNodeWithText("AI Difficulty").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Easy").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Medium").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Hard").assertDoesNotExist()
+
+        // Select options inside popup
+        composeTestRule.onNodeWithTag("popup_computer_players_2").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("popup_color_green").performScrollTo().performClick()
+        assertEquals(2, selectedCount)
+        assertEquals(PlayerColor.GREEN, selectedColor)
+
+        // Close returns to Home Screen
+        composeTestRule.onNodeWithTag("setup_popup_close_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("play_computer_setup_dialog").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("redesign_hero_board").assertIsDisplayed()
+
+        // Re-open and start match
+        composeTestRule.onNodeWithTag("play_game_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("popup_start_computer_button").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(started)
+        composeTestRule.onNodeWithTag("play_computer_setup_dialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun `local multiplayer and snakes popups open over home and start matches`() {
+        var localSpecs: List<Pair<PlayerColor, String>>? = null
+        var snakesSpecs: List<Pair<PlayerColor, String>>? = null
+
+        composeTestRule.setContent {
+            LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
+                PreviewMainScaffold(
+                    settings = GameSettings(coinsBalance = 100),
+                    savedGame = null,
+                    savedSnakesGame = null,
+                    onStartLocalMultiplayerGame = { localSpecs = it },
+                    onStartSnakesGame = { snakesSpecs = it },
+                    onResumeMatchClick = {},
+                    onResumeSnakesClick = {},
+                    onToggleSound = {},
+                    onToggleMusic = {},
+                    onToggleVibration = {},
+                    onQuickDifficultyChange = {},
+                    onThemeModeChange = {},
+                    onPrivacyModeChange = {},
+                    onWatchRewardedAd = {},
+                    onSelectOrUnlockCosmetic = { _, _ -> },
+                    rewardStatusMessage = null,
+                    isRewardedAdBusy = false,
+                    onButtonTapSound = {},
+                    showBannerAd = false
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Local Multiplayer popup
+        composeTestRule.onNodeWithTag("local_multiplayer_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("local_multiplayer_setup_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("popup_local_players_3").performClick()
+        composeTestRule.onNodeWithTag("popup_start_local_button").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(3, localSpecs?.size)
+        composeTestRule.onNodeWithTag("local_multiplayer_setup_dialog").assertDoesNotExist()
+
+        // Snakes & Ladders popup
+        composeTestRule.onNodeWithTag("snakes_ladders_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("snakes_setup_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("popup_snakes_players_4").performClick()
+        composeTestRule.onNodeWithTag("popup_start_snakes_button").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(4, snakesSpecs?.size)
+        composeTestRule.onNodeWithTag("snakes_setup_dialog").assertDoesNotExist()
     }
 
     @Test
@@ -160,9 +274,6 @@ class PreviewUiRedesignTest {
                     settings = GameSettings(coinsBalance = 250),
                     savedGame = null,
                     savedSnakesGame = null,
-                    onPlayGameClick = {},
-                    onLocalMultiplayerClick = {},
-                    onSnakesAndLaddersClick = {},
                     onResumeMatchClick = {},
                     onResumeSnakesClick = {},
                     onToggleSound = {},
@@ -188,30 +299,25 @@ class PreviewUiRedesignTest {
         composeTestRule.onNodeWithTag("bottom_nav_shop").performClick()
         composeTestRule.waitForIdle()
 
-        // Watch ad triggers real callback
         composeTestRule.onNodeWithTag("shop_watch_ad_button").performScrollTo().performClick()
         assertTrue(watchAdClicked)
 
-        // Coin pack displays honest preview dialog instead of fake purchase
         composeTestRule.onNodeWithTag("shop_coin_pack_starter").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("UI Preview Only").assertIsDisplayed()
         composeTestRule.onNodeWithText("OK").performClick()
         composeTestRule.waitForIdle()
 
-        // Dice Skins tab renders preview skins
         composeTestRule.onNodeWithTag("shop_tab_dice_skins").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Golden Royal").performScrollTo().assertIsDisplayed()
 
-        // Board Themes tab uses real unlock callback
         composeTestRule.onNodeWithTag("shop_tab_board_themes").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("shop_board_theme_royal_emerald").performScrollTo().performClick()
         assertEquals("royal_emerald", unlockedThemeId)
         assertEquals(100, unlockedThemeCost)
 
-        // VIP tab shows preview notice
         composeTestRule.onNodeWithTag("shop_tab_vip").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("shop_vip_preview_button").performScrollTo().performClick()
@@ -220,10 +326,8 @@ class PreviewUiRedesignTest {
     }
 
     @Test
-    fun `rewards screen triggers watch ad and mission Go actions with honest previews`() {
+    fun `rewards screen triggers watch ad and opens setup popups from mission Go actions`() {
         var watchAdClicked = false
-        var playComputerClicked = false
-        var playSnakesClicked = false
 
         composeTestRule.setContent {
             LudoMaster3DTheme(themeMode = AppThemeMode.LIGHT) {
@@ -235,9 +339,6 @@ class PreviewUiRedesignTest {
                     ),
                     savedGame = null,
                     savedSnakesGame = null,
-                    onPlayGameClick = { playComputerClicked = true },
-                    onLocalMultiplayerClick = {},
-                    onSnakesAndLaddersClick = { playSnakesClicked = true },
                     onResumeMatchClick = {},
                     onResumeSnakesClick = {},
                     onToggleSound = {},
@@ -263,18 +364,21 @@ class PreviewUiRedesignTest {
         composeTestRule.onNodeWithTag("rewards_watch_ad_button").performScrollTo().performClick()
         assertTrue(watchAdClicked)
 
-        // Day 7 special reward shows honest UI preview dialog
         composeTestRule.onNodeWithTag("reward_day_7_card").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Day 7 Special Reward").assertIsDisplayed()
         composeTestRule.onNodeWithText("OK").performClick()
         composeTestRule.waitForIdle()
 
-        // Missions route to real modes
         composeTestRule.onNodeWithTag("mission_go_play_ludo").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("play_computer_setup_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("setup_popup_close_button").performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("mission_go_play_snakes").performScrollTo().performClick()
-        assertTrue(playComputerClicked)
-        assertTrue(playSnakesClicked)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("snakes_setup_dialog").assertIsDisplayed()
     }
 
     @Test
@@ -298,9 +402,6 @@ class PreviewUiRedesignTest {
                     ),
                     savedGame = null,
                     savedSnakesGame = null,
-                    onPlayGameClick = {},
-                    onLocalMultiplayerClick = {},
-                    onSnakesAndLaddersClick = {},
                     onResumeMatchClick = {},
                     onResumeSnakesClick = {},
                     onToggleSound = { toggledSound = true },
@@ -330,11 +431,8 @@ class PreviewUiRedesignTest {
         composeTestRule.onNodeWithText("Close").performClick()
         composeTestRule.waitForIdle()
 
-        // Navigate to Settings via Profile menu
         composeTestRule.onNodeWithTag("profile_settings_row").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-
-        // Bottom nav is hidden inside Settings sub-screen
         composeTestRule.onNodeWithTag("preview_bottom_nav").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("settings_sound_switch").performScrollTo().performClick()
@@ -351,7 +449,6 @@ class PreviewUiRedesignTest {
         assertEquals(AppThemeMode.DARK, selectedTheme)
         assertEquals(true, privacyValue)
 
-        // Ensure no fake Delete Account button exists
         composeTestRule.onNodeWithText("Delete Account").assertDoesNotExist()
     }
 
@@ -363,40 +460,23 @@ class PreviewUiRedesignTest {
 
         composeTestRule.setContent {
             LudoMaster3DTheme(themeMode = AppThemeMode.DARK) {
-                PreviewMainScaffold(
+                GameModesScreen(
                     settings = GameSettings(themeMode = AppThemeMode.DARK),
-                    savedGame = null,
-                    savedSnakesGame = null,
-                    onPlayGameClick = { playComputer = true },
-                    onLocalMultiplayerClick = { localPlay = true },
-                    onSnakesAndLaddersClick = { snakes = true },
-                    onResumeMatchClick = {},
-                    onResumeSnakesClick = {},
-                    onToggleSound = {},
-                    onToggleMusic = {},
-                    onToggleVibration = {},
-                    onQuickDifficultyChange = {},
-                    onThemeModeChange = {},
-                    onPrivacyModeChange = {},
-                    onWatchRewardedAd = {},
-                    onSelectOrUnlockCosmetic = { _, _ -> },
-                    rewardStatusMessage = null,
-                    isRewardedAdBusy = false,
-                    onButtonTapSound = {},
-                    showBannerAd = false
+                    onBackClick = {},
+                    onOpenShop = {},
+                    onPlayComputer = { playComputer = true },
+                    onLocalMultiplayer = { localPlay = true },
+                    onSnakesAndLadders = { snakes = true },
+                    onButtonTapSound = {}
                 )
             }
         }
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("open_game_modes_card").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("modes_play_computer_card").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("modes_local_multiplayer_card").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("modes_snakes_card").performScrollTo().assertIsDisplayed().performClick()
 
-        // Unsupported modes must NOT exist as selectable mode buttons
         composeTestRule.onNodeWithText("Tournament").assertDoesNotExist()
         composeTestRule.onNodeWithText("Online Multiplayer").assertDoesNotExist()
         composeTestRule.onNodeWithText("Private Room").assertDoesNotExist()
