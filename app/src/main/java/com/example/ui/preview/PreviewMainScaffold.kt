@@ -60,7 +60,6 @@ import com.example.game.PlayerColor
 import com.example.game.SnakesGameState
 import com.example.ui.screens.HomeModal
 import com.example.ui.screens.HomeModalsHost
-import com.example.ui.theme.LudoGreen
 import com.example.ui.theme.LudoTheme
 import com.example.viewmodel.SetupConfig
 
@@ -359,54 +358,54 @@ private fun PreviewBottomNavBar(
     onSelectTab: (PreviewDestination) -> Unit
 ) {
     val themeColors = LudoTheme.colors
+    val dividerColor = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
     Surface(
         color = themeColors.cardSurface,
-        shadowElevation = 10.dp,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("preview_bottom_nav")
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
-            HorizontalDivider(color = themeColors.cardBorder.copy(alpha = 0.7f))
+            HorizontalDivider(color = dividerColor)
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 BOTTOM_NAV_TABS.forEach { tab ->
                     val isSelected = selectedDestination == tab
                     val activePillBg = if (isSelected) {
-                        LudoGreen.copy(alpha = if (themeColors.isDark) 0.24f else 0.16f)
+                        if (themeColors.isDark) PreviewPalette.ForestDark.copy(alpha = 0.72f)
+                        else PreviewPalette.LiveChipLightBg
                     } else {
                         Color.Transparent
                     }
-                    val iconTint = if (isSelected) {
-                        LudoGreen
+                    val activeAccent = if (themeColors.isDark) {
+                        PreviewPalette.GoldHighlight
                     } else {
-                        themeColors.textSecondary
+                        PreviewPalette.Forest
                     }
-                    val textColor = if (isSelected) {
-                        LudoGreen
-                    } else {
-                        themeColors.textSecondary
-                    }
+                    val iconTint = if (isSelected) activeAccent else themeColors.textSecondary
+                    val textColor = if (isSelected) activeAccent else themeColors.textSecondary
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 56.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .defaultMinSize(minHeight = 54.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(activePillBg)
                             .then(
                                 if (isSelected) {
                                     Modifier.border(
-                                        1.dp,
-                                        LudoGreen.copy(alpha = 0.35f),
-                                        RoundedCornerShape(18.dp)
+                                        0.8.dp,
+                                        if (themeColors.isDark) PreviewPalette.GoldBorder.copy(alpha = 0.55f)
+                                        else PreviewPalette.Forest.copy(alpha = 0.25f),
+                                        RoundedCornerShape(12.dp)
                                     )
                                 } else {
                                     Modifier
@@ -420,13 +419,14 @@ private fun PreviewBottomNavBar(
                             imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tab.label,
                             tint = iconTint,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = tab.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+                                fontFamily = PreviewFonts.Sans,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = textColor,
                             maxLines = 1

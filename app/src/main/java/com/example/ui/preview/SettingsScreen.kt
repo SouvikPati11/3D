@@ -20,20 +20,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Brightness4
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,11 +60,7 @@ import com.example.BuildConfig
 import com.example.game.AiDifficulty
 import com.example.game.AppThemeMode
 import com.example.game.GameSettings
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellowDark
 
 @Composable
 fun SettingsScreen(
@@ -85,6 +81,11 @@ fun SettingsScreen(
     val themeColors = LudoTheme.colors
     var graphicsPreview by remember { mutableStateOf("High") }
     var legalDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    val goldAccent = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight
+    val forestAccent = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest
+    val slateAccent = if (themeColors.isDark) Color(0xFF8AB5AF) else PreviewPalette.BlueTop
+    val dividerColor = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
 
     Column(modifier = modifier.fillMaxSize()) {
         PreviewTopHeader(
@@ -112,38 +113,38 @@ fun SettingsScreen(
             PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader(
-                        icon = Icons.Filled.SportsEsports,
-                        iconColor = LudoGreen,
+                        icon = Icons.Outlined.SportsEsports,
+                        iconColor = forestAccent,
                         title = "Game Settings"
                     )
-                    HorizontalDivider(color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(color = dividerColor)
                     SettingsSwitchRow(
-                        icon = Icons.AutoMirrored.Filled.VolumeUp,
-                        iconColor = LudoGreen,
+                        icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                        iconColor = forestAccent,
                         title = "Sound Effects",
                         checked = settings.soundEnabled,
                         onCheckedChange = { onToggleSound() },
                         modifier = Modifier.testTag("settings_sound_switch")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
                     SettingsSwitchRow(
-                        icon = Icons.Filled.MusicNote,
-                        iconColor = LudoBlue,
+                        icon = Icons.Outlined.MusicNote,
+                        iconColor = slateAccent,
                         title = "Music",
                         checked = settings.musicEnabled,
                         onCheckedChange = { onToggleMusic() },
                         modifier = Modifier.testTag("settings_music_switch")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
                     SettingsSwitchRow(
-                        icon = Icons.Filled.Vibration,
-                        iconColor = LudoYellowDark,
+                        icon = Icons.Outlined.Vibration,
+                        iconColor = goldAccent,
                         title = "Vibration / Haptics",
                         checked = settings.vibrationEnabled,
                         onCheckedChange = { onToggleVibration() },
                         modifier = Modifier.testTag("settings_vibration_switch")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
 
                     // Graphics Quality (UI Preview)
                     Row(
@@ -158,29 +159,43 @@ fun SettingsScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                             .testTag("settings_graphics_row")
                     ) {
-                        Icon(Icons.Filled.HighQuality, contentDescription = null, tint = LudoBlue, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Outlined.HighQuality, contentDescription = null, tint = slateAccent, modifier = Modifier.size(21.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Graphics Quality", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = themeColors.textPrimary)
-                            Text("Preview selector only", style = MaterialTheme.typography.labelSmall, color = themeColors.textSecondary)
+                            Text(
+                                "Graphics Quality",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = themeColors.textPrimary
+                            )
+                            Text(
+                                "Preview selector only",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
+                                color = themeColors.textSecondary
+                            )
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = themeColors.cardElevated,
-                            border = BorderStroke(1.dp, themeColors.cardBorder)
+                            border = BorderStroke(0.9.dp, dividerColor)
                         ) {
                             Text(
                                 text = graphicsPreview,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = themeColors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
 
-                    // Default AI Difficulty
+                    // Default AI Difficulty (kept in Settings, removed from Play Computer popup as requested)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -189,7 +204,10 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "Default AI Difficulty",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PreviewFonts.Sans,
+                                fontWeight = FontWeight.SemiBold
+                            ),
                             color = themeColors.textPrimary
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -200,12 +218,12 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 42.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected) LudoGreen else themeColors.cardElevated)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) PreviewPalette.Forest else themeColors.cardElevated)
                                         .border(
-                                            1.dp,
-                                            if (selected) LudoGreen else themeColors.cardBorder,
-                                            RoundedCornerShape(12.dp)
+                                            0.9.dp,
+                                            if (selected) PreviewPalette.ForestDark else dividerColor,
+                                            RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
                                             onButtonTapSound()
@@ -215,15 +233,18 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = diff.displayName,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (selected) Color.White else themeColors.textPrimary
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = PreviewFonts.Sans,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (selected) PreviewPalette.GoldHighlight else themeColors.textPrimary
                                     )
                                 }
                             }
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
 
                     // Theme Appearance
                     Column(
@@ -234,16 +255,19 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "Theme Selection",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PreviewFonts.Sans,
+                                fontWeight = FontWeight.SemiBold
+                            ),
                             color = themeColors.textPrimary
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             AppThemeMode.entries.forEach { mode ->
                                 val selected = settings.themeMode == mode
                                 val icon = when (mode) {
-                                    AppThemeMode.SYSTEM_DEFAULT -> Icons.Filled.Brightness4
-                                    AppThemeMode.LIGHT -> Icons.Filled.LightMode
-                                    AppThemeMode.DARK -> Icons.Filled.DarkMode
+                                    AppThemeMode.SYSTEM_DEFAULT -> Icons.Outlined.Brightness4
+                                    AppThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                    AppThemeMode.DARK -> Icons.Outlined.DarkMode
                                 }
                                 val shortLabel = when (mode) {
                                     AppThemeMode.SYSTEM_DEFAULT -> "System"
@@ -256,12 +280,12 @@ fun SettingsScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(if (selected) PreviewPalette.GoldTop else themeColors.cardElevated)
                                         .border(
-                                            1.2.dp,
-                                            if (selected) PreviewPalette.GoldBorder else themeColors.cardBorder,
-                                            RoundedCornerShape(12.dp)
+                                            1.dp,
+                                            if (selected) PreviewPalette.GoldBorder else dividerColor,
+                                            RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
                                             onButtonTapSound()
@@ -279,7 +303,10 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = shortLabel,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = PreviewFonts.Sans,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = if (selected) PreviewPalette.GoldInk else themeColors.textPrimary
                                     )
                                 }
@@ -293,24 +320,24 @@ fun SettingsScreen(
             PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader(
-                        icon = Icons.Filled.Security,
-                        iconColor = LudoGreen,
+                        icon = Icons.Outlined.Security,
+                        iconColor = forestAccent,
                         title = "Privacy & Policy"
                     )
-                    HorizontalDivider(color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(color = dividerColor)
                     SettingsSwitchRow(
-                        icon = Icons.Filled.PrivacyTip,
-                        iconColor = LudoGreen,
+                        icon = Icons.Outlined.PrivacyTip,
+                        iconColor = forestAccent,
                         title = "13+ Ad Experience",
                         subtitle = if (settings.isOverAgeLimit) "Standard mode selected" else "Child-Safe non-behavioral active",
                         checked = settings.isOverAgeLimit,
                         onCheckedChange = { onPrivacyModeChange(it) },
                         modifier = Modifier.testTag("settings_privacy_switch")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
                     SettingsLinkRow(
-                        icon = Icons.Filled.PrivacyTip,
-                        iconColor = LudoBlue,
+                        icon = Icons.Outlined.PrivacyTip,
+                        iconColor = slateAccent,
                         title = "Privacy Policy",
                         onClick = {
                             onButtonTapSound()
@@ -318,10 +345,10 @@ fun SettingsScreen(
                                 "No account, login, or personal profile is required. Game progress and preferences stay locally on your device. Non-personalized, family-safe contextual ads are powered by Unity Ads under child-safe privacy defaults."
                         }
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
                     SettingsLinkRow(
-                        icon = Icons.Filled.Description,
-                        iconColor = LudoYellowDark,
+                        icon = Icons.Outlined.Description,
+                        iconColor = goldAccent,
                         title = "Terms & Conditions",
                         onClick = {
                             onButtonTapSound()
@@ -336,18 +363,18 @@ fun SettingsScreen(
             PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsLinkRow(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        iconColor = LudoYellowDark,
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        iconColor = goldAccent,
                         title = "How to Play",
                         onClick = {
                             onButtonTapSound()
                             onOpenHelp()
                         }
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor.copy(alpha = 0.7f))
                     SettingsLinkRow(
-                        icon = Icons.Filled.Info,
-                        iconColor = LudoRed,
+                        icon = Icons.Outlined.Info,
+                        iconColor = PreviewPalette.CrimsonMuted,
                         title = "About App",
                         trailingText = "v${BuildConfig.VERSION_NAME}",
                         onClick = {
@@ -366,11 +393,26 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { legalDialog = null },
             containerColor = themeColors.cardElevated,
-            title = { Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = themeColors.textPrimary) },
-            text = { Text(body, style = MaterialTheme.typography.bodyMedium, color = themeColors.textSecondary) },
+            title = {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = themeColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = PreviewFonts.Sans),
+                    color = themeColors.textSecondary
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { legalDialog = null }) {
-                    Text("Close", color = LudoGreen, fontWeight = FontWeight.Bold)
+                    Text("Close", fontFamily = PreviewFonts.Sans, color = forestAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -385,11 +427,14 @@ private fun SettingsSectionHeader(icon: ImageVector, iconColor: Color, title: St
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = PreviewFonts.Display,
+                fontWeight = FontWeight.Bold
+            ),
             color = LudoTheme.colors.textPrimary
         )
     }
@@ -414,18 +459,21 @@ private fun SettingsSwitchRow(
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(21.dp))
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.SemiBold
+                ),
                 color = themeColors.textPrimary
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                     color = themeColors.textSecondary
                 )
             }
@@ -434,10 +482,10 @@ private fun SettingsSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = LudoGreen,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = themeColors.cardBorder
+                checkedThumbColor = PreviewPalette.GoldHighlight,
+                checkedTrackColor = PreviewPalette.Forest,
+                uncheckedThumbColor = themeColors.cardSurface,
+                uncheckedTrackColor = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
             )
         )
     }
@@ -460,19 +508,25 @@ private fun SettingsLinkRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(21.dp))
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = PreviewFonts.Sans,
+                fontWeight = FontWeight.SemiBold
+            ),
             color = themeColors.textPrimary,
             modifier = Modifier.weight(1f)
         )
         if (!trailingText.isNullOrBlank()) {
             Text(
                 text = trailingText,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = themeColors.accentText
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight
             )
             Spacer(modifier = Modifier.width(4.dp))
         }

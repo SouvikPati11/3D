@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.game.LudoBoardGeometry
 import com.example.game.PlayerColor
 import com.example.ui.components.MiniBoardPreview
@@ -197,10 +198,10 @@ private fun PopupCardShell(
 ) {
     val themeColors = LudoTheme.colors
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(22.dp),
         color = themeColors.cardSurface,
-        shadowElevation = 14.dp,
-        border = BorderStroke(2.dp, accentBorder),
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.2.dp, accentBorder.copy(alpha = 0.8f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
@@ -215,26 +216,33 @@ private fun PopupCardShell(
                     }
             )
             Column(modifier = Modifier.fillMaxWidth()) {
-            // Popup header with icon, title, and 48dp Close button
+            // Popup header with studio 3D icon, editorial title, and 48dp Close button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(themeColors.accentMutedBg.copy(alpha = 0.65f))
-                    .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp)
+                    .background(
+                        if (themeColors.isDark) PreviewPalette.ForestDark.copy(alpha = 0.45f)
+                        else PreviewPalette.StudioIvory
+                    )
+                    .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             ) {
                 headerIcon()
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = PreviewFonts.Display,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.2.sp
+                        ),
                         color = themeColors.textPrimary,
                         maxLines = 1
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                         color = themeColors.textSecondary,
                         maxLines = 1
                     )
@@ -251,13 +259,18 @@ private fun PopupCardShell(
                             .size(32.dp)
                             .clip(CircleShape)
                             .background(themeColors.cardElevated)
-                            .border(1.dp, themeColors.cardBorder, CircleShape)
+                            .border(
+                                0.9.dp,
+                                if (themeColors.isDark) PreviewPalette.HairlineBorderDark
+                                else PreviewPalette.HairlineBorderLight,
+                                CircleShape
+                            )
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Close setup popup",
                             tint = themeColors.textPrimary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -679,15 +692,25 @@ private fun PopupOptionCard(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
+    val unselectedBorder = if (themeColors.isDark) {
+        PreviewPalette.HairlineBorderDark
+    } else {
+        PreviewPalette.HairlineBorderLight
+    }
     Card(
-        shape = RoundedCornerShape(14.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 3.dp else 1.dp),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 1.5.dp else 0.dp),
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) LudoGreen else themeColors.cardBorder
+            width = if (selected) 1.4.dp else 0.9.dp,
+            color = if (selected) PreviewPalette.Forest else unselectedBorder
         ),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) themeColors.accentMutedBg else themeColors.cardElevated
+            containerColor = if (selected) {
+                if (themeColors.isDark) PreviewPalette.ForestDark.copy(alpha = 0.55f)
+                else PreviewPalette.LiveChipLightBg
+            } else {
+                themeColors.cardElevated
+            }
         ),
         modifier = modifier
             .defaultMinSize(minHeight = 56.dp)
@@ -703,14 +726,19 @@ private fun PopupOptionCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 ),
-                color = if (selected) LudoGreen else themeColors.textPrimary,
+                color = if (selected) {
+                    if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest
+                } else {
+                    themeColors.textPrimary
+                },
                 maxLines = 1
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                 color = themeColors.textSecondary,
                 maxLines = 1
             )

@@ -1,5 +1,6 @@
 package com.example.ui.preview
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,13 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -51,14 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ads.AdConstants
 import com.example.game.GameSettings
-import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellowDark
 
 private data class DailyRewardDay(val day: Int, val coins: Int, val isSpecial: Boolean = false)
 
@@ -109,6 +104,8 @@ fun RewardsScreen(
     val themeColors = LudoTheme.colors
     val playedCount = settings.processedMatchIds.size
     val bonusClaimedCount = settings.claimedResultBonusMatchIds.size
+    val goldAccent = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight
+    val forestAccent = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest
 
     val missions = listOf(
         MissionPreview(
@@ -116,8 +113,8 @@ fun RewardsScreen(
             title = "Play 2 Ludo Matches",
             progressLabel = "${playedCount.coerceAtMost(2)} / 2",
             progress = (playedCount.coerceAtMost(2) / 2f),
-            icon = Icons.Filled.EmojiEvents,
-            accent = if (themeColors.isDark) GoldAccent else LudoYellowDark,
+            icon = Icons.Outlined.EmojiEvents,
+            accent = goldAccent,
             action = MissionTarget.LUDO_AI
         ),
         MissionPreview(
@@ -125,8 +122,8 @@ fun RewardsScreen(
             title = "Win 1 Match",
             progressLabel = "${bonusClaimedCount.coerceAtMost(1)} / 1",
             progress = bonusClaimedCount.coerceAtMost(1).toFloat(),
-            icon = Icons.Filled.WorkspacePremium,
-            accent = LudoGreen,
+            icon = Icons.Outlined.WorkspacePremium,
+            accent = forestAccent,
             action = MissionTarget.LUDO_AI
         ),
         MissionPreview(
@@ -134,17 +131,17 @@ fun RewardsScreen(
             title = "Play Snakes & Ladders",
             progressLabel = "0 / 1",
             progress = 0f,
-            icon = Icons.Filled.Casino,
-            accent = LudoBlue,
+            icon = Icons.Outlined.Casino,
+            accent = if (themeColors.isDark) Color(0xFF8AB5AF) else PreviewPalette.BlueTop,
             action = MissionTarget.SNAKES
         )
     )
 
     val achievements = listOf(
-        AchievementPreview("First Match", "Finish your first game", Icons.Filled.EmojiEvents, LudoYellowDark, playedCount >= 1),
-        AchievementPreview("Collector", "Unlock a board theme", Icons.Filled.Star, LudoRed, settings.unlockedBoardThemes.size >= 2),
-        AchievementPreview("Champion", "Claim a winner bonus", Icons.Filled.WorkspacePremium, LudoGreen, bonusClaimedCount >= 1),
-        AchievementPreview("Safe Player", "Play in offline mode", Icons.Filled.Shield, LudoBlue, true)
+        AchievementPreview("First Match", "Finish your first game", Icons.Outlined.EmojiEvents, goldAccent, playedCount >= 1),
+        AchievementPreview("Collector", "Unlock a board theme", Icons.Outlined.StarOutline, PreviewPalette.CrimsonMuted, settings.unlockedBoardThemes.size >= 2),
+        AchievementPreview("Champion", "Claim a winner bonus", Icons.Outlined.WorkspacePremium, forestAccent, bonusClaimedCount >= 1),
+        AchievementPreview("Safe Player", "Play in offline mode", Icons.Outlined.Shield, if (themeColors.isDark) Color(0xFF8AB5AF) else PreviewPalette.BlueTop, true)
     )
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -171,8 +168,8 @@ fun RewardsScreen(
         ) {
             // Connected real Rewarded Ad Bonus
             PreviewCardContainer(
-                borderColor = LudoGreen,
-                containerColor = themeColors.resumeCardBg,
+                borderColor = PreviewPalette.Forest.copy(alpha = 0.55f),
+                containerColor = if (themeColors.isDark) PreviewPalette.LiveChipDarkBg else PreviewPalette.LiveChipLightBg,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -184,22 +181,21 @@ fun RewardsScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(LudoRed.copy(alpha = 0.14f))
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(themeColors.cardSurface)
+                            .border(0.8.dp, PreviewPalette.GoldBorder.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.CardGiftcard,
-                            contentDescription = null,
-                            tint = LudoRed,
-                            modifier = Modifier.size(26.dp)
-                        )
+                        GiftBox3DIcon(size = 26.dp)
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Instant Coin Reward",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         Text(
@@ -208,15 +204,15 @@ fun RewardsScreen(
                             } else {
                                 "Watch an optional ad for +${AdConstants.REWARDED_COINS_AMOUNT} Coins"
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
                             color = themeColors.textSecondary,
                             maxLines = 2
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isRewardedAdBusy) themeColors.disabledBg else LudoGreen,
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isRewardedAdBusy) themeColors.disabledBg else PreviewPalette.Forest,
                         modifier = Modifier
                             .defaultMinSize(minWidth = 68.dp, minHeight = 40.dp)
                             .clickable(enabled = !isRewardedAdBusy) {
@@ -227,12 +223,15 @@ fun RewardsScreen(
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = if (isRewardedAdBusy) "..." else "Claim",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                color = if (isRewardedAdBusy) themeColors.disabledText else Color.White
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (isRewardedAdBusy) themeColors.disabledText else PreviewPalette.GoldHighlight
                             )
                         }
                     }
@@ -248,12 +247,15 @@ fun RewardsScreen(
                 Column {
                     Text(
                         text = "Daily Login Rewards",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PreviewFonts.Display,
+                            fontWeight = FontWeight.Bold
+                        ),
                         color = themeColors.textPrimary
                     )
                     Text(
                         text = "Login for 7 days for bonus rewards",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                         color = themeColors.textSecondary
                     )
                 }
@@ -292,14 +294,14 @@ fun RewardsScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                // Day 7 Special Reward Card (spans 2 columns)
+                // Day 7 Special Reward Card (refined milled-gold render, NO cartoon chest)
                 PreviewCardContainer(
                     borderColor = PreviewPalette.GoldBorder,
-                    containerColor = if (themeColors.isDark) Color(0xFF33260A) else Color(0xFFFFF4CC),
+                    containerColor = if (themeColors.isDark) PreviewPalette.PreviewChipDarkBg else PreviewPalette.PreviewChipLightBg,
                     onClick = {
                         onButtonTapSound()
                         previewDialog = "Day 7 Special Reward" to
-                            "The Day 7 chest is a UI preview only. Persistent daily streak tracking will be added in a future update."
+                            "The Day 7 reserve is a UI preview only. Persistent daily streak tracking will be added in a future update."
                     },
                     modifier = Modifier
                         .weight(2f)
@@ -310,25 +312,31 @@ fun RewardsScreen(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 90.dp)
+                            .defaultMinSize(minHeight = 92.dp)
                             .padding(horizontal = 10.dp, vertical = 10.dp)
                     ) {
-                        CoinPackIllustration(tier = 3, modifier = Modifier.size(width = 62.dp, height = 50.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        CoinPackIllustration(tier = 3, modifier = Modifier.size(width = 64.dp, height = 54.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
                                 text = "Day 7",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = if (themeColors.isDark) GoldAccent else LudoYellowDark
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = PreviewFonts.Display,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = goldAccent
                             )
                             Text(
-                                text = "Special Chest",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                text = "Grand Reserve",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = themeColors.textPrimary
                             )
                             Text(
                                 text = "500 Coins",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                                 color = themeColors.textSecondary
                             )
                         }
@@ -351,7 +359,10 @@ fun RewardsScreen(
                     ) {
                         Text(
                             text = "Daily Missions",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         PreviewBadgePill(text = "Preview")
@@ -359,7 +370,9 @@ fun RewardsScreen(
 
                     missions.forEachIndexed { idx, mission ->
                         if (idx > 0) {
-                            HorizontalDivider(color = themeColors.cardBorder.copy(alpha = 0.55f))
+                            HorizontalDivider(
+                                color = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
+                            )
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -370,9 +383,10 @@ fun RewardsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(mission.accent.copy(alpha = 0.14f))
+                                    .background(mission.accent.copy(alpha = 0.12f))
+                                    .border(0.7.dp, mission.accent.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                             ) {
-                                Icon(mission.icon, contentDescription = null, tint = mission.accent, modifier = Modifier.size(20.dp))
+                                Icon(mission.icon, contentDescription = null, tint = mission.accent, modifier = Modifier.size(19.dp))
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -382,7 +396,10 @@ fun RewardsScreen(
                                 ) {
                                     Text(
                                         text = mission.title,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = PreviewFonts.Sans,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
                                         color = themeColors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -391,25 +408,32 @@ fun RewardsScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = mission.progressLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = PreviewFonts.Sans,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = themeColors.textSecondary
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(5.dp))
                                 LinearProgressIndicator(
                                     progress = { mission.progress },
-                                    color = LudoGreen,
-                                    trackColor = themeColors.cardBorder.copy(alpha = 0.45f),
+                                    color = PreviewPalette.Forest,
+                                    trackColor = if (themeColors.isDark) {
+                                        PreviewPalette.HairlineBorderDark
+                                    } else {
+                                        PreviewPalette.HairlineBorderLight.copy(alpha = 0.65f)
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
+                                        .height(5.dp)
                                         .clip(RoundedCornerShape(50))
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = LudoGreen,
+                                shape = RoundedCornerShape(8.dp),
+                                color = PreviewPalette.Forest,
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 52.dp, minHeight = 36.dp)
                                     .clickable {
@@ -424,8 +448,11 @@ fun RewardsScreen(
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                     Text(
                                         text = "Go",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = Color.White
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = PreviewFonts.Sans,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = PreviewPalette.GoldHighlight
                                     )
                                 }
                             }
@@ -442,7 +469,10 @@ fun RewardsScreen(
             ) {
                 Text(
                     text = "Achievements",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = themeColors.textPrimary
                 )
                 PreviewBadgePill(text = "Local Preview")
@@ -454,7 +484,7 @@ fun RewardsScreen(
             ) {
                 achievements.forEach { ach ->
                     PreviewCardContainer(
-                        borderColor = if (ach.unlocked) ach.color.copy(alpha = 0.7f) else themeColors.cardBorder,
+                        borderColor = if (ach.unlocked) ach.color.copy(alpha = 0.65f) else null,
                         onClick = {
                             onButtonTapSound()
                             previewDialog = ach.title to "${ach.subtitle}\n\nStatus: ${if (ach.unlocked) "Unlocked (local progress)" else "Locked (preview)"}"
@@ -473,21 +503,30 @@ fun RewardsScreen(
                                     .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (ach.unlocked) ach.color.copy(alpha = 0.18f)
-                                        else themeColors.cardBorder.copy(alpha = 0.25f)
+                                        if (ach.unlocked) ach.color.copy(alpha = 0.14f)
+                                        else themeColors.cardBorder.copy(alpha = 0.2f)
+                                    )
+                                    .border(
+                                        0.9.dp,
+                                        if (ach.unlocked) ach.color.copy(alpha = 0.55f) else Color.Transparent,
+                                        CircleShape
                                     )
                             ) {
                                 Icon(
                                     imageVector = ach.icon,
                                     contentDescription = ach.title,
                                     tint = if (ach.unlocked) ach.color else themeColors.disabledText,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(5.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = ach.title,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = themeColors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -506,11 +545,31 @@ fun RewardsScreen(
         AlertDialog(
             onDismissRequest = { previewDialog = null },
             containerColor = themeColors.cardElevated,
-            title = { Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = themeColors.textPrimary) },
-            text = { Text(body, style = MaterialTheme.typography.bodyMedium, color = themeColors.textSecondary) },
+            title = {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = themeColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = PreviewFonts.Sans),
+                    color = themeColors.textSecondary
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { previewDialog = null }) {
-                    Text("OK", color = LudoGreen, fontWeight = FontWeight.Bold)
+                    Text(
+                        "OK",
+                        fontFamily = PreviewFonts.Sans,
+                        color = forestAccent,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         )
@@ -525,7 +584,7 @@ private fun DayRewardTile(
 ) {
     val themeColors = LudoTheme.colors
     PreviewCardContainer(
-        borderColor = if (reward.day == 1) LudoGreen else themeColors.cardBorder,
+        borderColor = if (reward.day == 1) PreviewPalette.Forest else null,
         onClick = onClick,
         modifier = modifier
     ) {
@@ -533,30 +592,42 @@ private fun DayRewardTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 90.dp)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .defaultMinSize(minHeight = 92.dp)
+                .padding(horizontal = 4.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = "Day ${reward.day}",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp
+                ),
                 color = themeColors.textSecondary
             )
-            CoinEmblem(size = 28.dp)
+            CoinEmblem(size = 26.dp)
             if (reward.day == 1) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(20.dp)
                         .clip(CircleShape)
-                        .background(Brush.verticalGradient(listOf(PreviewPalette.GreenTop, PreviewPalette.GreenBottom)))
+                        .background(PreviewPalette.Forest)
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = "Preview day 1", tint = Color.White, modifier = Modifier.size(13.dp))
+                    Icon(
+                        Icons.Outlined.Check,
+                        contentDescription = "Preview day 1",
+                        tint = PreviewPalette.GoldHighlight,
+                        modifier = Modifier.size(12.dp)
+                    )
                 }
             } else {
                 Text(
                     text = "${reward.coins}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = PreviewFonts.Sans,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = themeColors.textPrimary
                 )
             }

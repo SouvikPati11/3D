@@ -22,11 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.Brightness4
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -53,8 +52,6 @@ import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoGameState
 import com.example.game.SnakesGameState
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
 
 @Composable
@@ -80,10 +77,10 @@ fun RedesignHomeScreen(
 ) {
     val themeColors = LudoTheme.colors
     val completedMatches = settings.processedMatchIds.size
-    val xpFraction = ((completedMatches % 5) / 5f).coerceIn(0.10f, 1f)
+    val xpFraction = ((completedMatches % 5) / 5f).coerceIn(0.12f, 1f)
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Subtle floating watermark dice behind the frameless central hero
+        // Calm architectural filigree background
         SubtleDiceWatermarkBackground()
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -96,7 +93,7 @@ fun RedesignHomeScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Top Bar: Player summary + Coin Wallet + Theme toggle + Settings
+                // Top Bar: Monogram Crest + Coin Wallet + Theme toggle + Settings
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -105,7 +102,7 @@ fun RedesignHomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 onButtonTapSound()
                                 onOpenProfile()
@@ -113,30 +110,41 @@ fun RedesignHomeScreen(
                             .padding(vertical = 2.dp, horizontal = 2.dp)
                             .testTag("redesign_profile_summary")
                     ) {
-                        PlayerAvatarBadge(size = 44.dp)
+                        PlayerAvatarBadge(size = 42.dp, initial = "P")
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Player",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = PreviewFonts.Display,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.2.sp
+                                ),
                                 color = themeColors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (completedMatches == 0) "Offline Ready" else "$completedMatches Matches",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontSize = 10.sp
+                                ),
                                 color = themeColors.textSecondary,
                                 maxLines = 1
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             LinearProgressIndicator(
                                 progress = { xpFraction },
-                                color = LudoGreen,
-                                trackColor = themeColors.cardBorder.copy(alpha = 0.45f),
+                                color = PreviewPalette.GoldTop,
+                                trackColor = if (themeColors.isDark) {
+                                    PreviewPalette.HairlineBorderDark
+                                } else {
+                                    PreviewPalette.HairlineBorderLight.copy(alpha = 0.7f)
+                                },
                                 modifier = Modifier
-                                    .width(72.dp)
-                                    .height(5.dp)
+                                    .width(68.dp)
+                                    .height(3.5.dp)
                                     .clip(RoundedCornerShape(50))
                             )
                         }
@@ -164,13 +172,13 @@ fun RedesignHomeScreen(
                     ) {
                         Icon(
                             imageVector = when (settings.themeMode) {
-                                AppThemeMode.SYSTEM_DEFAULT -> Icons.Filled.Brightness4
-                                AppThemeMode.LIGHT -> Icons.Filled.LightMode
-                                AppThemeMode.DARK -> Icons.Filled.DarkMode
+                                AppThemeMode.SYSTEM_DEFAULT -> Icons.Outlined.Brightness4
+                                AppThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                AppThemeMode.DARK -> Icons.Outlined.DarkMode
                             },
                             contentDescription = "Switch theme (${settings.themeMode.displayName})",
-                            tint = themeColors.accentText,
-                            modifier = Modifier.size(22.dp)
+                            tint = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
 
@@ -184,20 +192,20 @@ fun RedesignHomeScreen(
                             .testTag("redesign_settings_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Settings,
+                            imageVector = Icons.Outlined.Settings,
                             contentDescription = "Open Settings",
                             tint = themeColors.textPrimary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
 
-                // Frameless central 3D Ludo Board + Crowned "Ludo Master 3D" Logo directly on background
+                // Editorial title + photorealistic studio-rendered 3D walnut Ludo board hero
                 HomeCentralHeroArt(
-                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                    modifier = Modifier.padding(top = 0.dp, bottom = 2.dp)
                 )
 
-                // Primary Game Mode Row (2 large 3D cards: Play Computer & Local Multiplayer)
+                // Primary Game Mode Row (Play Computer & Local Multiplayer — studio 3D renders)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -212,7 +220,7 @@ fun RedesignHomeScreen(
                             onButtonTapSound()
                             onPlayGameClick()
                         },
-                        icon = { PlayComputer3DIcon(size = 76.dp) },
+                        icon = { PlayComputer3DIcon(size = 86.dp) },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("play_game_button")
@@ -220,22 +228,22 @@ fun RedesignHomeScreen(
 
                     GameModeShowcaseCard(
                         label = "Local Multiplayer",
-                        topColor = PreviewPalette.GreenTop,
-                        bottomColor = PreviewPalette.GreenBottom,
-                        borderColor = PreviewPalette.GreenBorder,
-                        labelColor = Color.White,
+                        topColor = PreviewPalette.ForestLight,
+                        bottomColor = PreviewPalette.Forest,
+                        borderColor = PreviewPalette.ForestDark,
+                        labelColor = Color(0xFFF9F6EE),
                         onClick = {
                             onButtonTapSound()
                             onLocalMultiplayerClick()
                         },
-                        icon = { LocalMultiplayer3DIcon(size = 76.dp) },
+                        icon = { LocalMultiplayer3DIcon(size = 86.dp) },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("local_multiplayer_button")
                     )
                 }
 
-                // Third Main Game Mode Card (Snakes & Ladders — prominent wide horizontal 3D card)
+                // Third Main Game Mode Card (Snakes & Ladders — carved jade snake & walnut ladder)
                 WideSnakesModeCard(
                     onClick = {
                         onButtonTapSound()
@@ -248,7 +256,7 @@ fun RedesignHomeScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Compact Secondary Actions Row (Daily Rewards + Daily Challenge — intentionally much smaller than main game cards!)
+                // Compact Secondary Actions Row (Daily Rewards + Daily Challenge)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -275,7 +283,7 @@ fun RedesignHomeScreen(
                     )
                 }
 
-                // Compact Go Premium Button (small centered pill — NOT a large promotional banner!)
+                // Compact Centered Go Premium Pill (NOT a large promotional banner)
                 CompactGoPremiumButton(
                     onClick = {
                         onButtonTapSound()
@@ -306,16 +314,21 @@ private fun GameModeShowcaseCard(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val cardShape = RoundedCornerShape(22.dp)
-    val pillShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(18.dp)
+    val labelShape = RoundedCornerShape(11.dp)
+    val cardBorder = if (themeColors.isDark) {
+        PreviewPalette.HairlineBorderDark
+    } else {
+        PreviewPalette.HairlineBorderLight
+    }
 
     Card(
         shape = cardShape,
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
-        border = BorderStroke(1.3.dp, themeColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.5.dp),
+        border = BorderStroke(0.9.dp, cardBorder),
         colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier
-            .height(132.dp)
+            .height(142.dp)
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -323,7 +336,7 @@ private fun GameModeShowcaseCard(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 6.dp, bottom = 5.dp, start = 5.dp, end = 5.dp)
+                .padding(top = 7.dp, bottom = 7.dp, start = 7.dp, end = 7.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -334,35 +347,33 @@ private fun GameModeShowcaseCard(
                 icon()
             }
 
-            // Glossy colored bottom label pill
+            Spacer(modifier = Modifier.height(5.dp))
+
+            // Satin refined label plate — zero plastic glare bubble
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
-                    .shadow(2.dp, pillShape)
-                    .clip(pillShape)
+                    .height(36.dp)
+                    .clip(labelShape)
                     .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-                    .border(1.2.dp, borderColor, pillShape)
+                    .border(0.9.dp, borderColor.copy(alpha = 0.8f), labelShape)
             ) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(15.dp)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)
-                            )
-                        )
+                        .height(1.dp)
+                        .padding(horizontal = 10.dp)
+                        .background(Color.White.copy(alpha = 0.25f))
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontFamily = PreviewFonts.Sans,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp
                     ),
                     color = labelColor,
                     maxLines = 1,
@@ -381,13 +392,18 @@ private fun WideSnakesModeCard(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val cardShape = RoundedCornerShape(22.dp)
-    val pillShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(18.dp)
+    val buttonShape = RoundedCornerShape(12.dp)
+    val cardBorder = if (themeColors.isDark) {
+        PreviewPalette.HairlineBorderDark
+    } else {
+        PreviewPalette.HairlineBorderLight
+    }
 
     Card(
         shape = cardShape,
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
-        border = BorderStroke(1.3.dp, themeColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.5.dp),
+        border = BorderStroke(0.9.dp, cardBorder),
         colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier
             .height(92.dp)
@@ -397,57 +413,55 @@ private fun WideSnakesModeCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            SnakesAndLadders3DIcon(size = 72.dp)
+            SnakesAndLadders3DIcon(size = 76.dp)
             Spacer(modifier = Modifier.width(12.dp))
-            Box(
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
-                    .shadow(2.dp, pillShape)
-                    .clip(pillShape)
+                    .clip(buttonShape)
                     .background(
-                        Brush.verticalGradient(
+                        Brush.horizontalGradient(
                             listOf(PreviewPalette.BlueTop, PreviewPalette.BlueBottom)
                         )
                     )
-                    .border(1.2.dp, PreviewPalette.BlueBorder, pillShape)
+                    .border(0.9.dp, PreviewPalette.BlueBorder.copy(alpha = 0.85f), buttonShape)
+                    .padding(horizontal = 16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(18.dp)
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.34f), Color.Transparent)
-                            )
-                        )
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Snakes & Ladders",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PreviewFonts.Sans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            letterSpacing = 0.2.sp
+                        ),
+                        color = Color(0xFFF9F6EE),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                    Text(
+                        text = "Classic Board • Race to 100",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = PreviewFonts.Sans,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.3.sp
+                        ),
+                        color = PreviewPalette.GoldHighlight.copy(alpha = 0.90f),
+                        maxLines = 1
                     )
                 }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = PreviewPalette.GoldHighlight,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -460,7 +474,18 @@ private fun CompactDailyRewardsButton(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
+    val bgBrush = if (themeColors.isDark) {
+        Brush.verticalGradient(listOf(Color(0xFF2B2416), Color(0xFF201A10)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFF4E9CA)))
+    }
+    val borderColor = if (themeColors.isDark) {
+        PreviewPalette.PreviewChipDarkBorder
+    } else {
+        PreviewPalette.GoldBorder.copy(alpha = 0.55f)
+    }
+
     Box(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -468,30 +493,22 @@ private fun CompactDailyRewardsButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
-                .shadow(2.dp, shape)
                 .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        if (themeColors.isDark) {
-                            listOf(Color(0xFF473612), Color(0xFF2E2208))
-                        } else {
-                            listOf(Color(0xFFFFF8DF), Color(0xFFFFE599))
-                        }
-                    )
-                )
-                .border(1.2.dp, PreviewPalette.GoldBorder.copy(alpha = 0.7f), shape)
+                .background(bgBrush)
+                .border(0.9.dp, borderColor, shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            GiftBox3DIcon(size = 24.dp)
+            GiftBox3DIcon(size = 20.dp)
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "Daily Rewards",
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = PreviewFonts.Sans,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
                 ),
-                color = if (themeColors.isDark) Color(0xFFFFE082) else Color(0xFF5A3700),
+                color = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.GoldTextLight,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -502,17 +519,18 @@ private fun CompactDailyRewardsButton(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 3.dp, y = (-5).dp)
-                    .size(18.dp)
+                    .offset(x = 3.dp, y = (-4).dp)
+                    .size(17.dp)
                     .clip(CircleShape)
-                    .background(LudoRed)
-                    .border(1.2.dp, Color.White, CircleShape)
+                    .background(PreviewPalette.CrimsonMuted)
+                    .border(1.dp, themeColors.cardSurface, CircleShape)
             ) {
                 Text(
                     text = badgeCount.toString(),
+                    fontFamily = PreviewFonts.Sans,
                     color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -524,44 +542,45 @@ private fun CompactDailyChallengeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .shadow(2.dp, shape)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF1F9A3D), Color(0xFF13732B))
+                    listOf(PreviewPalette.ForestLight, PreviewPalette.Forest)
                 )
             )
-            .border(1.2.dp, Color(0xFFD9B22B), shape)
+            .border(0.9.dp, PreviewPalette.GoldBorder.copy(alpha = 0.65f), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Trophy3DIcon(size = 24.dp)
+        Trophy3DIcon(size = 20.dp)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Challenge",
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontFamily = PreviewFonts.Sans,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
             ),
-            color = Color.White,
+            color = Color(0xFFF9F6EE),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(6.dp),
             color = PreviewPalette.GoldTop
         ) {
             Text(
                 text = "Go",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 10.sp
                 ),
                 color = PreviewPalette.GoldInk,
@@ -582,39 +601,41 @@ private fun CompactGoPremiumButton(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
-            .shadow(2.dp, shape)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF1A7D2E), Color(0xFF28962E), Color(0xFF156E29))
+                    listOf(PreviewPalette.ForestDark, PreviewPalette.Forest, PreviewPalette.ForestDark)
                 )
             )
-            .border(1.2.dp, PreviewPalette.GoldTop, shape)
+            .border(0.9.dp, PreviewPalette.GoldTop.copy(alpha = 0.85f), shape)
             .clickable(onClick = onClick)
             .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
     ) {
-        VipShield3DIcon(size = 24.dp)
+        VipShield3DIcon(size = 20.dp)
         Spacer(modifier = Modifier.width(7.dp))
         Text(
             text = "Go Premium",
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontFamily = PreviewFonts.Sans,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp
             ),
-            color = Color(0xFFFFEE9C),
+            color = PreviewPalette.GoldHighlight,
             maxLines = 1
         )
         Spacer(modifier = Modifier.width(10.dp))
         Surface(
             shape = RoundedCornerShape(50),
             color = PreviewPalette.GoldTop,
-            border = BorderStroke(1.dp, PreviewPalette.GoldBorder)
+            border = BorderStroke(0.8.dp, PreviewPalette.GoldBorder)
         ) {
             Text(
                 text = "Subscribe",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = PreviewFonts.Sans,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold
                 ),
                 color = PreviewPalette.GoldInk,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

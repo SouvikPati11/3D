@@ -1,5 +1,6 @@
 package com.example.ui.preview
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,16 +23,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,46 +45,129 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoGreenDark
-import com.example.ui.theme.LudoGreenLight
-import com.example.ui.theme.LudoRed
+import coil.compose.AsyncImage
+import com.example.R
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellow
-import com.example.ui.theme.LudoYellowDark
-import com.example.ui.theme.LudoYellowLight
 
-// Shared glossy 3D button palettes harmonized with Ludo Master 3D's warm theme
+/**
+ * Refined editorial typography scoped strictly to the UI redesign preview.
+ * Pairs Playfair Display (classic tabletop serif) with Plus Jakarta Sans (clean geometric UI).
+ */
+internal object PreviewFonts {
+    val Display = FontFamily(Font(R.font.playfair_display))
+    val Sans = FontFamily(Font(R.font.plus_jakarta_sans))
+}
+
+/**
+ * Sophisticated Cream + Deep Forest Green + Royal Brushed Gold palette.
+ * Preserves the exact Ludo Master 3D brand identity with adult tabletop restraint.
+ */
 internal object PreviewPalette {
-    val GoldTop = Color(0xFFFFD84D)
-    val GoldBottom = Color(0xFFF3A60A)
-    val GoldBorder = Color(0xFFC58200)
-    val GoldInk = Color(0xFF1F2737)
+    // Deep Forest Emerald (Primary)
+    val ForestLight = Color(0xFF215E40)
+    val Forest = Color(0xFF16472F)
+    val ForestDark = Color(0xFF0E2F1F)
 
-    val GreenTop = Color(0xFF39CE63)
-    val GreenBottom = Color(0xFF17923A)
-    val GreenBorder = Color(0xFF0E6427)
+    // Royal Antique Gold (Accent)
+    val GoldHighlight = Color(0xFFECD38B)
+    val GoldTop = Color(0xFFD5AF4E)
+    val GoldBottom = Color(0xFFB38728)
+    val GoldBorder = Color(0xFF916B1C)
+    val GoldInk = Color(0xFF1E1A10)
+    val GoldTextLight = Color(0xFF7D5A11)
+    val GoldTextDark = Color(0xFFE7CA7B)
 
-    val BlueTop = Color(0xFF47B7FF)
-    val BlueBottom = Color(0xFF1477E8)
-    val BlueBorder = Color(0xFF0B4E9C)
+    // Harmonized primary aliases (used by buttons, popups & secondary screens)
+    val GreenTop = ForestLight
+    val GreenBottom = Forest
+    val GreenBorder = ForestDark
 
-    val AmberTop = Color(0xFFFFA834)
-    val AmberBottom = Color(0xFFE06D10)
-    val AmberBorder = Color(0xFFA64B05)
+    // Refined Slate-Teal (harmonized third-mode accent for Snakes & Ladders)
+    val BlueTop = Color(0xFF2E5C56)
+    val BlueBottom = Color(0xFF1D423E)
+    val BlueBorder = Color(0xFF132E2B)
 
-    val PreviewChipLightBg = Color(0xFFFFF4D6)
-    val PreviewChipLightBorder = Color(0xFFE0B85A)
-    val PreviewChipDarkBg = Color(0xFF33270B)
-    val PreviewChipDarkBorder = Color(0xFF8C6B20)
+    // Warm Cream / Ivory studio matching our 3D rendered assets
+    val StudioIvory = Color(0xFFF9F6EE)
+    val StudioFrameLight = Color(0xFFEDE6D6)
+    val StudioFrameDark = Color(0xFF3E3A2F)
+
+    // Refined neutral & status accents
+    val CrimsonMuted = Color(0xFF9C302C)
+    val Walnut = Color(0xFF4F341E)
+
+    val PreviewChipLightBg = Color(0xFFF5EEDB)
+    val PreviewChipLightBorder = Color(0xFFCBB172)
+    val PreviewChipDarkBg = Color(0xFF2A2416)
+    val PreviewChipDarkBorder = Color(0xFF7A6331)
+
+    val LiveChipLightBg = Color(0xFFE4EFE8)
+    val LiveChipLightBorder = Color(0xFF7DA38B)
+    val LiveChipDarkBg = Color(0xFF182C21)
+    val LiveChipDarkBorder = Color(0xFF3E6E52)
+
+    val HairlineBorderLight = Color(0xFFDAD0B9)
+    val HairlineBorderDark = Color(0xFF334238)
+}
+
+@Composable
+internal fun StudioAssetImage(
+    @DrawableRes resId: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    cornerRadius: Dp = 14.dp,
+    borderColor: Color? = null,
+    framed: Boolean = true
+) {
+    val themeColors = LudoTheme.colors
+    val shape = RoundedCornerShape(cornerRadius)
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(resId)
+    } else {
+        null
+    }
+
+    val effectiveModifier = if (framed) {
+        modifier
+            .clip(shape)
+            .background(PreviewPalette.StudioIvory)
+            .border(
+                width = 0.8.dp,
+                color = borderColor ?: if (themeColors.isDark) {
+                    PreviewPalette.StudioFrameDark
+                } else {
+                    PreviewPalette.StudioFrameLight
+                },
+                shape = shape
+            )
+    } else {
+        modifier.clip(shape)
+    }
+
+    Box(modifier = effectiveModifier) {
+        AsyncImage(
+            model = resId,
+            contentDescription = contentDescription,
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 }
 
 @Composable
@@ -96,6 +180,8 @@ internal fun PreviewTopHeader(
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     val themeColors = LudoTheme.colors
+    val hairline = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -115,13 +201,13 @@ internal fun PreviewTopHeader(
                     .size(38.dp)
                     .clip(CircleShape)
                     .background(themeColors.cardSurface)
-                    .border(1.dp, themeColors.cardBorder, CircleShape)
+                    .border(0.9.dp, hairline, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     tint = themeColors.textPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -130,7 +216,11 @@ internal fun PreviewTopHeader(
 
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = PreviewFonts.Display,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp
+            ),
             color = themeColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -156,22 +246,28 @@ internal fun CoinWalletPill(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
+    val hairline = if (themeColors.isDark) PreviewPalette.PreviewChipDarkBorder else PreviewPalette.GoldBorder.copy(alpha = 0.42f)
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .shadow(2.dp, RoundedCornerShape(50))
+            .shadow(1.5.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.08f))
             .clip(RoundedCornerShape(50))
             .background(themeColors.cardSurface)
-            .border(1.2.dp, themeColors.accentBorder.copy(alpha = 0.65f), RoundedCornerShape(50))
+            .border(0.9.dp, hairline, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(start = 8.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
+            .padding(start = 7.dp, end = 5.dp, top = 4.dp, bottom = 4.dp)
     ) {
-        CoinEmblem(size = 24.dp)
+        CoinEmblem(size = 20.dp)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = formatCompactCoins(coinsBalance),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = PreviewFonts.Sans,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.1.sp
+            ),
             color = themeColors.textPrimary,
             maxLines = 1
         )
@@ -179,19 +275,19 @@ internal fun CoinWalletPill(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(24.dp)
+                .size(22.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(PreviewPalette.GreenTop, PreviewPalette.GreenBottom)
+                        listOf(PreviewPalette.ForestLight, PreviewPalette.Forest)
                     )
                 )
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = "Add coins",
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
+                tint = PreviewPalette.GoldHighlight,
+                modifier = Modifier.size(14.dp)
             )
         }
     }
@@ -208,18 +304,23 @@ internal fun PreviewBadgePill(
 ) {
     val isDark = LudoTheme.colors.isDark
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(6.dp),
         color = if (isDark) PreviewPalette.PreviewChipDarkBg else PreviewPalette.PreviewChipLightBg,
         border = BorderStroke(
-            1.dp,
+            0.8.dp,
             if (isDark) PreviewPalette.PreviewChipDarkBorder else PreviewPalette.PreviewChipLightBorder
         ),
         modifier = modifier
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = if (isDark) LudoYellowLight else LudoYellowDark,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = PreviewFonts.Sans,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.3.sp,
+                fontSize = 10.sp
+            ),
+            color = if (isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
@@ -235,11 +336,12 @@ internal fun GlossyActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    height: Dp = 56.dp,
+    height: Dp = 52.dp,
     badgeCount: Int? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    // Satin luxury tabletop button — refined bevel & subtle hairline border, no plastic glare bubble
+    val shape = RoundedCornerShape(14.dp)
     val effectiveTop = if (enabled) topColor else LudoTheme.colors.disabledBg
     val effectiveBottom = if (enabled) bottomColor else LudoTheme.colors.disabledBg
     val effectiveBorder = if (enabled) borderColor else LudoTheme.colors.cardBorder
@@ -250,41 +352,38 @@ internal fun GlossyActionButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .shadow(elevation = if (enabled) 5.dp else 0.dp, shape = shape)
+                .shadow(
+                    elevation = if (enabled) 2.5.dp else 0.dp,
+                    shape = shape,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.18f)
+                )
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(effectiveTop, effectiveBottom)))
-                .border(BorderStroke(1.8.dp, effectiveBorder), shape)
+                .border(BorderStroke(1.dp, effectiveBorder.copy(alpha = 0.85f)), shape)
                 .clickable(enabled = enabled, onClick = onClick)
         ) {
-            // Subtle glossy top highlight
+            // Very subtle top rim highlight for crafted material depth
             if (enabled) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(height * 0.44f)
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.34f), Color.Transparent)
-                            )
-                        )
+                        .height(1.dp)
+                        .padding(horizontal = 12.dp)
+                        .background(Color.White.copy(alpha = 0.28f))
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 18.dp),
-                content = {
-                    val textColor = if (enabled) contentColor else LudoTheme.colors.disabledText
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides textColor
-                    ) {
-                        content()
-                    }
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                val textColor = if (enabled) contentColor else LudoTheme.colors.disabledText
+                CompositionLocalProvider(LocalContentColor provides textColor) {
+                    content()
                 }
-            )
+            }
         }
 
         if (badgeCount != null && badgeCount > 0) {
@@ -293,16 +392,17 @@ internal fun GlossyActionButton(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = 6.dp)
-                    .size(24.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
-                    .background(LudoRed)
-                    .border(1.5.dp, Color.White, CircleShape)
+                    .background(PreviewPalette.CrimsonMuted)
+                    .border(1.2.dp, Color.White, CircleShape)
             ) {
                 Text(
                     text = badgeCount.toString(),
                     color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = PreviewFonts.Sans,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -312,14 +412,19 @@ internal fun GlossyActionButton(
 @Composable
 internal fun PreviewCardContainer(
     modifier: Modifier = Modifier,
-    elevation: Dp = 3.dp,
-    cornerRadius: Dp = 20.dp,
+    elevation: Dp = 2.dp,
+    cornerRadius: Dp = 16.dp,
     borderColor: Color? = null,
     containerColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val themeColors = LudoTheme.colors
+    val defaultBorder = if (themeColors.isDark) {
+        PreviewPalette.HairlineBorderDark
+    } else {
+        PreviewPalette.HairlineBorderLight
+    }
     val cardModifier = if (onClick != null) {
         modifier.clickable(onClick = onClick)
     } else {
@@ -328,7 +433,7 @@ internal fun PreviewCardContainer(
     Card(
         shape = RoundedCornerShape(cornerRadius),
         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-        border = BorderStroke(1.2.dp, borderColor ?: themeColors.cardBorder),
+        border = BorderStroke(0.9.dp, borderColor ?: defaultBorder),
         colors = CardDefaults.cardColors(containerColor = containerColor ?: themeColors.cardSurface),
         modifier = cardModifier
     ) {
@@ -336,146 +441,119 @@ internal fun PreviewCardContainer(
     }
 }
 
+/**
+ * Refined milled antique-gold coin medallion (replaces toy-like cartoon coin).
+ */
 @Composable
 internal fun CoinEmblem(
-    size: Dp = 28.dp,
+    size: Dp = 24.dp,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier.size(size)) {
         val r = this.size.minDimension / 2f
         val c = Offset(this.size.width / 2f, this.size.height / 2f)
-        drawCircle(color = LudoYellowDark, radius = r, center = c)
+
+        // Outer milled bronze-gold edge
+        drawCircle(color = Color(0xFF8C6615), radius = r, center = c)
+        // Brushed metallic face
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFEE8A), Color(0xFFF5B700), Color(0xFFD68D00)),
-                center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
-                radius = r * 1.25f
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF2DC96), Color(0xFFC99F3E), Color(0xFF9A721B)),
+                start = Offset(c.x - r, c.y - r),
+                end = Offset(c.x + r, c.y + r)
             ),
             radius = r * 0.88f,
             center = c
         )
+        // Engraved recessed ring
         drawCircle(
-            color = Color(0xFFC07B00),
-            radius = r * 0.66f,
+            color = Color(0xFF7E5B13).copy(alpha = 0.7f),
+            radius = r * 0.68f,
             center = c,
-            style = Stroke(width = r * 0.10f)
+            style = Stroke(width = r * 0.08f)
         )
-        // Small embossed star/shine line
-        drawLine(
-            color = Color(0xFFFFF8D1).copy(alpha = 0.85f),
-            start = Offset(c.x - r * 0.26f, c.y - r * 0.34f),
-            end = Offset(c.x + r * 0.06f, c.y - r * 0.44f),
-            strokeWidth = r * 0.13f,
-            cap = StrokeCap.Round
-        )
+        // Minimal 4-point compass diamond engraving
+        val d = r * 0.36f
+        val star = Path().apply {
+            moveTo(c.x, c.y - d)
+            lineTo(c.x + d * 0.36f, c.y - d * 0.36f)
+            lineTo(c.x + d, c.y)
+            lineTo(c.x + d * 0.36f, c.y + d * 0.36f)
+            lineTo(c.x, c.y + d)
+            lineTo(c.x - d * 0.36f, c.y + d * 0.36f)
+            lineTo(c.x - d, c.y)
+            lineTo(c.x - d * 0.36f, c.y - d * 0.36f)
+            close()
+        }
+        drawPath(star, color = Color(0xFFF8E7B2).copy(alpha = 0.9f))
+        drawPath(star, color = Color(0xFF805D14).copy(alpha = 0.55f), style = Stroke(width = r * 0.04f))
     }
 }
 
+/**
+ * Refined Shop Coin Pack artwork using the studio 3D milled-gold coin render.
+ * Tier subtly adjusts framing/presentation (no cartoon treasure chests!).
+ */
 @Composable
 internal fun CoinPackIllustration(
     tier: Int,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.size(width = 88.dp, height = 68.dp)) {
-        val w = size.width
-        val h = size.height
-
-        fun drawCoinDisc(cx: Float, cy: Float, rx: Float, ry: Float) {
-            drawOval(
-                color = Color(0xFFC27C00),
-                topLeft = Offset(cx - rx, cy - ry + 4f),
-                size = Size(rx * 2f, ry * 2f)
-            )
-            drawOval(
-                brush = Brush.verticalGradient(listOf(Color(0xFFFFEC82), Color(0xFFF4B100))),
-                topLeft = Offset(cx - rx, cy - ry),
-                size = Size(rx * 2f, ry * 2f)
-            )
-        }
-
-        if (tier <= 1) {
-            // Coin stacks
-            val stackCount = if (tier == 0) 2 else 3
-            val startX = if (tier == 0) w * 0.36f else w * 0.28f
-            val step = if (tier == 0) w * 0.28f else w * 0.22f
-            for (s in 0 until stackCount) {
-                val cx = startX + s * step
-                val layers = if (s == 1 && tier == 1) 5 else if (s == 0) 3 else 4
-                for (i in 0 until layers) {
-                    drawCoinDisc(cx, h * 0.78f - i * 8.5f, 18f, 8.5f)
-                }
+    val isFeaturedTier = tier >= 2
+    val borderColor = if (isFeaturedTier) {
+        PreviewPalette.GoldBorder.copy(alpha = 0.55f)
+    } else {
+        PreviewPalette.StudioFrameLight
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(width = 96.dp, height = 74.dp)
+    ) {
+        StudioAssetImage(
+            resId = R.drawable.img_shop_coins_3d_1798817327536,
+            contentDescription = null,
+            cornerRadius = 12.dp,
+            borderColor = borderColor,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Subtle engraved tier numeral badge in bottom-right corner
+        if (tier >= 1) {
+            val label = when (tier) {
+                1 -> "II"
+                2 -> "III"
+                else -> "IV"
             }
-            // Extra foreground coin
-            drawCoinDisc(w * 0.62f, h * 0.80f, 14f, 7f)
-        } else {
-            // Treasure chest overflowing with gold
-            val bodyTop = h * 0.38f
-            val bodyLeft = w * 0.14f
-            val bodyW = w * 0.72f
-            val bodyH = h * 0.50f
-
-            // Glow halo behind open chest
-            if (tier >= 3) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(Color(0xFFFFE56D).copy(alpha = 0.65f), Color.Transparent)
-                    ),
-                    radius = w * 0.44f,
-                    center = Offset(w * 0.5f, h * 0.44f)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(PreviewPalette.ForestDark.copy(alpha = 0.86f))
+                    .border(0.6.dp, PreviewPalette.GoldHighlight.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = PreviewFonts.Display,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PreviewPalette.GoldHighlight
                 )
             }
-
-            // Lid
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFF9C5B23), Color(0xFF6B3910))),
-                topLeft = Offset(bodyLeft - 3f, h * 0.16f),
-                size = Size(bodyW + 6f, h * 0.28f),
-                cornerRadius = CornerRadius(14f, 14f)
-            )
-            // Overflowing gold coins
-            for (i in 0..4) {
-                drawCoinDisc(w * (0.28f + i * 0.11f), h * 0.39f - (if (i == 2) 6f else 2f), 11f, 6f)
-            }
-            // Chest body
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFFB36B2A), Color(0xFF703B11))),
-                topLeft = Offset(bodyLeft, bodyTop),
-                size = Size(bodyW, bodyH),
-                cornerRadius = CornerRadius(12f, 12f)
-            )
-            // Gold straps
-            drawRect(
-                color = Color(0xFFF6BE23),
-                topLeft = Offset(bodyLeft + 10f, bodyTop),
-                size = Size(8f, bodyH)
-            )
-            drawRect(
-                color = Color(0xFFF6BE23),
-                topLeft = Offset(bodyLeft + bodyW - 18f, bodyTop),
-                size = Size(8f, bodyH)
-            )
-            // Center clasp
-            drawRoundRect(
-                color = Color(0xFFFFDF6B),
-                topLeft = Offset(w * 0.5f - 8f, bodyTop + 10f),
-                size = Size(16f, 16f),
-                cornerRadius = CornerRadius(4f, 4f)
-            )
-            drawRoundRect(
-                color = Color(0xFF8C5A00),
-                topLeft = Offset(w * 0.5f - 8f, bodyTop + 10f),
-                size = Size(16f, 16f),
-                cornerRadius = CornerRadius(4f, 4f),
-                style = Stroke(width = 2f)
-            )
         }
     }
 }
 
+/**
+ * Sophisticated engraved crest monogram badge (replaces smiling cartoon kid face).
+ */
 @Composable
 internal fun PlayerAvatarBadge(
     size: Dp = 56.dp,
     showLaurel: Boolean = false,
+    initial: String = "P",
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -487,152 +565,190 @@ internal fun PlayerAvatarBadge(
             val h = this.size.height
             val cx = w / 2f
             val cy = h / 2f
-            val outerR = w * (if (showLaurel) 0.40f else 0.48f)
+            val outerR = w * (if (showLaurel) 0.43f else 0.47f)
 
             if (showLaurel) {
-                // Warm golden laurel ring around avatar
+                // Fine brushed gold ceremonial double ring
                 drawCircle(
-                    color = LudoYellow,
-                    radius = w * 0.46f,
+                    brush = Brush.linearGradient(
+                        listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldBottom, PreviewPalette.GoldBorder)
+                    ),
+                    radius = w * 0.48f,
                     center = Offset(cx, cy),
-                    style = Stroke(width = w * 0.065f)
+                    style = Stroke(width = w * 0.032f)
                 )
-                drawArc(
-                    color = LudoYellowLight,
-                    startAngle = 140f,
-                    sweepAngle = 260f,
-                    useCenter = false,
-                    topLeft = Offset(cx - w * 0.46f, cy - w * 0.46f),
-                    size = Size(w * 0.92f, w * 0.92f),
-                    style = Stroke(width = w * 0.03f, cap = StrokeCap.Round)
+                drawCircle(
+                    color = PreviewPalette.GoldBorder.copy(alpha = 0.45f),
+                    radius = w * 0.445f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.012f)
                 )
             }
 
-            // Friendly sky-blue circular backdrop
+            // Deep emerald brushed medallion face
             drawCircle(
-                brush = Brush.verticalGradient(listOf(Color(0xFFD7EEFF), Color(0xFFA7D3FB))),
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF286C4A), Color(0xFF16472F), Color(0xFF0E2B1C)),
+                    center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
+                    radius = outerR * 1.4f
+                ),
                 radius = outerR,
                 center = Offset(cx, cy)
             )
-            // Shoulders
-            drawArc(
-                color = LudoGreen,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = true,
-                topLeft = Offset(cx - outerR * 0.72f, cy + outerR * 0.24f),
-                size = Size(outerR * 1.44f, outerR * 1.2f)
-            )
-            // Head
+            // Gold hairline bezel
             drawCircle(
-                color = Color(0xFFFAD3B0),
-                radius = outerR * 0.40f,
-                center = Offset(cx, cy - outerR * 0.06f)
-            )
-            // Hair cap
-            drawArc(
-                color = Color(0xFF4A2E1A),
-                startAngle = 190f,
-                sweepAngle = 160f,
-                useCenter = true,
-                topLeft = Offset(cx - outerR * 0.42f, cy - outerR * 0.49f),
-                size = Size(outerR * 0.84f, outerR * 0.56f)
-            )
-            // Eyes & smile
-            drawCircle(color = Color(0xFF2B1B10), radius = outerR * 0.06f, center = Offset(cx - outerR * 0.14f, cy - outerR * 0.04f))
-            drawCircle(color = Color(0xFF2B1B10), radius = outerR * 0.06f, center = Offset(cx + outerR * 0.14f, cy - outerR * 0.04f))
-            drawArc(
-                color = Color(0xFF8C4A2F),
-                startAngle = 20f,
-                sweepAngle = 140f,
-                useCenter = false,
-                topLeft = Offset(cx - outerR * 0.12f, cy + outerR * 0.03f),
-                size = Size(outerR * 0.24f, outerR * 0.16f),
-                style = Stroke(width = outerR * 0.055f, cap = StrokeCap.Round)
-            )
-            // Ring border
-            drawCircle(
-                color = if (showLaurel) LudoYellowDark else LudoGreenDark.copy(alpha = 0.35f),
+                brush = Brush.linearGradient(
+                    listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldBottom)
+                ),
                 radius = outerR,
                 center = Offset(cx, cy),
-                style = Stroke(width = w * 0.035f)
+                style = Stroke(width = w * 0.03f)
+            )
+            // Subtle inner geometric diamond frame
+            val innerR = outerR * 0.72f
+            val frame = Path().apply {
+                moveTo(cx, cy - innerR)
+                lineTo(cx + innerR, cy)
+                lineTo(cx, cy + innerR)
+                lineTo(cx - innerR, cy)
+                close()
+            }
+            drawPath(
+                path = frame,
+                color = PreviewPalette.GoldHighlight.copy(alpha = 0.22f),
+                style = Stroke(width = w * 0.016f)
             )
         }
+
+        Text(
+            text = initial.take(1).uppercase(),
+            fontFamily = PreviewFonts.Display,
+            fontWeight = FontWeight.Bold,
+            fontSize = (size.value * 0.40f).sp,
+            color = PreviewPalette.GoldHighlight
+        )
     }
 }
 
+/**
+ * Refined architectural 3D chamfered die preview for Shop Dice Skins.
+ */
 @Composable
 internal fun DiceSkinIllustration(
     bodyTop: Color,
     bodyBottom: Color,
     pipColor: Color,
     borderColor: Color,
-    size: Dp = 54.dp
+    size: Dp = 56.dp
 ) {
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
-        val h = this.size.height
-        val pad = w * 0.08f
+        val pad = w * 0.10f
         val d = w - pad * 2f
-        val cr = d * 0.22f
+        val cr = d * 0.18f
+
+        // Grounded ambient shadow
+        drawOval(
+            color = Color.Black.copy(alpha = 0.16f),
+            topLeft = Offset(pad + d * 0.06f, pad + d * 0.88f),
+            size = Size(d * 0.88f, d * 0.20f)
+        )
+        // Lower chamfer thickness edge
         drawRoundRect(
-            color = borderColor.copy(alpha = 0.3f),
-            topLeft = Offset(pad, pad + d * 0.06f),
-            size = Size(d, d),
+            color = borderColor.copy(alpha = 0.85f),
+            topLeft = Offset(pad, pad + d * 0.07f),
+            size = Size(d, d * 0.96f),
             cornerRadius = CornerRadius(cr, cr)
         )
+        // Top satin face
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(bodyTop, bodyBottom)),
+            brush = Brush.linearGradient(
+                colors = listOf(bodyTop, bodyBottom),
+                start = Offset(pad, pad),
+                end = Offset(pad + d, pad + d)
+            ),
             topLeft = Offset(pad, pad),
-            size = Size(d, d),
+            size = Size(d, d * 0.94f),
             cornerRadius = CornerRadius(cr, cr)
         )
+        // Fine hairline bevel
         drawRoundRect(
-            color = borderColor,
+            color = borderColor.copy(alpha = 0.65f),
             topLeft = Offset(pad, pad),
-            size = Size(d, d),
+            size = Size(d, d * 0.94f),
             cornerRadius = CornerRadius(cr, cr),
-            style = Stroke(width = d * 0.05f)
+            style = Stroke(width = d * 0.03f)
         )
-        val p = d * 0.095f
-        val c1 = pad + d * 0.28f
+        // Recessed machined pips with subtle inner highlight
+        val p = d * 0.082f
+        val c1 = pad + d * 0.27f
         val c2 = pad + d * 0.50f
-        val c3 = pad + d * 0.72f
+        val c3 = pad + d * 0.73f
+        val y1 = pad + d * 0.25f
+        val y2 = pad + d * 0.47f
+        val y3 = pad + d * 0.69f
         listOf(
-            Offset(c1, c1), Offset(c3, c1),
-            Offset(c2, c2),
-            Offset(c1, c3), Offset(c3, c3)
+            Offset(c1, y1), Offset(c3, y1),
+            Offset(c2, y2),
+            Offset(c1, y3), Offset(c3, y3)
         ).forEach { pos ->
+            drawCircle(color = Color.White.copy(alpha = 0.3f), radius = p * 1.12f, center = Offset(pos.x, pos.y + 1.2f))
             drawCircle(color = pipColor, radius = p, center = pos)
         }
     }
 }
 
+/**
+ * Refined brushed-gold architectural crown emblem (clean geometry, no cartoon gems).
+ */
 @Composable
 internal fun CrownEmblem(size: Dp = 44.dp, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
         val path = Path().apply {
-            moveTo(w * 0.14f, h * 0.76f)
-            lineTo(w * 0.08f, h * 0.30f)
-            lineTo(w * 0.34f, h * 0.50f)
-            lineTo(w * 0.50f, h * 0.18f)
-            lineTo(w * 0.66f, h * 0.50f)
-            lineTo(w * 0.92f, h * 0.30f)
-            lineTo(w * 0.86f, h * 0.76f)
+            moveTo(w * 0.16f, h * 0.72f)
+            lineTo(w * 0.11f, h * 0.32f)
+            lineTo(w * 0.33f, h * 0.51f)
+            lineTo(w * 0.50f, h * 0.20f)
+            lineTo(w * 0.67f, h * 0.51f)
+            lineTo(w * 0.89f, h * 0.32f)
+            lineTo(w * 0.84f, h * 0.72f)
             close()
         }
-        drawPath(path, Brush.verticalGradient(listOf(Color(0xFFFFE56B), Color(0xFFEFA100))))
-        drawPath(path, LudoYellowDark, style = Stroke(width = w * 0.04f))
-        drawRoundRect(
-            color = LudoYellowDark,
-            topLeft = Offset(w * 0.14f, h * 0.72f),
-            size = Size(w * 0.72f, h * 0.12f),
-            cornerRadius = CornerRadius(6f, 6f)
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldTop, PreviewPalette.GoldBottom),
+                start = Offset(w * 0.15f, h * 0.2f),
+                end = Offset(w * 0.85f, h * 0.8f)
+            )
         )
-        drawCircle(color = LudoRed, radius = w * 0.06f, center = Offset(w * 0.50f, h * 0.62f))
-        drawCircle(color = LudoBlue, radius = w * 0.042f, center = Offset(w * 0.30f, h * 0.64f))
-        drawCircle(color = LudoGreenLight, radius = w * 0.042f, center = Offset(w * 0.70f, h * 0.64f))
+        drawPath(
+            path = path,
+            color = PreviewPalette.GoldBorder,
+            style = Stroke(width = w * 0.032f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        // Band base
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                listOf(PreviewPalette.GoldBorder, PreviewPalette.GoldTop, PreviewPalette.GoldBorder)
+            ),
+            topLeft = Offset(w * 0.16f, h * 0.70f),
+            size = Size(w * 0.68f, h * 0.11f),
+            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
+        )
+        // Minimal finial pearls
+        listOf(
+            Offset(w * 0.11f, h * 0.30f),
+            Offset(w * 0.50f, h * 0.18f),
+            Offset(w * 0.89f, h * 0.30f)
+        ).forEach { tip ->
+            drawCircle(color = PreviewPalette.GoldHighlight, radius = w * 0.042f, center = tip)
+            drawCircle(color = PreviewPalette.GoldBorder, radius = w * 0.042f, center = tip, style = Stroke(width = w * 0.015f))
+        }
+        // Subtle emerald center inlay
+        drawCircle(color = PreviewPalette.Forest, radius = w * 0.052f, center = Offset(w * 0.50f, h * 0.59f))
+        drawCircle(color = PreviewPalette.GoldHighlight.copy(alpha = 0.75f), radius = w * 0.052f, center = Offset(w * 0.50f, h * 0.59f), style = Stroke(width = w * 0.015f))
     }
 }

@@ -20,12 +20,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MonetizationOn
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,20 +49,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ads.AdConstants
 import com.example.game.GameSettings
-import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellowDark
 
 private enum class ShopCategory(val label: String, val icon: ImageVector) {
-    COINS("Coins", Icons.Filled.MonetizationOn),
-    DICE_SKINS("Dice Skins", Icons.Filled.Casino),
-    BOARD_THEMES("Board Themes", Icons.Filled.Palette),
-    VIP("VIP", Icons.Filled.WorkspacePremium)
+    COINS("Coins", Icons.Outlined.MonetizationOn),
+    DICE_SKINS("Dice Skins", Icons.Outlined.Casino),
+    BOARD_THEMES("Board Themes", Icons.Outlined.GridView),
+    VIP("VIP", Icons.Outlined.WorkspacePremium)
 }
 
 private data class CoinPackPreviewItem(
@@ -101,18 +98,18 @@ private val COIN_PACK_PREVIEWS = listOf(
 )
 
 private val DICE_SKIN_PREVIEWS = listOf(
-    DiceSkinPreviewItem("classic_ivory", "Classic Ivory", "Included default 3D die", Color(0xFFFFFFFF), Color(0xFFEDE7D9), Color(0xFF1E2638), Color(0xFFBDB39B), isDefault = true),
-    DiceSkinPreviewItem("golden_royal", "Golden Royal", "Gilded tabletop finish", Color(0xFFFFE67A), Color(0xFFF0A900), Color(0xFF5A3700), Color(0xFFC58200)),
-    DiceSkinPreviewItem("emerald_gem", "Emerald Crystal", "Lush green accent pips", Color(0xFFBDF7CE), Color(0xFF39C168), Color(0xFF0A4D22), Color(0xFF157D39)),
-    DiceSkinPreviewItem("ocean_blue", "Ocean Sapphire", "Cool sky-blue die body", Color(0xFFCAE9FF), Color(0xFF3A9BF5), Color(0xFF0A3973), Color(0xFF1462BA))
+    DiceSkinPreviewItem("classic_ivory", "Classic Ivory", "Included default 3D die", Color(0xFFFAF7EF), Color(0xFFE7DEC9), Color(0xFF1F2420), Color(0xFFAFA287), isDefault = true),
+    DiceSkinPreviewItem("golden_royal", "Golden Royal", "Brushed antique gold finish", Color(0xFFEBD38C), Color(0xFFC29530), Color(0xFF3E2A06), Color(0xFF8C6615)),
+    DiceSkinPreviewItem("emerald_gem", "Emerald Crystal", "Deep forest satin resin", Color(0xFF3E7B5B), Color(0xFF184A32), Color(0xFFF3E2AB), Color(0xFF0E2F1F)),
+    DiceSkinPreviewItem("ocean_blue", "Ocean Sapphire", "Muted slate-sapphire resin", Color(0xFF4B6D87), Color(0xFF233B4E), Color(0xFFEBE4D3), Color(0xFF172736))
 )
 
 // Mirrors the existing Board Theme IDs and costs used by GameDataStore
 private val SHOP_BOARD_THEMES = listOf(
-    ShopBoardThemeItem("classic_wood", "Classic Oak", "Warm walnut & gold inlay", 0, Color(0xFF7D4E26), Color(0xFFF5B700)),
-    ShopBoardThemeItem("royal_emerald", "Royal Emerald", "Lush emerald crest", 100, Color(0xFF1A4F32), Color(0xFF47DF84)),
-    ShopBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight royal crown finish", 200, Color(0xFF22376E), Color(0xFF69B2FF)),
-    ShopBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded board", 300, Color(0xFF835B14), Color(0xFFFFCF4D))
+    ShopBoardThemeItem("classic_wood", "Classic Oak", "Warm walnut & gold inlay", 0, Color(0xFF623D22), Color(0xFFD5AF4E)),
+    ShopBoardThemeItem("royal_emerald", "Royal Emerald", "Deep forest baize & brass", 100, Color(0xFF16472F), Color(0xFFC59B38)),
+    ShopBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight slate & satin gold", 200, Color(0xFF1D2E49), Color(0xFFD8BC73)),
+    ShopBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded walnut", 300, Color(0xFF6B4C16), Color(0xFFEBD38C))
 )
 
 @Composable
@@ -132,7 +129,7 @@ fun ShopScreen(
     }
     var previewDialogMessage by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scrollState = rememberScrollState()
-    androidx.compose.runtime.LaunchedEffect(selectedCategory) {
+    LaunchedEffect(selectedCategory) {
         scrollState.scrollTo(0)
     }
     val themeColors = LudoTheme.colors
@@ -151,31 +148,30 @@ fun ShopScreen(
             }
         )
 
-        // Category Segment Tabs (pinned below header for instant category switching)
+        // Category Segment Tabs (pinned below header, refined Forest Green + Antique Gold)
         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             PreviewCardContainer(
-                cornerRadius = 18.dp,
-                elevation = 2.dp,
+                cornerRadius = 14.dp,
+                elevation = 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(5.dp),
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ShopCategory.entries.forEach { category ->
                         val isSelected = selectedCategory == category
                         val tabBg = if (isSelected) {
-                            Brush.verticalGradient(listOf(PreviewPalette.GreenTop, PreviewPalette.GreenBottom))
+                            Brush.verticalGradient(listOf(PreviewPalette.ForestLight, PreviewPalette.Forest))
                         } else {
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                         }
-                        val tint = if (isSelected) Color.White else when (category) {
-                            ShopCategory.COINS -> if (themeColors.isDark) GoldAccent else LudoYellowDark
-                            ShopCategory.DICE_SKINS -> LudoBlue
-                            ShopCategory.BOARD_THEMES -> LudoGreen
-                            ShopCategory.VIP -> if (themeColors.isDark) GoldAccent else LudoYellowDark
+                        val tint = if (isSelected) {
+                            PreviewPalette.GoldHighlight
+                        } else {
+                            themeColors.textSecondary
                         }
 
                         Column(
@@ -183,29 +179,31 @@ fun ShopScreen(
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 60.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .defaultMinSize(minHeight = 56.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(tabBg)
                                 .clickable {
                                     onButtonTapSound()
                                     selectedCategory = category
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp)
+                                .padding(vertical = 7.dp, horizontal = 3.dp)
                                 .testTag("shop_tab_${category.name.lowercase()}")
                         ) {
                             Icon(
                                 imageVector = category.icon,
                                 contentDescription = category.label,
                                 tint = tint,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = category.label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isSelected) Color.White else themeColors.textPrimary,
+                                color = if (isSelected) Color(0xFFF9F6EE) else themeColors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -225,10 +223,10 @@ fun ShopScreen(
         ) {
             when (selectedCategory) {
                 ShopCategory.COINS -> {
-                    // Real Unity Ads Rewarded Video option (connected!)
+                    // Connected Unity Ads Rewarded Video option
                     PreviewCardContainer(
-                        borderColor = LudoGreen,
-                        containerColor = themeColors.resumeCardBg,
+                        borderColor = PreviewPalette.Forest.copy(alpha = 0.5f),
+                        containerColor = if (themeColors.isDark) PreviewPalette.LiveChipDarkBg else PreviewPalette.LiveChipLightBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -238,46 +236,52 @@ fun ShopScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CoinEmblem(size = 36.dp)
+                                CoinEmblem(size = 34.dp)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Free Coins • Watch Ad",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        text = "Complimentary Coins",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = PreviewFonts.Display,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = themeColors.textPrimary
                                     )
                                     Text(
                                         text = "Earn +${AdConstants.REWARDED_COINS_AMOUNT} Coins after watching a rewarded ad",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
                                         color = themeColors.textSecondary
                                     )
                                 }
                             }
                             GlossyActionButton(
-                                topColor = PreviewPalette.GreenTop,
-                                bottomColor = PreviewPalette.GreenBottom,
-                                borderColor = PreviewPalette.GreenBorder,
-                                contentColor = Color.White,
+                                topColor = PreviewPalette.ForestLight,
+                                bottomColor = PreviewPalette.Forest,
+                                borderColor = PreviewPalette.ForestDark,
+                                contentColor = Color(0xFFF9F6EE),
                                 enabled = !isRewardedAdBusy,
-                                height = 48.dp,
+                                height = 46.dp,
                                 onClick = {
                                     onButtonTapSound()
                                     onWatchRewardedAd()
                                 },
                                 modifier = Modifier.testTag("shop_watch_ad_button")
                             ) {
-                                Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.CardGiftcard, contentDescription = null, tint = PreviewPalette.GoldHighlight, modifier = Modifier.size(17.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (isRewardedAdBusy) "Loading Ad..." else "Watch Ad • +${AdConstants.REWARDED_COINS_AMOUNT}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = PreviewFonts.Sans,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
                             if (!rewardStatusMessage.isNullOrBlank()) {
                                 Text(
                                     text = rewardStatusMessage,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = themeColors.accentText
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
+                                    color = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.Forest
                                 )
                             }
                         }
@@ -290,13 +294,16 @@ fun ShopScreen(
                     ) {
                         Text(
                             text = "Coin Packs",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         PreviewBadgePill(text = "Billing Not Connected")
                     }
 
-                    // 2x2 Coin Pack Grid
+                    // 2x2 Coin Pack Grid (studio 3D milled gold coin stacks)
                     COIN_PACK_PREVIEWS.chunked(2).forEach { pair ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,7 +323,6 @@ fun ShopScreen(
                         }
                     }
 
-                    // VIP teaser banner (matches reference bottom banner)
                     VipPreviewBanner(
                         onClick = {
                             onButtonTapSound()
@@ -333,7 +339,10 @@ fun ShopScreen(
                     ) {
                         Text(
                             text = "Dice Skins",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         PreviewBadgePill(text = "UI Preview")
@@ -345,7 +354,7 @@ fun ShopScreen(
                         ) {
                             pair.forEach { skin ->
                                 PreviewCardContainer(
-                                    borderColor = if (skin.isDefault) LudoGreen else themeColors.cardBorder,
+                                    borderColor = if (skin.isDefault) PreviewPalette.Forest else null,
                                     onClick = {
                                         onButtonTapSound()
                                         previewDialogMessage = if (skin.isDefault) {
@@ -368,29 +377,52 @@ fun ShopScreen(
                                             pipColor = skin.pipColor,
                                             borderColor = skin.borderColor
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(10.dp))
                                         Text(
                                             text = skin.title,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = PreviewFonts.Display,
+                                                fontWeight = FontWeight.Bold
+                                            ),
                                             color = themeColors.textPrimary,
                                             textAlign = TextAlign.Center
                                         )
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = skin.subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                                             color = themeColors.textSecondary,
                                             textAlign = TextAlign.Center,
                                             maxLines = 2
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(10.dp))
                                         Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = if (skin.isDefault) LudoGreen else themeColors.accentMutedBg
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (skin.isDefault) {
+                                                PreviewPalette.Forest
+                                            } else if (themeColors.isDark) {
+                                                PreviewPalette.PreviewChipDarkBg
+                                            } else {
+                                                PreviewPalette.PreviewChipLightBg
+                                            },
+                                            border = if (skin.isDefault) null else BorderStroke(
+                                                0.8.dp,
+                                                if (themeColors.isDark) PreviewPalette.PreviewChipDarkBorder else PreviewPalette.PreviewChipLightBorder
+                                            )
                                         ) {
                                             Text(
                                                 text = if (skin.isDefault) "Active" else "Preview",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = if (skin.isDefault) Color.White else themeColors.accentText,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = PreviewFonts.Sans,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = if (skin.isDefault) {
+                                                    PreviewPalette.GoldHighlight
+                                                } else if (themeColors.isDark) {
+                                                    PreviewPalette.GoldTextDark
+                                                } else {
+                                                    PreviewPalette.GoldTextLight
+                                                },
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                             )
                                         }
@@ -409,17 +441,28 @@ fun ShopScreen(
                     ) {
                         Text(
                             text = "Board Themes",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         Surface(
-                            shape = RoundedCornerShape(50),
-                            color = LudoGreen.copy(alpha = 0.14f)
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (themeColors.isDark) PreviewPalette.LiveChipDarkBg else PreviewPalette.LiveChipLightBg,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (themeColors.isDark) PreviewPalette.LiveChipDarkBorder else PreviewPalette.LiveChipLightBorder
+                            )
                         ) {
                             Text(
                                 text = "Live Unlock",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = LudoGreen,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = PreviewFonts.Sans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp
+                                ),
+                                color = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -432,8 +475,13 @@ fun ShopScreen(
                         val missing = (item.cost - settings.coinsBalance).coerceAtLeast(0)
 
                         PreviewCardContainer(
-                            borderColor = if (isSelected) themeColors.accentBorder else themeColors.cardBorder,
-                            containerColor = if (isSelected) themeColors.accentMutedBg else themeColors.cardSurface,
+                            borderColor = if (isSelected) PreviewPalette.GoldBorder else null,
+                            containerColor = if (isSelected) {
+                                if (themeColors.isDark) PreviewPalette.ForestDark.copy(alpha = 0.45f)
+                                else PreviewPalette.LiveChipLightBg
+                            } else {
+                                themeColors.cardSurface
+                            },
                             onClick = if (isUnlocked || canAfford) {
                                 {
                                     onButtonTapSound()
@@ -453,18 +501,29 @@ fun ShopScreen(
                                     .defaultMinSize(minHeight = 68.dp)
                                     .padding(14.dp)
                             ) {
+                                // Refined inlaid board swatch
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(item.swatchPrimary)
-                                        .border(2.5.dp, item.swatchAccent, RoundedCornerShape(12.dp))
-                                )
+                                        .border(2.dp, item.swatchAccent, RoundedCornerShape(10.dp))
+                                        .padding(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .border(0.8.dp, item.swatchAccent.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = item.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = PreviewFonts.Display,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = themeColors.textPrimary
                                     )
                                     Text(
@@ -473,18 +532,23 @@ fun ShopScreen(
                                         } else {
                                             item.subtitle
                                         },
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
                                         color = themeColors.textSecondary
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(50),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = when {
-                                        isSelected -> LudoGreen
-                                        isUnlocked -> themeColors.accentMutedBg
+                                        isSelected -> PreviewPalette.Forest
+                                        isUnlocked -> if (themeColors.isDark) PreviewPalette.LiveChipDarkBg else PreviewPalette.LiveChipLightBg
                                         canAfford -> PreviewPalette.GoldTop
                                         else -> themeColors.disabledBg
+                                    },
+                                    border = if (isUnlocked && !isSelected) {
+                                        BorderStroke(0.8.dp, PreviewPalette.Forest.copy(alpha = 0.45f))
+                                    } else {
+                                        null
                                     }
                                 ) {
                                     Row(
@@ -493,9 +557,9 @@ fun ShopScreen(
                                     ) {
                                         if (isSelected) {
                                             Icon(
-                                                Icons.Filled.CheckCircle,
+                                                Icons.Outlined.CheckCircle,
                                                 contentDescription = null,
-                                                tint = Color.White,
+                                                tint = PreviewPalette.GoldHighlight,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -506,10 +570,13 @@ fun ShopScreen(
                                                 isUnlocked -> "Equip"
                                                 else -> "${item.cost} Coins"
                                             },
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = PreviewFonts.Sans,
+                                                fontWeight = FontWeight.Bold
+                                            ),
                                             color = when {
-                                                isSelected -> Color.White
-                                                isUnlocked -> themeColors.accentText
+                                                isSelected -> Color(0xFFF9F6EE)
+                                                isUnlocked -> if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest
                                                 canAfford -> PreviewPalette.GoldInk
                                                 else -> themeColors.disabledText
                                             }
@@ -531,19 +598,22 @@ fun ShopScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(22.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            CrownEmblem(size = 64.dp)
+                            CrownEmblem(size = 58.dp)
                             Text(
                                 text = "VIP Club",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = PreviewFonts.Display,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = themeColors.textPrimary
                             )
                             PreviewBadgePill(text = "UI Preview • Billing Not Connected")
                             Text(
-                                text = "Planned perks for a future release:\n• Exclusive board & dice cosmetics\n• Bonus daily login rewards\n• Special profile frame",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Planned perks for a future release:\n• Exclusive board & dice finishes\n• Bonus daily login rewards\n• Engraved profile frame",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = PreviewFonts.Sans),
                                 color = themeColors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
@@ -553,7 +623,7 @@ fun ShopScreen(
                                 bottomColor = PreviewPalette.GoldBottom,
                                 borderColor = PreviewPalette.GoldBorder,
                                 contentColor = PreviewPalette.GoldInk,
-                                height = 50.dp,
+                                height = 48.dp,
                                 onClick = {
                                     onButtonTapSound()
                                     previewDialogMessage = "VIP Preview Only" to
@@ -563,7 +633,10 @@ fun ShopScreen(
                             ) {
                                 Text(
                                     text = "Preview Only • Coming Later",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = PreviewFonts.Sans,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
                         }
@@ -579,11 +652,31 @@ fun ShopScreen(
         AlertDialog(
             onDismissRequest = { previewDialogMessage = null },
             containerColor = themeColors.cardElevated,
-            title = { Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = themeColors.textPrimary) },
-            text = { Text(body, style = MaterialTheme.typography.bodyMedium, color = themeColors.textSecondary) },
+            title = {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = themeColors.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = PreviewFonts.Sans),
+                    color = themeColors.textSecondary
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { previewDialogMessage = null }) {
-                    Text("OK", color = LudoGreen, fontWeight = FontWeight.Bold)
+                    Text(
+                        "OK",
+                        fontFamily = PreviewFonts.Sans,
+                        color = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         )
@@ -599,11 +692,11 @@ private fun CoinPackPreviewCard(
     val themeColors = LudoTheme.colors
     Box(modifier = modifier) {
         PreviewCardContainer(
-            borderColor = if (item.featuredTag != null) PreviewPalette.GoldBorder else themeColors.cardBorder,
+            borderColor = if (item.featuredTag != null) PreviewPalette.GoldBorder.copy(alpha = 0.8f) else null,
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
+                .padding(top = 9.dp)
                 .testTag("shop_coin_pack_${item.id}")
         ) {
             Column(
@@ -614,33 +707,44 @@ private fun CoinPackPreviewCard(
             ) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = themeColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 CoinPackIllustration(tier = item.tier)
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CoinEmblem(size = 18.dp)
+                    CoinEmblem(size = 16.dp)
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = formatCompactCoins(item.coins),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PreviewFonts.Sans,
+                            fontWeight = FontWeight.Bold
+                        ),
                         color = themeColors.textPrimary
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = LudoGreen,
+                    shape = RoundedCornerShape(8.dp),
+                    color = PreviewPalette.Forest,
+                    border = BorderStroke(0.6.dp, PreviewPalette.GoldHighlight.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = item.priceLabel,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = PreviewFonts.Sans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        ),
+                        color = Color(0xFFF9F6EE),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 7.dp)
                     )
@@ -650,16 +754,21 @@ private fun CoinPackPreviewCard(
 
         if (item.featuredTag != null) {
             Surface(
-                shape = RoundedCornerShape(50),
-                color = LudoRed,
-                border = BorderStroke(1.dp, Color.White),
+                shape = RoundedCornerShape(6.dp),
+                color = PreviewPalette.ForestDark,
+                border = BorderStroke(0.8.dp, PreviewPalette.GoldTop),
                 modifier = Modifier.align(Alignment.TopCenter)
             ) {
                 Text(
                     text = item.featuredTag,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = PreviewFonts.Sans,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.3.sp
+                    ),
+                    color = PreviewPalette.GoldHighlight,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
                 )
             }
         }
@@ -668,7 +777,7 @@ private fun CoinPackPreviewCard(
 
 @Composable
 private fun VipPreviewBanner(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -676,37 +785,44 @@ private fun VipPreviewBanner(onClick: () -> Unit) {
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFFB36B00), Color(0xFFD9900B), Color(0xFFE5A412))
+                    listOf(PreviewPalette.ForestDark, PreviewPalette.Forest, PreviewPalette.ForestDark)
                 )
             )
-            .border(1.5.dp, Color(0xFFFFE57D), shape)
+            .border(1.dp, PreviewPalette.GoldTop.copy(alpha = 0.85f), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("shop_vip_banner")
     ) {
-        CrownEmblem(size = 42.dp)
-        Spacer(modifier = Modifier.width(10.dp))
+        CrownEmblem(size = 38.dp)
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "VIP Membership",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = Color.White
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = PreviewFonts.Display,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = PreviewPalette.GoldHighlight
             )
             Text(
-                text = "Preview planned perks",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFFFF5CC)
+                text = "Preview planned membership perks",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
+                color = Color(0xFFDCD6C5)
             )
         }
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color.White
+            shape = RoundedCornerShape(8.dp),
+            color = PreviewPalette.GoldTop
         ) {
             Text(
                 text = "View",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = Color(0xFF945E00),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                ),
+                color = PreviewPalette.GoldInk,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
             )
         }
     }

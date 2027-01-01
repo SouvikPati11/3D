@@ -20,9 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,15 +29,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.game.GameSettings
-import com.example.ui.components.SnakesAndLaddersIcon
 import com.example.ui.theme.LudoTheme
 
 @Composable
@@ -76,26 +73,19 @@ fun GameModesScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Mode 1: Play Computer (Full-width featured card)
+            // Mode 1: Play Computer (Full-width featured card with studio 3D monitor render)
             ModeTileCard(
                 title = "Play Computer",
-                subtitle = "2–4 Players • Easy, Medium & Hard AI",
+                subtitle = "2–4 Players • Instant Offline Match",
                 topColor = PreviewPalette.GoldTop,
                 bottomColor = PreviewPalette.GoldBottom,
                 borderColor = PreviewPalette.GoldBorder,
-                textColor = PreviewPalette.GoldInk,
+                labelColor = PreviewPalette.GoldInk,
                 onClick = {
                     onButtonTapSound()
                     onPlayComputer()
                 },
-                iconContent = {
-                    Icon(
-                        imageVector = Icons.Filled.SportsEsports,
-                        contentDescription = "Play Computer",
-                        tint = PreviewPalette.GoldInk,
-                        modifier = Modifier.size(42.dp)
-                    )
-                },
+                iconContent = { PlayComputer3DIcon(size = 76.dp) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("modes_play_computer_card")
@@ -109,21 +99,14 @@ fun GameModesScreen(
                 ModeSquareCard(
                     title = "Local Multiplayer",
                     subtitle = "2–4 Players\nPass & Play",
-                    topColor = PreviewPalette.GreenTop,
-                    bottomColor = PreviewPalette.GreenBottom,
-                    borderColor = PreviewPalette.GreenBorder,
+                    topColor = PreviewPalette.ForestLight,
+                    bottomColor = PreviewPalette.Forest,
+                    borderColor = PreviewPalette.ForestDark,
                     onClick = {
                         onButtonTapSound()
                         onLocalMultiplayer()
                     },
-                    iconContent = {
-                        Icon(
-                            imageVector = Icons.Filled.Group,
-                            contentDescription = "Local Multiplayer",
-                            tint = Color.White,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    },
+                    iconContent = { LocalMultiplayer3DIcon(size = 82.dp) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("modes_local_multiplayer_card")
@@ -139,12 +122,7 @@ fun GameModesScreen(
                         onButtonTapSound()
                         onSnakesAndLadders()
                     },
-                    iconContent = {
-                        SnakesAndLaddersIcon(
-                            modifier = Modifier.size(44.dp),
-                            iconDescription = "Snakes and Ladders"
-                        )
-                    },
+                    iconContent = { SnakesAndLadders3DIcon(size = 82.dp) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("modes_snakes_card")
@@ -161,12 +139,15 @@ fun GameModesScreen(
                 ) {
                     Text(
                         text = "Offline Tabletop Collection",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = PreviewFonts.Display,
+                            fontWeight = FontWeight.Bold
+                        ),
                         color = themeColors.textPrimary
                     )
                     Text(
                         text = "All three modes shown above work offline with automatic match save & resume. Online multiplayer, private rooms, and tournaments are not included in this build.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
                         color = themeColors.textSecondary
                     )
                 }
@@ -184,57 +165,58 @@ private fun ModeTileCard(
     topColor: Color,
     bottomColor: Color,
     borderColor: Color,
-    textColor: Color,
+    labelColor: Color,
     onClick: () -> Unit,
     iconContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    val themeColors = LudoTheme.colors
+    PreviewCardContainer(
+        cornerRadius = 18.dp,
+        borderColor = borderColor.copy(alpha = 0.6f),
+        onClick = onClick,
         modifier = modifier
-            .defaultMinSize(minHeight = 112.dp)
-            .shadow(4.dp, shape)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-            .border(BorderStroke(1.8.dp, borderColor), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .size(66.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.White.copy(alpha = 0.34f))
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 104.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
         ) {
             iconContent()
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = textColor
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = textColor.copy(alpha = 0.85f)
-            )
-        }
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = 0.86f)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = "Start $title",
-                tint = borderColor,
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = themeColors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
+                    color = themeColors.textSecondary
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(8.dp)
-                    .size(22.dp)
-            )
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
+                    .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Start $title",
+                    tint = labelColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -250,41 +232,61 @@ private fun ModeSquareCard(
     iconContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    val themeColors = LudoTheme.colors
+    PreviewCardContainer(
+        cornerRadius = 18.dp,
+        borderColor = borderColor.copy(alpha = 0.55f),
+        onClick = onClick,
         modifier = modifier
-            .defaultMinSize(minHeight = 168.dp)
-            .shadow(4.dp, shape)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-            .border(BorderStroke(1.8.dp, borderColor), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 16.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .size(62.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.White.copy(alpha = 0.24f))
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp)
         ) {
             iconContent()
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PreviewFonts.Display,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = themeColors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
+                color = themeColors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = bottomColor,
+                border = BorderStroke(0.7.dp, borderColor),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
+                        .padding(vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Play",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = PreviewFonts.Sans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        ),
+                        color = PreviewPalette.GoldHighlight
+                    )
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-            color = Color.White,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.90f),
-            textAlign = TextAlign.Center
-        )
     }
 }

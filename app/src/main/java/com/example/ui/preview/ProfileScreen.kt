@@ -1,6 +1,7 @@
 package com.example.ui.preview
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,15 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MonetizationOn
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,14 +51,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.game.GameSettings
-import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoGreen
-import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellowDark
 
 @Composable
 fun ProfileScreen(
@@ -75,8 +72,13 @@ fun ProfileScreen(
     val totalGames = settings.processedMatchIds.size
     val unlockedThemes = settings.unlockedBoardThemes.size
     val bonusClaims = settings.claimedResultBonusMatchIds.size
+    val bonusRatePercent = if (totalGames > 0) ((bonusClaims * 100) / totalGames).coerceIn(0, 100) else null
     val level = (totalGames / 5) + 1
     val xpWithinLevel = totalGames % 5
+    val goldAccent = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight
+    val forestAccent = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.Forest
+    val slateAccent = if (themeColors.isDark) Color(0xFF8AB5AF) else PreviewPalette.BlueTop
+    val dividerColor = if (themeColors.isDark) PreviewPalette.HairlineBorderDark else PreviewPalette.HairlineBorderLight
 
     Column(modifier = modifier.fillMaxSize()) {
         PreviewTopHeader(
@@ -101,7 +103,7 @@ fun ProfileScreen(
                         .testTag("profile_settings_icon")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Settings,
+                        imageVector = Icons.Outlined.Settings,
                         contentDescription = "Settings",
                         tint = themeColors.textPrimary
                     )
@@ -117,97 +119,161 @@ fun ProfileScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Avatar + Level Card (Offline local profile — no login!)
-            PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
+            // Engraved Monogram Crest + Level Card (Offline local profile — no login required)
+            PreviewCardContainer(
+                borderColor = PreviewPalette.GoldBorder.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
                 ) {
-                    PlayerAvatarBadge(size = 82.dp, showLaurel = true)
+                    PlayerAvatarBadge(size = 80.dp, showLaurel = true, initial = "P")
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Player",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = themeColors.textPrimary
                         )
                         Text(
                             text = "Offline Local Profile • No Login Needed",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
                             color = themeColors.textSecondary
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(7.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                shape = RoundedCornerShape(50),
-                                color = LudoGreen
+                                shape = RoundedCornerShape(6.dp),
+                                color = PreviewPalette.Forest
                             ) {
                                 Text(
                                     text = "Level $level",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = PreviewFonts.Sans,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = PreviewPalette.GoldHighlight,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                             PreviewBadgePill(text = "Local XP")
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(
                             progress = { (xpWithinLevel / 5f).coerceIn(0.08f, 1f) },
-                            color = PreviewPalette.GoldBottom,
-                            trackColor = themeColors.cardBorder.copy(alpha = 0.45f),
+                            color = PreviewPalette.GoldTop,
+                            trackColor = dividerColor.copy(alpha = 0.7f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(8.dp)
+                                .height(5.dp)
                                 .clip(RoundedCornerShape(50))
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "$xpWithinLevel / 5 matches to next level",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = PreviewFonts.Sans,
+                                fontSize = 10.5.sp
+                            ),
                             color = themeColors.textSecondary
                         )
                     }
                 }
             }
 
-            // Stats Row (uses real local persisted counts where available)
+            // Stats Row (uses real local persisted counts)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 ProfileStatTile(
-                    icon = Icons.Filled.EmojiEvents,
-                    iconColor = if (themeColors.isDark) GoldAccent else LudoYellowDark,
+                    icon = Icons.Outlined.EmojiEvents,
+                    iconColor = goldAccent,
                     value = bonusClaims.toString(),
                     label = "Bonus Wins",
                     modifier = Modifier.weight(1f)
                 )
                 ProfileStatTile(
-                    icon = Icons.Filled.SportsEsports,
-                    iconColor = LudoGreen,
+                    icon = Icons.Outlined.SportsEsports,
+                    iconColor = forestAccent,
                     value = totalGames.toString(),
                     label = "Total Games",
                     modifier = Modifier.weight(1f)
                 )
                 ProfileStatTile(
-                    icon = Icons.Filled.LocalFireDepartment,
-                    iconColor = LudoRed,
+                    icon = Icons.Outlined.GridView,
+                    iconColor = slateAccent,
                     value = "$unlockedThemes/4",
                     label = "Themes",
                     modifier = Modifier.weight(1f)
                 )
             }
 
+            // Compact Win Rate Summary Card
+            PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Bonus Win Rate",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = PreviewFonts.Display,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = themeColors.textPrimary
+                        )
+                        Text(
+                            text = bonusRatePercent?.let { "$it%" } ?: "—",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PreviewFonts.Sans,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = goldAccent
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (bonusRatePercent ?: 0) / 100f },
+                        color = PreviewPalette.Forest,
+                        trackColor = dividerColor.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                    Text(
+                        text = if (totalGames == 0) {
+                            "Complete a match to begin recording local performance."
+                        } else {
+                            "Based on $bonusClaims claimed bonus wins across $totalGames completed matches."
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = PreviewFonts.Sans),
+                        color = themeColors.textSecondary
+                    )
+                }
+            }
+
             // Profile Action Menu
             PreviewCardContainer(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ProfileMenuRow(
-                        icon = Icons.Filled.MonetizationOn,
-                        iconColor = if (themeColors.isDark) GoldAccent else LudoYellowDark,
+                        icon = Icons.Outlined.MonetizationOn,
+                        iconColor = goldAccent,
                         title = "My Wallet",
                         trailingText = formatCompactCoins(settings.coinsBalance),
                         onClick = {
@@ -216,10 +282,10 @@ fun ProfileScreen(
                         },
                         modifier = Modifier.testTag("profile_wallet_row")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
                     ProfileMenuRow(
-                        icon = Icons.Filled.BarChart,
-                        iconColor = LudoBlue,
+                        icon = Icons.Outlined.BarChart,
+                        iconColor = slateAccent,
                         title = "Game Statistics",
                         onClick = {
                             onButtonTapSound()
@@ -227,10 +293,10 @@ fun ProfileScreen(
                         },
                         modifier = Modifier.testTag("profile_stats_row")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
                     ProfileMenuRow(
-                        icon = Icons.Filled.Settings,
-                        iconColor = LudoGreen,
+                        icon = Icons.Outlined.Settings,
+                        iconColor = forestAccent,
                         title = "Settings",
                         onClick = {
                             onButtonTapSound()
@@ -238,10 +304,10 @@ fun ProfileScreen(
                         },
                         modifier = Modifier.testTag("profile_settings_row")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
                     ProfileMenuRow(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        iconColor = if (themeColors.isDark) GoldAccent else LudoYellowDark,
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        iconColor = goldAccent,
                         title = "Help & Support",
                         onClick = {
                             onButtonTapSound()
@@ -249,10 +315,10 @@ fun ProfileScreen(
                         },
                         modifier = Modifier.testTag("profile_help_row")
                     )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = themeColors.cardBorder.copy(alpha = 0.6f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = dividerColor)
                     ProfileMenuRow(
-                        icon = Icons.Filled.Info,
-                        iconColor = LudoRed,
+                        icon = Icons.Outlined.Info,
+                        iconColor = PreviewPalette.CrimsonMuted,
                         title = "About App",
                         trailingText = "v${BuildConfig.VERSION_NAME}",
                         onClick = {
@@ -275,27 +341,30 @@ fun ProfileScreen(
             title = {
                 Text(
                     text = "Local Game Statistics",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = PreviewFonts.Display,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = themeColors.textPrimary
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("• Recorded Completed Matches: $totalGames", color = themeColors.textPrimary)
-                    Text("• Claimed Winner Bonuses: $bonusClaims", color = themeColors.textPrimary)
-                    Text("• Coins Balance: ${formatCompactCoins(settings.coinsBalance)}", color = themeColors.textPrimary)
-                    Text("• Board Themes Unlocked: $unlockedThemes of 4", color = themeColors.textPrimary)
+                    Text("• Recorded Completed Matches: $totalGames", fontFamily = PreviewFonts.Sans, color = themeColors.textPrimary)
+                    Text("• Claimed Winner Bonuses: $bonusClaims", fontFamily = PreviewFonts.Sans, color = themeColors.textPrimary)
+                    Text("• Coins Balance: ${formatCompactCoins(settings.coinsBalance)}", fontFamily = PreviewFonts.Sans, color = themeColors.textPrimary)
+                    Text("• Board Themes Unlocked: $unlockedThemes of 4", fontFamily = PreviewFonts.Sans, color = themeColors.textPrimary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Note: Detailed Win Streak and lifetime Total Wins tracking are not stored in the current local schema yet.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = PreviewFonts.Sans),
                         color = themeColors.textSecondary
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showStatsDialog = false }) {
-                    Text("Close", color = LudoGreen, fontWeight = FontWeight.Bold)
+                    Text("Close", fontFamily = PreviewFonts.Sans, color = forestAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -318,17 +387,23 @@ private fun ProfileStatTile(
                 .fillMaxWidth()
                 .padding(vertical = 12.dp, horizontal = 6.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
-            Spacer(modifier = Modifier.height(4.dp))
+            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = PreviewFonts.Display,
+                    fontWeight = FontWeight.Bold
+                ),
                 color = themeColors.textPrimary,
                 maxLines = 1
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontSize = 10.5.sp
+                ),
                 color = themeColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -359,23 +434,30 @@ private fun ProfileMenuRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(iconColor.copy(alpha = 0.14f))
+                .clip(RoundedCornerShape(9.dp))
+                .background(iconColor.copy(alpha = 0.12f))
+                .border(0.6.dp, iconColor.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
         ) {
-            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = PreviewFonts.Sans,
+                fontWeight = FontWeight.SemiBold
+            ),
             color = themeColors.textPrimary,
             modifier = Modifier.weight(1f)
         )
         if (!trailingText.isNullOrBlank()) {
             Text(
                 text = trailingText,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = themeColors.accentText
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PreviewFonts.Sans,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = if (themeColors.isDark) PreviewPalette.GoldTextDark else PreviewPalette.GoldTextLight
             )
             Spacer(modifier = Modifier.width(6.dp))
         }
