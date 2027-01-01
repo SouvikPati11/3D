@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -160,36 +159,21 @@ internal fun HomeCentralHeroArt(modifier: Modifier = Modifier) {
             }
         }
 
-        // Studio-rendered 3D walnut & ivory Ludo board with clean subtle frame
-        Box(
+        // Pure transparent 3D walnut & ivory Ludo board floating directly on the Home Screen background
+        StudioAssetImage(
+            resId = R.drawable.img_ludo_hero_cutout,
+            contentDescription = "Ludo Master 3D walnut and ivory tabletop board",
+            framed = false,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .fillMaxWidth(0.86f)
+                .fillMaxWidth(0.92f)
                 .aspectRatio(1.48f)
-                .shadow(
-                    elevation = 4.dp,
-                    shape = RoundedCornerShape(18.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.18f)
-                )
-        ) {
-            StudioAssetImage(
-                resId = R.drawable.img_ludo_hero_3d_1798817325010,
-                contentDescription = "Ludo Master 3D walnut and ivory tabletop board",
-                cornerRadius = 18.dp,
-                contentScale = ContentScale.Crop,
-                borderColor = if (themeColors.isDark) {
-                    PreviewPalette.GoldBorder.copy(alpha = 0.45f)
-                } else {
-                    PreviewPalette.GoldBorder.copy(alpha = 0.35f)
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        )
     }
 }
 
 /**
- * Play Computer — Studio 3D brushed-aluminum & walnut monitor displaying a Ludo board + two ivory dice.
+ * Play Computer — Frameless transparent 3D brushed-aluminum & walnut monitor displaying a Ludo board + two ivory dice.
  */
 @Composable
 internal fun PlayComputer3DIcon(
@@ -197,16 +181,16 @@ internal fun PlayComputer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_computer_3d_1798817327663,
+        resId = R.drawable.img_mode_computer_cutout,
         contentDescription = null,
-        cornerRadius = 12.dp,
-        contentScale = ContentScale.Crop,
+        framed = false,
+        contentScale = ContentScale.Fit,
         modifier = modifier.size(size)
     )
 }
 
 /**
- * Local Multiplayer — Three turned-metal & lacquered Ludo pawns around a walnut mini-board pedestal.
+ * Local Multiplayer — Frameless transparent 3D turned-metal Ludo pawns around a walnut mini-board pedestal.
  */
 @Composable
 internal fun LocalMultiplayer3DIcon(
@@ -214,16 +198,16 @@ internal fun LocalMultiplayer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_multiplayer_3d_1798817328353,
+        resId = R.drawable.img_mode_multiplayer_cutout,
         contentDescription = null,
-        cornerRadius = 12.dp,
-        contentScale = ContentScale.Crop,
+        framed = false,
+        contentScale = ContentScale.Fit,
         modifier = modifier.size(size)
     )
 }
 
 /**
- * Snakes & Ladders — Carved jade-emerald snake & dark walnut wooden ladder over inlaid marble tile.
+ * Snakes & Ladders — Frameless transparent 3D carved jade-emerald snake & walnut wooden ladder.
  */
 @Composable
 internal fun SnakesAndLadders3DIcon(
@@ -231,10 +215,10 @@ internal fun SnakesAndLadders3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_snakes_3d_1798817327010,
+        resId = R.drawable.img_mode_snakes_cutout,
         contentDescription = null,
-        cornerRadius = 12.dp,
-        contentScale = ContentScale.Crop,
+        framed = false,
+        contentScale = ContentScale.Fit,
         modifier = modifier.size(size)
     )
 }

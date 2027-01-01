@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -80,7 +79,7 @@ fun RedesignHomeScreen(
     val xpFraction = ((completedMatches % 5) / 5f).coerceIn(0.12f, 1f)
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Calm architectural filigree background
+        // Subtle architectural filigree behind the frameless hero
         SubtleDiceWatermarkBackground()
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -93,7 +92,7 @@ fun RedesignHomeScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Top Bar: Monogram Crest + Coin Wallet + Theme toggle + Settings
+                // 1. Top Bar: Monogram Crest + Coin Wallet + Theme toggle + Settings
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -200,12 +199,12 @@ fun RedesignHomeScreen(
                     }
                 }
 
-                // Editorial title + photorealistic studio-rendered 3D walnut Ludo board hero
+                // 2 & 3. Frameless Ludo Master 3D Logo + Transparent 3D Ludo Board directly on background
                 HomeCentralHeroArt(
-                    modifier = Modifier.padding(top = 0.dp, bottom = 2.dp)
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
                 )
 
-                // Primary Game Mode Row (Play Computer & Local Multiplayer — studio 3D renders)
+                // 4. Primary Game Mode Buttons (Play Computer & Local Multiplayer — integrated 3D cutouts)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -243,7 +242,7 @@ fun RedesignHomeScreen(
                     )
                 }
 
-                // Third Main Game Mode Card (Snakes & Ladders — carved jade snake & walnut ladder)
+                // 5. Third Main Game Mode Button (Snakes & Ladders — integrated transparent 3D cutout)
                 WideSnakesModeCard(
                     onClick = {
                         onButtonTapSound()
@@ -256,45 +255,52 @@ fun RedesignHomeScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Compact Secondary Actions Row (Daily Rewards + Daily Challenge)
+                // 6. Compact Shortcut Row: tiny aligned icons for Rewards, Challenge, and Premium
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    CompactDailyRewardsButton(
+                    CompactShortcutIcon(
+                        label = "Rewards",
                         badgeCount = 1,
                         onClick = {
                             onButtonTapSound()
                             onOpenRewards()
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("rewards_shop_button")
+                        icon = { GiftBox3DIcon(size = 18.dp) },
+                        modifier = Modifier.testTag("rewards_shop_button")
                     )
 
-                    CompactDailyChallengeButton(
+                    CompactShortcutIcon(
+                        label = "Challenge",
+                        badgeCount = 0,
                         onClick = {
                             onButtonTapSound()
                             onOpenRewards()
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("daily_challenge_card")
+                        icon = { Trophy3DIcon(size = 18.dp) },
+                        modifier = Modifier.testTag("daily_challenge_card")
+                    )
+
+                    CompactShortcutIcon(
+                        label = "Premium",
+                        badgeCount = 0,
+                        onClick = {
+                            onButtonTapSound()
+                            onOpenPremium()
+                        },
+                        icon = { VipShield3DIcon(size = 18.dp) },
+                        modifier = Modifier.testTag("go_premium_button")
                     )
                 }
 
-                // Compact Centered Go Premium Pill (NOT a large promotional banner)
-                CompactGoPremiumButton(
-                    onClick = {
-                        onButtonTapSound()
-                        onOpenPremium()
-                    },
-                    modifier = Modifier.testTag("go_premium_button")
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
             }
 
+            // 7. Existing Unity Ads Banner cleanly placed above bottom navigation
             if (showBannerAd) {
                 UnityBannerAdBar()
             }
@@ -336,7 +342,7 @@ private fun GameModeShowcaseCard(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 7.dp, bottom = 7.dp, start = 7.dp, end = 7.dp)
+                .padding(top = 6.dp, bottom = 7.dp, start = 7.dp, end = 7.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -347,9 +353,8 @@ private fun GameModeShowcaseCard(
                 icon()
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Satin refined label plate — zero plastic glare bubble
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -413,10 +418,10 @@ private fun WideSnakesModeCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            SnakesAndLadders3DIcon(size = 76.dp)
-            Spacer(modifier = Modifier.width(12.dp))
+            SnakesAndLadders3DIcon(size = 78.dp)
+            Spacer(modifier = Modifier.width(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -467,50 +472,59 @@ private fun WideSnakesModeCard(
     }
 }
 
+/**
+ * Ultra-compact shortcut micro-chip for secondary actions (Rewards / Challenge / Premium).
+ * Visually slim (36dp pill inside a 48dp touch target) so the 3 game modes dominate the hierarchy.
+ */
 @Composable
-private fun CompactDailyRewardsButton(
+private fun CompactShortcutIcon(
+    label: String,
     badgeCount: Int,
     onClick: () -> Unit,
+    icon: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val shape = RoundedCornerShape(12.dp)
-    val bgBrush = if (themeColors.isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF2B2416), Color(0xFF201A10)))
+    val chipBg = if (themeColors.isDark) {
+        PreviewPalette.ForestDark.copy(alpha = 0.65f)
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFF4E9CA)))
+        themeColors.cardSurface
     }
-    val borderColor = if (themeColors.isDark) {
-        PreviewPalette.PreviewChipDarkBorder
+    val chipBorder = if (themeColors.isDark) {
+        PreviewPalette.GoldBorder.copy(alpha = 0.50f)
     } else {
-        PreviewPalette.GoldBorder.copy(alpha = 0.55f)
+        PreviewPalette.GoldBorder.copy(alpha = 0.40f)
     }
 
-    Box(modifier = modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp)
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .clip(shape)
-                .background(bgBrush)
-                .border(0.9.dp, borderColor, shape)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(50))
+                .background(chipBg)
+                .border(0.8.dp, chipBorder, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp)
         ) {
-            GiftBox3DIcon(size = 20.dp)
-            Spacer(modifier = Modifier.width(6.dp))
+            icon()
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = "Daily Rewards",
-                style = MaterialTheme.typography.labelLarge.copy(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = PreviewFonts.Sans,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 10.5.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.SemiBold
                 ),
-                color = if (themeColors.isDark) PreviewPalette.GoldHighlight else PreviewPalette.GoldTextLight,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = themeColors.textSecondary,
+                maxLines = 1
             )
         }
 
@@ -519,8 +533,8 @@ private fun CompactDailyRewardsButton(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 3.dp, y = (-4).dp)
-                    .size(17.dp)
+                    .offset(x = 1.dp, y = 2.dp)
+                    .size(15.dp)
                     .clip(CircleShape)
                     .background(PreviewPalette.CrimsonMuted)
                     .border(1.dp, themeColors.cardSurface, CircleShape)
@@ -529,117 +543,11 @@ private fun CompactDailyRewardsButton(
                     text = badgeCount.toString(),
                     fontFamily = PreviewFonts.Sans,
                     color = Color.White,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
+                    lineHeight = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun CompactDailyChallengeButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(PreviewPalette.ForestLight, PreviewPalette.Forest)
-                )
-            )
-            .border(0.9.dp, PreviewPalette.GoldBorder.copy(alpha = 0.65f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
-        Trophy3DIcon(size = 20.dp)
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "Challenge",
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = PreviewFonts.Sans,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            color = Color(0xFFF9F6EE),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = PreviewPalette.GoldTop
-        ) {
-            Text(
-                text = "Go",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = PreviewFonts.Sans,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp
-                ),
-                color = PreviewPalette.GoldInk,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactGoPremiumButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(PreviewPalette.ForestDark, PreviewPalette.Forest, PreviewPalette.ForestDark)
-                )
-            )
-            .border(0.9.dp, PreviewPalette.GoldTop.copy(alpha = 0.85f), shape)
-            .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
-    ) {
-        VipShield3DIcon(size = 20.dp)
-        Spacer(modifier = Modifier.width(7.dp))
-        Text(
-            text = "Go Premium",
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = PreviewFonts.Sans,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp
-            ),
-            color = PreviewPalette.GoldHighlight,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = PreviewPalette.GoldTop,
-            border = BorderStroke(0.8.dp, PreviewPalette.GoldBorder)
-        ) {
-            Text(
-                text = "Subscribe",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = PreviewFonts.Sans,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = PreviewPalette.GoldInk,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
         }
     }
 }

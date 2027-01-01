@@ -155,7 +155,7 @@ internal fun StudioAssetImage(
                 shape = shape
             )
     } else {
-        modifier.clip(shape)
+        modifier
     }
 
     Box(modifier = effectiveModifier) {
