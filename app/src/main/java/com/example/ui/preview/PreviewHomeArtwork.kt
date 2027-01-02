@@ -231,10 +231,10 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
 
 /**
  * Combined compact 3D Hero directly integrated onto the Home Screen background:
- * - Displays our frameless transparent studio-rendered 3D minimalist Ludo tabletop artwork
- *   (`img_hero_tabletop_cutout.png`) with 4 glossy pawns (Red, Blue, Green, Yellow) and two
- *   ivory dice on a clean cream & brushed-gold board — NO gameplay paths, NO numbered cells,
- *   NO labels, NO card container, NO border.
+ * - Displays our brand-new frameless transparent studio-rendered luxury 3D Ludo tabletop board
+ *   (`img_hero_royal_ludo_cutout.png`) crafted in cream ivory marble, midnight navy lacquer,
+ *   and champagne gold bevels with four sculpted pawns and two ivory-gold dice — NO green,
+ *   NO card container, NO border.
  * - Compact `Ludo Master 3D` logo sits tightly tucked above the angled board rim.
  * - Optional `sideActions` slot renders the icon-only vertical Rewards/Challenge/Premium stack
  *   along the upper-right edge.
@@ -305,13 +305,13 @@ internal fun HomeCentralHeroArt(
             )
 
             StudioAssetImage(
-                resId = R.drawable.img_hero_tabletop_cutout,
-                contentDescription = "Ludo Master 3D minimalist tabletop board with Red, Blue, Green, and Yellow pawns and dice",
+                resId = R.drawable.img_hero_royal_ludo_cutout,
+                contentDescription = "Ludo Master 3D luxury cream marble, midnight navy, and antique gold tabletop board with four sculpted pawns and two dice",
                 framed = false,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .width(artWidth)
-                    .height(artWidth / 1.676f)
+                    .height(artWidth / 1.788f)
             )
         }
 
@@ -411,8 +411,9 @@ private fun CompactIntegratedLogo(
 }
 
 /**
- * Play Computer — Realistic 3D gaming monitor displaying a recognizable Ludo board
- * with two warm ivory dice placed naturally in front (`img_icon_computer_cutout.png`).
+ * Play Computer — Brand-new realistic 3D brushed-gold & midnight-navy gaming monitor
+ * displaying a Cream/Navy/Crimson/Gold Ludo emblem with a sculpted brass pawn and ivory die
+ * (`img_mode_pc_ludo_cutout.png`).
  */
 @Composable
 internal fun PlayComputer3DIcon(
@@ -420,7 +421,7 @@ internal fun PlayComputer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_icon_computer_cutout,
+        resId = R.drawable.img_mode_pc_ludo_cutout,
         contentDescription = "Play Computer",
         framed = false,
         contentScale = ContentScale.Fit,
@@ -429,8 +430,8 @@ internal fun PlayComputer3DIcon(
 }
 
 /**
- * Local Multiplayer — Four realistic 3D turned-lacquer Ludo pawns (Red, Blue, Yellow, Green)
- * with brushed-brass bases (`img_icon_multiplayer_cutout.png`).
+ * Local Multiplayer — Brand-new realistic 3D cluster of three heavyweight sculpted chess-grade
+ * Ludo pawns in sapphire navy, burgundy crimson, and champagne gold (`img_mode_multi_pawns_cutout.png`).
  */
 @Composable
 internal fun LocalMultiplayer3DIcon(
@@ -438,7 +439,7 @@ internal fun LocalMultiplayer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_icon_multiplayer_cutout,
+        resId = R.drawable.img_mode_multi_pawns_cutout,
         contentDescription = "Local Multiplayer",
         framed = false,
         contentScale = ContentScale.Fit,
@@ -447,8 +448,8 @@ internal fun LocalMultiplayer3DIcon(
 }
 
 /**
- * Snakes & Ladders — Realistic 3D dark-walnut wooden ladder and sculpted terracotta-bronze
- * snake with no pedestal tile or cartoon facial expression (`img_icon_snakes_cutout.png`).
+ * Snakes & Ladders — Brand-new realistic 3D dark-walnut ladder with antique-gold rungs
+ * and sculpted metallic bronze-navy serpent figurine (`img_mode_snakes_royal_cutout.png`).
  */
 @Composable
 internal fun SnakesAndLadders3DIcon(
@@ -456,7 +457,7 @@ internal fun SnakesAndLadders3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_icon_snakes_cutout,
+        resId = R.drawable.img_mode_snakes_royal_cutout,
         contentDescription = "Snakes and Ladders",
         framed = false,
         contentScale = ContentScale.Fit,
