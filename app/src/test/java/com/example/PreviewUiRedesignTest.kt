@@ -125,8 +125,9 @@ class PreviewUiRedesignTest {
         composeTestRule.onNodeWithTag("resume_snakes_card").assertDoesNotExist()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertIsDisplayed()
 
-        // Actual playable LudoBoardCanvas must be reused in the hero
-        composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()
+        // Decorative 3D tabletop hero is shown instead of the live gameplay LudoBoardCanvas
+        composeTestRule.onNodeWithTag("redesign_hero_board").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ludo_board_canvas").assertDoesNotExist()
 
         // Secondary buttons must be significantly shorter than main game mode cards
         val playBounds = composeTestRule.onNodeWithTag("play_game_button").getUnclippedBoundsInRoot()
@@ -146,10 +147,13 @@ class PreviewUiRedesignTest {
         assertTrue("Daily Challenge ($dailyChallengeHeight) must be smaller than Play Computer ($mainCardHeight)", dailyChallengeHeight < mainCardHeight * 0.6f)
         assertTrue("Go Premium ($goPremiumHeight) must be smaller than Snakes card ($snakesCardHeight)", goPremiumHeight < snakesCardHeight * 0.7f)
 
-        // All 3 mode cards share the same unified height & row
+        // Two-row layout: Row 1 has Play Computer + Local Multiplayer side by side;
+        // Row 2 has Snakes & Ladders centered underneath with the same card height.
         assertEquals(playBounds.height, localBounds.height)
         assertEquals(playBounds.height, snakesBounds.height)
-        assertEquals(playBounds.top, snakesBounds.top)
+        assertEquals(playBounds.top, localBounds.top)
+        assertTrue("Snakes & Ladders must sit on the second row below Play Computer", snakesBounds.top > playBounds.bottom)
+        assertTrue("Snakes & Ladders must sit horizontally between Play Computer left and Local Multiplayer right", snakesBounds.left > playBounds.left && snakesBounds.right < localBounds.right)
 
         // Upper-right shortcut icons are stacked vertically without text labels
         assertEquals(rewardsBounds.left, challengeBounds.left)

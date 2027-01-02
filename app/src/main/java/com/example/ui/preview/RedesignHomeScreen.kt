@@ -249,58 +249,73 @@ fun RedesignHomeScreen(
                     }
                 )
 
-                // 3. All Three Main Game Mode Cards — ONE Unified Consistent Design System
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // 3. Two-Row Unified Game Mode Layout:
+                //    Row 1: Play Computer & Local Multiplayer side by side
+                //    Row 2: Snakes & Ladders centered underneath with balanced dimensions
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    GameModeShowcaseCard(
-                        label = "Play\nComputer",
-                        topColor = LightPrimaryGold,
-                        bottomColor = LudoYellow,
-                        borderColor = LightPrimaryGoldBorder,
-                        labelColor = LightInkPrimary,
-                        onClick = {
-                            onButtonTapSound()
-                            onPlayGameClick()
-                        },
-                        icon = { PlayComputer3DIcon(size = 76.dp) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("play_game_button")
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        GameModeShowcaseCard(
+                            label = "Play Computer",
+                            topColor = LightPrimaryGold,
+                            bottomColor = LudoYellow,
+                            borderColor = LightPrimaryGoldBorder,
+                            labelColor = LightInkPrimary,
+                            onClick = {
+                                onButtonTapSound()
+                                onPlayGameClick()
+                            },
+                            icon = { PlayComputer3DIcon(size = 72.dp) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("play_game_button")
+                        )
 
-                    GameModeShowcaseCard(
-                        label = "Local\nMultiplayer",
-                        topColor = LudoBlue,
-                        bottomColor = LudoBlueDark,
-                        borderColor = LudoBlueDark,
-                        labelColor = Color.White,
-                        onClick = {
-                            onButtonTapSound()
-                            onLocalMultiplayerClick()
-                        },
-                        icon = { LocalMultiplayer3DIcon(size = 74.dp) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("local_multiplayer_button")
-                    )
+                        GameModeShowcaseCard(
+                            label = "Local Multiplayer",
+                            topColor = LudoBlue,
+                            bottomColor = LudoBlueDark,
+                            borderColor = LudoBlueDark,
+                            labelColor = Color.White,
+                            onClick = {
+                                onButtonTapSound()
+                                onLocalMultiplayerClick()
+                            },
+                            icon = { LocalMultiplayer3DIcon(size = 72.dp) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("local_multiplayer_button")
+                        )
+                    }
 
-                    GameModeShowcaseCard(
-                        label = "Snakes &\nLadders",
-                        topColor = LudoRed,
-                        bottomColor = LudoRedDark,
-                        borderColor = LudoRedDark,
-                        labelColor = Color.White,
-                        onClick = {
-                            onButtonTapSound()
-                            onSnakesAndLaddersClick()
-                        },
-                        icon = { SnakesAndLadders3DIcon(size = 74.dp) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("snakes_ladders_button")
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Spacer(modifier = Modifier.weight(0.24f))
+                        GameModeShowcaseCard(
+                            label = "Snakes & Ladders",
+                            topColor = LudoRed,
+                            bottomColor = LudoRedDark,
+                            borderColor = LudoRedDark,
+                            labelColor = Color.White,
+                            onClick = {
+                                onButtonTapSound()
+                                onSnakesAndLaddersClick()
+                            },
+                            icon = { SnakesAndLadders3DIcon(size = 72.dp) },
+                            modifier = Modifier
+                                .weight(0.52f)
+                                .testTag("snakes_ladders_button")
+                        )
+                        Spacer(modifier = Modifier.weight(0.24f))
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -315,7 +330,7 @@ fun RedesignHomeScreen(
 }
 
 /**
- * Unified 3-column Game Mode Card shared identically by Play Computer, Local Multiplayer,
+ * Unified Game Mode Card shared identically by Play Computer, Local Multiplayer,
  * and Snakes & Ladders so all three belong to one crisp, consistent design system.
  */
 @Composable
@@ -339,7 +354,7 @@ private fun GameModeShowcaseCard(
         border = BorderStroke(1.dp, themeColors.cardBorder),
         colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier
-            .height(142.dp)
+            .height(132.dp)
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -347,7 +362,7 @@ private fun GameModeShowcaseCard(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 6.dp, bottom = 7.dp, start = 6.dp, end = 6.dp)
+                .padding(top = 6.dp, bottom = 7.dp, start = 7.dp, end = 7.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -364,7 +379,7 @@ private fun GameModeShowcaseCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .height(38.dp)
                     .clip(labelShape)
                     .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
                     .border(0.9.dp, borderColor.copy(alpha = 0.85f), labelShape)
@@ -381,16 +396,16 @@ private fun GameModeShowcaseCard(
                     text = label,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = PreviewFonts.Sans,
-                        fontSize = 11.5.sp,
-                        lineHeight = 13.5.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.1.sp
                     ),
                     color = labelColor,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 )
             }
         }
