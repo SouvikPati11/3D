@@ -125,16 +125,39 @@ class PreviewUiRedesignTest {
         composeTestRule.onNodeWithTag("resume_snakes_card").assertDoesNotExist()
         composeTestRule.onNodeWithTag("unity_banner_ad_container").assertIsDisplayed()
 
+        // Actual playable LudoBoardCanvas must be reused in the hero
+        composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()
+
         // Secondary buttons must be significantly shorter than main game mode cards
-        val mainCardHeight = composeTestRule.onNodeWithTag("play_game_button").getUnclippedBoundsInRoot().height
-        val snakesCardHeight = composeTestRule.onNodeWithTag("snakes_ladders_button").getUnclippedBoundsInRoot().height
-        val dailyRewardsHeight = composeTestRule.onNodeWithTag("rewards_shop_button").getUnclippedBoundsInRoot().height
-        val dailyChallengeHeight = composeTestRule.onNodeWithTag("daily_challenge_card").getUnclippedBoundsInRoot().height
-        val goPremiumHeight = composeTestRule.onNodeWithTag("go_premium_button").getUnclippedBoundsInRoot().height
+        val playBounds = composeTestRule.onNodeWithTag("play_game_button").getUnclippedBoundsInRoot()
+        val localBounds = composeTestRule.onNodeWithTag("local_multiplayer_button").getUnclippedBoundsInRoot()
+        val snakesBounds = composeTestRule.onNodeWithTag("snakes_ladders_button").getUnclippedBoundsInRoot()
+        val rewardsBounds = composeTestRule.onNodeWithTag("rewards_shop_button").getUnclippedBoundsInRoot()
+        val challengeBounds = composeTestRule.onNodeWithTag("daily_challenge_card").getUnclippedBoundsInRoot()
+        val premiumBounds = composeTestRule.onNodeWithTag("go_premium_button").getUnclippedBoundsInRoot()
+
+        val mainCardHeight = playBounds.height
+        val snakesCardHeight = snakesBounds.height
+        val dailyRewardsHeight = rewardsBounds.height
+        val dailyChallengeHeight = challengeBounds.height
+        val goPremiumHeight = premiumBounds.height
 
         assertTrue("Daily Rewards ($dailyRewardsHeight) must be smaller than Play Computer ($mainCardHeight)", dailyRewardsHeight < mainCardHeight * 0.6f)
         assertTrue("Daily Challenge ($dailyChallengeHeight) must be smaller than Play Computer ($mainCardHeight)", dailyChallengeHeight < mainCardHeight * 0.6f)
         assertTrue("Go Premium ($goPremiumHeight) must be smaller than Snakes card ($snakesCardHeight)", goPremiumHeight < snakesCardHeight * 0.7f)
+
+        // All 3 mode cards share the same unified height & row
+        assertEquals(playBounds.height, localBounds.height)
+        assertEquals(playBounds.height, snakesBounds.height)
+        assertEquals(playBounds.top, snakesBounds.top)
+
+        // Upper-right shortcut icons are stacked vertically without text labels
+        assertEquals(rewardsBounds.left, challengeBounds.left)
+        assertEquals(challengeBounds.left, premiumBounds.left)
+        assertTrue("Rewards must be above Challenge", rewardsBounds.top < challengeBounds.top)
+        assertTrue("Challenge must be above Premium", challengeBounds.top < premiumBounds.top)
+        composeTestRule.onNodeWithText("Challenge").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Premium").assertDoesNotExist()
 
         // Go Premium opens Shop directly on VIP tab
         composeTestRule.onNodeWithTag("go_premium_button").performScrollTo().performClick()

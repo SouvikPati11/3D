@@ -378,15 +378,14 @@ private fun PreviewBottomNavBar(
                 BOTTOM_NAV_TABS.forEach { tab ->
                     val isSelected = selectedDestination == tab
                     val activePillBg = if (isSelected) {
-                        if (themeColors.isDark) PreviewPalette.ForestDark.copy(alpha = 0.72f)
-                        else PreviewPalette.LiveChipLightBg
+                        themeColors.accentMutedBg
                     } else {
                         Color.Transparent
                     }
                     val activeAccent = if (themeColors.isDark) {
-                        PreviewPalette.GoldHighlight
+                        themeColors.accent
                     } else {
-                        PreviewPalette.Forest
+                        themeColors.accentText
                     }
                     val iconTint = if (isSelected) activeAccent else themeColors.textSecondary
                     val textColor = if (isSelected) activeAccent else themeColors.textSecondary
@@ -402,9 +401,8 @@ private fun PreviewBottomNavBar(
                             .then(
                                 if (isSelected) {
                                     Modifier.border(
-                                        0.8.dp,
-                                        if (themeColors.isDark) PreviewPalette.GoldBorder.copy(alpha = 0.55f)
-                                        else PreviewPalette.Forest.copy(alpha = 0.25f),
+                                        0.9.dp,
+                                        themeColors.accentBorder.copy(alpha = if (themeColors.isDark) 0.60f else 0.45f),
                                         RoundedCornerShape(12.dp)
                                     )
                                 } else {

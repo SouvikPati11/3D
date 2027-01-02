@@ -60,7 +60,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ui.theme.BoardCream
+import com.example.ui.theme.BoardTileAlt
+import com.example.ui.theme.BoardWoodMid
+import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GoldAccentDark
+import com.example.ui.theme.LightAccentText
+import com.example.ui.theme.LightCardBorder
+import com.example.ui.theme.LightGoldContainer
+import com.example.ui.theme.LightInkPrimary
+import com.example.ui.theme.LightPrimaryGold
+import com.example.ui.theme.LightPrimaryGoldBorder
+import com.example.ui.theme.LudoBlue
+import com.example.ui.theme.LudoBlueDark
+import com.example.ui.theme.LudoRed
+import com.example.ui.theme.LudoRedDark
 import com.example.ui.theme.LudoTheme
+import com.example.ui.theme.LudoYellow
+import com.example.ui.theme.LudoYellowLight
+import com.example.ui.theme.TabletopCardBorder
+import com.example.ui.theme.TabletopMidnight
+import com.example.ui.theme.TabletopSurfaceElevated
 
 /**
  * Refined editorial typography scoped strictly to the UI redesign preview.
@@ -72,55 +92,56 @@ internal object PreviewFonts {
 }
 
 /**
- * Sophisticated Cream + Deep Forest Green + Royal Brushed Gold palette.
- * Preserves the exact Ludo Master 3D brand identity with adult tabletop restraint.
+ * Maps preview UI tokens directly onto the original production palette defined in
+ * `com.example.ui.theme.Color` and `LudoTheme.colors` (Warm Cream, Gold, Navy Ink,
+ * Royal Blue, and Traditional Red — zero newly introduced green chrome).
  */
 internal object PreviewPalette {
-    // Deep Forest Emerald (Primary)
-    val ForestLight = Color(0xFF215E40)
-    val Forest = Color(0xFF16472F)
-    val ForestDark = Color(0xFF0E2F1F)
+    // Original Primary Navy / Ink (replaces newly introduced forest green chrome)
+    val ForestLight = TabletopSurfaceElevated
+    val Forest = LightInkPrimary
+    val ForestDark = TabletopMidnight
 
-    // Royal Antique Gold (Accent)
-    val GoldHighlight = Color(0xFFECD38B)
-    val GoldTop = Color(0xFFD5AF4E)
-    val GoldBottom = Color(0xFFB38728)
-    val GoldBorder = Color(0xFF916B1C)
-    val GoldInk = Color(0xFF1E1A10)
-    val GoldTextLight = Color(0xFF7D5A11)
-    val GoldTextDark = Color(0xFFE7CA7B)
+    // Original Gold Accent tokens
+    val GoldHighlight = LudoYellowLight
+    val GoldTop = LightPrimaryGold
+    val GoldBottom = LudoYellow
+    val GoldBorder = LightPrimaryGoldBorder
+    val GoldInk = LightInkPrimary
+    val GoldTextLight = LightAccentText
+    val GoldTextDark = GoldAccent
 
-    // Harmonized primary aliases (used by buttons, popups & secondary screens)
-    val GreenTop = ForestLight
-    val GreenBottom = Forest
-    val GreenBorder = ForestDark
+    // Original Secondary Mode Accent (Royal Blue — matches original HomeScreen Local Multiplayer)
+    val GreenTop = LudoBlue
+    val GreenBottom = LudoBlueDark
+    val GreenBorder = LudoBlueDark
 
-    // Refined Slate-Teal (harmonized third-mode accent for Snakes & Ladders)
-    val BlueTop = Color(0xFF2E5C56)
-    val BlueBottom = Color(0xFF1D423E)
-    val BlueBorder = Color(0xFF132E2B)
+    // Original Third Mode Accent (Traditional Red — matches Color.kt LudoRed, zero green)
+    val BlueTop = LudoRed
+    val BlueBottom = LudoRedDark
+    val BlueBorder = LudoRedDark
 
-    // Warm Cream / Ivory studio matching our 3D rendered assets
-    val StudioIvory = Color(0xFFF9F6EE)
-    val StudioFrameLight = Color(0xFFEDE6D6)
-    val StudioFrameDark = Color(0xFF3E3A2F)
+    // Original Cream / Board Surface tokens
+    val StudioIvory = BoardCream
+    val StudioFrameLight = BoardTileAlt
+    val StudioFrameDark = TabletopSurfaceElevated
 
-    // Refined neutral & status accents
-    val CrimsonMuted = Color(0xFF9C302C)
-    val Walnut = Color(0xFF4F341E)
+    // Original Neutral / Alert / Wood accents
+    val CrimsonMuted = LudoRed
+    val Walnut = BoardWoodMid
 
-    val PreviewChipLightBg = Color(0xFFF5EEDB)
-    val PreviewChipLightBorder = Color(0xFFCBB172)
-    val PreviewChipDarkBg = Color(0xFF2A2416)
-    val PreviewChipDarkBorder = Color(0xFF7A6331)
+    val PreviewChipLightBg = LightGoldContainer
+    val PreviewChipLightBorder = LightPrimaryGoldBorder
+    val PreviewChipDarkBg = TabletopSurfaceElevated
+    val PreviewChipDarkBorder = GoldAccentDark
 
-    val LiveChipLightBg = Color(0xFFE4EFE8)
-    val LiveChipLightBorder = Color(0xFF7DA38B)
-    val LiveChipDarkBg = Color(0xFF182C21)
-    val LiveChipDarkBorder = Color(0xFF3E6E52)
+    val LiveChipLightBg = LightGoldContainer
+    val LiveChipLightBorder = LightPrimaryGoldBorder
+    val LiveChipDarkBg = TabletopSurfaceElevated
+    val LiveChipDarkBorder = GoldAccentDark
 
-    val HairlineBorderLight = Color(0xFFDAD0B9)
-    val HairlineBorderDark = Color(0xFF334238)
+    val HairlineBorderLight = LightCardBorder
+    val HairlineBorderDark = TabletopCardBorder
 }
 
 @Composable
@@ -279,14 +300,14 @@ internal fun CoinWalletPill(
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(PreviewPalette.ForestLight, PreviewPalette.Forest)
+                        listOf(PreviewPalette.GoldTop, PreviewPalette.GoldBottom)
                     )
                 )
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = "Add coins",
-                tint = PreviewPalette.GoldHighlight,
+                tint = PreviewPalette.GoldInk,
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -585,10 +606,10 @@ internal fun PlayerAvatarBadge(
                 )
             }
 
-            // Deep emerald brushed medallion face
+            // Original deep navy brushed medallion face (matches LightInkPrimary / TabletopMidnight)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF286C4A), Color(0xFF16472F), Color(0xFF0E2B1C)),
+                    colors = listOf(TabletopSurfaceElevated, LightInkPrimary, TabletopMidnight),
                     center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
                     radius = outerR * 1.4f
                 ),
