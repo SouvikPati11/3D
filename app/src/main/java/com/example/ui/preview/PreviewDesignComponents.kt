@@ -575,6 +575,7 @@ internal fun PlayerAvatarBadge(
     size: Dp = 56.dp,
     showLaurel: Boolean = false,
     initial: String = "P",
+    useBrandGold: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -606,25 +607,44 @@ internal fun PlayerAvatarBadge(
                 )
             }
 
-            // Original deep navy brushed medallion face (matches LightInkPrimary / TabletopMidnight)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(TabletopSurfaceElevated, LightInkPrimary, TabletopMidnight),
-                    center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
-                    radius = outerR * 1.4f
-                ),
-                radius = outerR,
-                center = Offset(cx, cy)
-            )
-            // Gold hairline bezel
-            drawCircle(
-                brush = Brush.linearGradient(
-                    listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldBottom)
-                ),
-                radius = outerR,
-                center = Offset(cx, cy),
-                style = Stroke(width = w * 0.03f)
-            )
+            if (useBrandGold) {
+                // Warm Royal Gold & Cream medallion (zero black/near-black on Home Screen!)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldTop, PreviewPalette.GoldBottom),
+                        center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
+                        radius = outerR * 1.45f
+                    ),
+                    radius = outerR,
+                    center = Offset(cx, cy)
+                )
+                drawCircle(
+                    color = PreviewPalette.GoldBorder,
+                    radius = outerR,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.032f)
+                )
+            } else {
+                // Existing deep navy brushed medallion face (for Profile screen)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(TabletopSurfaceElevated, LightInkPrimary, TabletopMidnight),
+                        center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
+                        radius = outerR * 1.4f
+                    ),
+                    radius = outerR,
+                    center = Offset(cx, cy)
+                )
+                // Gold hairline bezel
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        listOf(PreviewPalette.GoldHighlight, PreviewPalette.GoldBottom)
+                    ),
+                    radius = outerR,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.03f)
+                )
+            }
             // Subtle inner geometric diamond frame
             val innerR = outerR * 0.72f
             val frame = Path().apply {
@@ -636,7 +656,11 @@ internal fun PlayerAvatarBadge(
             }
             drawPath(
                 path = frame,
-                color = PreviewPalette.GoldHighlight.copy(alpha = 0.22f),
+                color = if (useBrandGold) {
+                    PreviewPalette.Walnut.copy(alpha = 0.24f)
+                } else {
+                    PreviewPalette.GoldHighlight.copy(alpha = 0.22f)
+                },
                 style = Stroke(width = w * 0.016f)
             )
         }
@@ -646,7 +670,7 @@ internal fun PlayerAvatarBadge(
             fontFamily = PreviewFonts.Display,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.40f).sp,
-            color = PreviewPalette.GoldHighlight
+            color = if (useBrandGold) PreviewPalette.Walnut else PreviewPalette.GoldHighlight
         )
     }
 }

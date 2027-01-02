@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -41,17 +43,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.game.BoardOrientation
+import com.example.game.LudoBoardGeometry
+import com.example.game.PlayerColor
+import com.example.ui.components.draw3dLocationPinToken
+import com.example.ui.components.drawCenterHomeArea
+import com.example.ui.components.drawHomeBase
+import com.example.ui.components.drawTrackCell
+import com.example.ui.components.palette
 import com.example.ui.theme.BoardCreamHighlight
 import com.example.ui.theme.BoardWoodMid
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.IvoryText
 import com.example.ui.theme.LightCardBorder
-import com.example.ui.theme.LightInkPrimary
 import com.example.ui.theme.LightPrimaryGold
 import com.example.ui.theme.LightPrimaryGoldBorder
 import com.example.ui.theme.LightTabletopBase
 import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellow
+import com.example.ui.theme.LudoYellowLight
 import com.example.ui.theme.TabletopCardBorder
 import com.example.ui.theme.TabletopMidnight
 import kotlin.math.PI
@@ -59,18 +69,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Full-screen diagonal tilted classic 15x15 Ludo board watermark texture directly inspired
- * by the reference layout, seamlessly blended into the app's original Cream, Navy, and Gold
- * palette (zero green!). Includes classic corner yards, home-stretch tracks, safe stars,
- * entry arrows, and the central 4-triangle diamond.
+ * Full-screen diagonal tilted classic 15x15 Ludo board watermark texture rendered strictly
+ * in the app's original two brand colors: Cream and Royal Gold (zero black / near-black!).
  */
 @Composable
 internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
     val isDark = LudoTheme.colors.isDark
-    val lineColor = if (isDark) GoldAccent.copy(alpha = 0.085f) else LightPrimaryGoldBorder.copy(alpha = 0.145f)
-    val yardFill = if (isDark) TabletopCardBorder.copy(alpha = 0.16f) else LightCardBorder.copy(alpha = 0.14f)
-    val laneTint = if (isDark) GoldAccent.copy(alpha = 0.065f) else BoardWoodMid.copy(alpha = 0.055f)
-    val detailColor = if (isDark) GoldAccent.copy(alpha = 0.13f) else LightInkPrimary.copy(alpha = 0.08f)
+    val lineColor = if (isDark) GoldAccent.copy(alpha = 0.09f) else LightPrimaryGoldBorder.copy(alpha = 0.16f)
+    val yardFill = if (isDark) TabletopCardBorder.copy(alpha = 0.14f) else LightCardBorder.copy(alpha = 0.14f)
+    val laneTint = if (isDark) GoldAccent.copy(alpha = 0.06f) else LightPrimaryGold.copy(alpha = 0.08f)
+    val detailColor = if (isDark) GoldAccent.copy(alpha = 0.12f) else BoardWoodMid.copy(alpha = 0.08f)
     val vignetteColor = if (isDark) TabletopMidnight else LightTabletopBase
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -81,16 +89,13 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
         val centerPivot = Offset(w * 0.5f, h * 0.46f)
 
         rotate(degrees = -24f, pivot = centerPivot) {
-            val cols = -1..1
-            val rows = -1..1
-            for (gy in rows) {
-                for (gx in cols) {
+            for (gy in -1..1) {
+                for (gx in -1..1) {
                     val left = centerPivot.x - boardSpan / 2f + gx * tileGap
                     val top = centerPivot.y - boardSpan / 2f + gy * tileGap
                     val cell = boardSpan / 15f
                     val strokeW = (cell * 0.055f).coerceAtLeast(0.8f)
 
-                    // Outer board frame
                     drawRoundRect(
                         color = lineColor,
                         topLeft = Offset(left, top),
@@ -99,14 +104,12 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
                         style = Stroke(width = strokeW * 1.7f)
                     )
 
-                    // Four 6x6 corner yards + recessed slot ring
-                    val yardOffsets = listOf(
+                    listOf(
                         Offset(0f, 0f),
                         Offset(9f, 0f),
                         Offset(0f, 9f),
                         Offset(9f, 9f)
-                    )
-                    yardOffsets.forEach { yo ->
+                    ).forEach { yo ->
                         val yl = left + yo.x * cell
                         val yt = top + yo.y * cell
                         val ys = 6f * cell
@@ -136,13 +139,11 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
                         }
                     }
 
-                    // Four home-stretch tinted center lanes (5 cells each)
                     drawRect(color = laneTint, topLeft = Offset(left + 7f * cell, top + 1f * cell), size = Size(cell, 5f * cell))
                     drawRect(color = laneTint, topLeft = Offset(left + 7f * cell, top + 9f * cell), size = Size(cell, 5f * cell))
                     drawRect(color = laneTint, topLeft = Offset(left + 1f * cell, top + 7f * cell), size = Size(5f * cell, cell))
                     drawRect(color = laneTint, topLeft = Offset(left + 9f * cell, top + 7f * cell), size = Size(5f * cell, cell))
 
-                    // Vertical & horizontal cross track grid lines
                     for (i in 0..3) {
                         val vx = left + (6 + i) * cell
                         drawLine(lineColor, Offset(vx, top), Offset(vx, top + 6 * cell), strokeWidth = strokeW)
@@ -162,7 +163,6 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
                         drawLine(lineColor, Offset(vxRight, top + 6 * cell), Offset(vxRight, top + 9 * cell), strokeWidth = strokeW)
                     }
 
-                    // Center 3x3 home finish diamond (X diagonals)
                     val cx = left + 7.5f * cell
                     val cy = top + 7.5f * cell
                     val cLeft = left + 6f * cell
@@ -173,12 +173,10 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
                     drawLine(detailColor, Offset(cLeft, cTop), Offset(cLeft + cSize, cTop + cSize), strokeWidth = strokeW * 1.1f)
                     drawLine(detailColor, Offset(cLeft + cSize, cTop), Offset(cLeft, cTop + cSize), strokeWidth = strokeW * 1.1f)
 
-                    // Subtle safe-star emblems on classic safe squares
-                    val safeCells = listOf(
+                    listOf(
                         Pair(2, 6), Pair(8, 2), Pair(12, 8), Pair(6, 12),
                         Pair(1, 6), Pair(8, 1), Pair(13, 8), Pair(6, 13)
-                    )
-                    safeCells.forEach { (sc, sr) ->
+                    ).forEach { (sc, sr) ->
                         val sx = left + (sc + 0.5f) * cell
                         val sy = top + (sr + 0.5f) * cell
                         val starPath = Path().apply {
@@ -196,34 +194,29 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
                         drawPath(starPath, color = detailColor, style = Stroke(width = strokeW * 0.95f, join = StrokeJoin.Round))
                     }
 
-                    // Subtle directional chevrons pointing into the center home lane
                     val arrowLen = cell * 0.22f
-                    // Top arrow pointing down
                     drawLine(detailColor, Offset(cx - arrowLen, top + 0.42f * cell), Offset(cx, top + 0.68f * cell), strokeW * 1.1f, StrokeCap.Round)
                     drawLine(detailColor, Offset(cx + arrowLen, top + 0.42f * cell), Offset(cx, top + 0.68f * cell), strokeW * 1.1f, StrokeCap.Round)
-                    // Bottom arrow pointing up
                     drawLine(detailColor, Offset(cx - arrowLen, top + 14.58f * cell), Offset(cx, top + 14.32f * cell), strokeW * 1.1f, StrokeCap.Round)
                     drawLine(detailColor, Offset(cx + arrowLen, top + 14.58f * cell), Offset(cx, top + 14.32f * cell), strokeW * 1.1f, StrokeCap.Round)
-                    // Left arrow pointing right
                     drawLine(detailColor, Offset(left + 0.42f * cell, cy - arrowLen), Offset(left + 0.68f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
                     drawLine(detailColor, Offset(left + 0.42f * cell, cy + arrowLen), Offset(left + 0.68f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
-                    // Right arrow pointing left
                     drawLine(detailColor, Offset(left + 14.58f * cell, cy - arrowLen), Offset(left + 14.32f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
                     drawLine(detailColor, Offset(left + 14.58f * cell, cy + arrowLen), Offset(left + 14.32f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
                 }
             }
         }
 
-        // Soft radial vignette so central hero board, logo, and buttons stay super crisp
+        // Soft radial cream/warm vignette behind central hero & logo for crisp readability
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    vignetteColor.copy(alpha = if (isDark) 0.38f else 0.44f),
-                    vignetteColor.copy(alpha = if (isDark) 0.10f else 0.12f),
+                    vignetteColor.copy(alpha = if (isDark) 0.40f else 0.46f),
+                    vignetteColor.copy(alpha = if (isDark) 0.12f else 0.14f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.5f, h * 0.34f),
-                radius = maxOf(w, h) * 0.56f
+                radius = maxOf(w, h) * 0.58f
             )
         )
     }
@@ -231,11 +224,11 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
 
 /**
  * Combined compact 3D Hero directly integrated onto the Home Screen background:
- * - Displays our brand-new frameless transparent studio-rendered luxury 3D Ludo tabletop board
- *   (`img_hero_royal_ludo_cutout.png`) crafted in cream ivory marble, midnight navy lacquer,
- *   and champagne gold bevels with four sculpted pawns and two ivory-gold dice — NO green,
- *   NO card container, NO border.
- * - Compact `Ludo Master 3D` logo sits tightly tucked above the angled board rim.
+ * - Renders the app's ACTUAL existing Ludo game board (`drawTrackCell`, `drawHomeBase`,
+ *   `drawCenterHomeArea`, and `draw3dLocationPinToken` straight from `LudoBoardCanvas.kt` &
+ *   `Token3DRenderer.kt`) tilted gently in 3D tabletop perspective directly on the Cream
+ *   background — NO separate generated/chess board, NO card, NO box, NO `ludo_board_canvas` tag!
+ * - Compact `LUDO MASTER 3D` logo sits cleanly above the angled board rim.
  * - Optional `sideActions` slot renders the icon-only vertical Rewards/Challenge/Premium stack
  *   along the upper-right edge.
  */
@@ -251,47 +244,47 @@ internal fun HomeCentralHeroArt(
             .fillMaxWidth()
             .testTag("redesign_hero_board")
     ) {
-        val artWidth = (maxWidth - 36.dp).coerceIn(256.dp, 344.dp)
-        val artShiftX = (-10).dp
+        val boardDim = (maxWidth - 118.dp).coerceIn(190.dp, 250.dp)
+        val artShiftX = (-14).dp
         val logoHaloColor = if (themeColors.isDark) {
-            TabletopMidnight.copy(alpha = 0.78f)
+            TabletopMidnight.copy(alpha = 0.72f)
         } else {
-            BoardCreamHighlight.copy(alpha = 0.85f)
+            BoardCreamHighlight.copy(alpha = 0.90f)
         }
 
-        // Warm subtle radial glow & soft grounded shadow directly beneath the floating board
+        // Soft warm gold glow & gentle tabletop contact shadow directly on the background
         Canvas(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(x = artShiftX, y = 4.dp)
-                .size(width = artWidth + 24.dp, height = artWidth * 0.56f)
+                .offset(x = artShiftX, y = (-6).dp)
+                .size(width = boardDim + 64.dp, height = boardDim * 0.62f)
         ) {
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        GoldAccent.copy(alpha = if (themeColors.isDark) 0.16f else 0.22f),
+                        GoldAccent.copy(alpha = if (themeColors.isDark) 0.16f else 0.24f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width / 2f, size.height * 0.50f),
-                    radius = size.width * 0.52f
+                    center = Offset(size.width / 2f, size.height * 0.48f),
+                    radius = size.width * 0.50f
                 )
             )
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        themeColors.boardRimShadow.copy(alpha = if (themeColors.isDark) 0.62f else 0.34f),
-                        themeColors.boardRimShadow.copy(alpha = 0.10f),
+                        BoardWoodMid.copy(alpha = if (themeColors.isDark) 0.48f else 0.20f),
+                        BoardWoodMid.copy(alpha = 0.06f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width / 2f, size.height * 0.72f),
-                    radius = size.width * 0.45f
+                    center = Offset(size.width / 2f, size.height * 0.66f),
+                    radius = size.width * 0.44f
                 ),
-                topLeft = Offset(size.width * 0.08f, size.height * 0.42f),
-                size = Size(size.width * 0.84f, size.height * 0.52f)
+                topLeft = Offset(size.width * 0.10f, size.height * 0.40f),
+                size = Size(size.width * 0.80f, size.height * 0.52f)
             )
         }
 
-        // Unified Hero: Compact Ludo Master 3D Logo + Transparent Luxury 3D Tabletop Artwork
+        // Unified Hero: Compact LUDO MASTER 3D Logo + Actual Existing Ludo Board in 3D angle
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -301,27 +294,217 @@ internal fun HomeCentralHeroArt(
         ) {
             CompactIntegratedLogo(
                 haloColor = logoHaloColor,
-                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                modifier = Modifier.padding(top = 4.dp, bottom = 0.dp)
             )
 
-            StudioAssetImage(
-                resId = R.drawable.img_hero_royal_ludo_cutout,
-                contentDescription = "Ludo Master 3D luxury cream marble, midnight navy, and antique gold tabletop board with four sculpted pawns and two dice",
-                framed = false,
-                contentScale = ContentScale.Fit,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .width(artWidth)
-                    .height(artWidth / 1.788f)
-            )
+                    .fillMaxWidth()
+                    .height(boardDim * 0.84f)
+            ) {
+                ActualExistingLudoBoard3D(
+                    modifier = Modifier
+                        .size(boardDim)
+                        .graphicsLayer {
+                            rotationX = 44f
+                            rotationZ = -22f
+                            cameraDistance = 14f * density
+                        }
+                )
+            }
         }
 
         // Upper-right vertical icon-only shortcut stack (Rewards, Challenge, Premium)
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 4.dp)
+                .padding(top = 2.dp)
         ) {
             sideActions()
+        }
+    }
+}
+
+/**
+ * Renders the app's exact real Ludo gameplay board (identical oak wood frame, gold inlay,
+ * brass corner studs, 52 outer ceramic tiles, safe stars, 4 corner bases, 4 home-stretch
+ * lanes, faceted 3x3 center home area, and real 3D glossy Ludo pawns from `Token3DRenderer`).
+ */
+@Composable
+private fun ActualExistingLudoBoard3D(
+    modifier: Modifier = Modifier
+) {
+    val themeColors = LudoTheme.colors
+    val orientation = remember { BoardOrientation.forBottomLeftColor(PlayerColor.RED) }
+    val activeColors = remember { PlayerColor.entries.toSet() }
+    val starPath = remember { Path() }
+    val chevronPath = remember { Path() }
+    val triPath = remember { Path() }
+    val pinPath = remember { Path() }
+
+    Canvas(modifier = modifier) {
+        val boardSize = minOf(size.width, size.height)
+        val boardLeft = (size.width - boardSize) / 2f
+        val boardTop = (size.height - boardSize) / 2f
+        val framePad = boardSize * 0.036f
+        val innerSize = boardSize - framePad * 2f
+        val origin = Offset(boardLeft + framePad, boardTop + framePad)
+        val cell = innerSize / LudoBoardGeometry.GRID_SIZE
+
+        // Layered physical board thickness along bottom rim
+        drawRoundRect(
+            color = themeColors.boardFrameMid.copy(alpha = 0.85f),
+            topLeft = Offset(boardLeft, boardTop + boardSize * 0.032f),
+            size = Size(boardSize, boardSize * 0.992f),
+            cornerRadius = CornerRadius(boardSize * 0.060f)
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    themeColors.boardFrameLight,
+                    themeColors.boardFrameMid,
+                    themeColors.boardFrameLight
+                ),
+                start = Offset(boardLeft, boardTop),
+                end = Offset(boardLeft + boardSize, boardTop + boardSize)
+            ),
+            topLeft = Offset(boardLeft, boardTop),
+            size = Size(boardSize, boardSize * 0.986f),
+            cornerRadius = CornerRadius(boardSize * 0.056f)
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    themeColors.boardInlayAccent,
+                    themeColors.boardInlayAccentDark,
+                    themeColors.boardInlayAccent
+                ),
+                start = Offset(boardLeft, boardTop),
+                end = Offset(boardLeft + boardSize, boardTop + boardSize)
+            ),
+            topLeft = Offset(boardLeft + framePad * 0.42f, boardTop + framePad * 0.42f),
+            size = Size(boardSize - framePad * 0.84f, boardSize * 0.986f - framePad * 0.84f),
+            cornerRadius = CornerRadius(boardSize * 0.044f),
+            style = Stroke(width = cell * 0.08f)
+        )
+
+        val rivetOffset = framePad * 0.56f
+        val rivetRadius = cell * 0.14f
+        listOf(
+            Offset(boardLeft + rivetOffset, boardTop + rivetOffset),
+            Offset(boardLeft + boardSize - rivetOffset, boardTop + rivetOffset),
+            Offset(boardLeft + rivetOffset, boardTop + boardSize * 0.986f - rivetOffset),
+            Offset(boardLeft + boardSize - rivetOffset, boardTop + boardSize * 0.986f - rivetOffset)
+        ).forEach { center ->
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White, themeColors.boardInlayAccent, themeColors.boardInlayAccentDark),
+                    center = Offset(center.x - rivetRadius * 0.25f, center.y - rivetRadius * 0.25f),
+                    radius = rivetRadius * 1.4f
+                ),
+                radius = rivetRadius,
+                center = center
+            )
+        }
+
+        // Cream playing surface
+        drawRoundRect(
+            color = themeColors.boardSurface,
+            topLeft = origin,
+            size = Size(innerSize, innerSize),
+            cornerRadius = CornerRadius(boardSize * 0.025f)
+        )
+        drawRoundRect(
+            color = themeColors.boardTileBorder.copy(alpha = 0.55f),
+            topLeft = origin,
+            size = Size(innerSize, innerSize),
+            cornerRadius = CornerRadius(boardSize * 0.025f),
+            style = Stroke(width = cell * 0.06f)
+        )
+
+        // Exact 52 outer ceramic tiles
+        LudoBoardGeometry.OUTER_TRACK.forEachIndexed { trackIdx, rawCoord ->
+            val coord = orientation.rotateGridCoord(rawCoord)
+            val startColor = when (trackIdx) {
+                PlayerColor.RED.startTrackIndex -> PlayerColor.RED
+                PlayerColor.GREEN.startTrackIndex -> PlayerColor.GREEN
+                PlayerColor.YELLOW.startTrackIndex -> PlayerColor.YELLOW
+                PlayerColor.BLUE.startTrackIndex -> PlayerColor.BLUE
+                else -> null
+            }
+            val isStarSafe = trackIdx in LudoBoardGeometry.STAR_SAFE_INDICES
+            val fillColor = when {
+                startColor != null -> startColor.palette().base
+                isStarSafe -> themeColors.boardStarTint
+                trackIdx % 2 == 0 -> themeColors.boardSurfaceHighlight
+                else -> themeColors.boardTileAlt
+            }
+            drawTrackCell(
+                topLeft = Offset(origin.x + coord.col * cell, origin.y + coord.row * cell),
+                cellSize = cell,
+                fillColor = fillColor,
+                accentLight = startColor?.palette()?.light,
+                accentDark = startColor?.palette()?.dark,
+                isStarSafe = isStarSafe,
+                startColor = startColor,
+                orientation = orientation,
+                themeColors = themeColors,
+                starPath = starPath,
+                chevronPath = chevronPath
+            )
+        }
+
+        // Exact 4 colored home-stretch lanes
+        LudoBoardGeometry.HOME_STRETCH_COORDS.forEach { (color, coords) ->
+            val palette = color.palette()
+            coords.forEachIndexed { idx, rawCoord ->
+                val coord = orientation.rotateGridCoord(rawCoord)
+                val fill = when {
+                    idx == coords.lastIndex -> palette.light
+                    idx % 2 == 1 -> palette.base.copy(alpha = 0.90f)
+                    else -> palette.base
+                }
+                drawTrackCell(
+                    topLeft = Offset(origin.x + coord.col * cell, origin.y + coord.row * cell),
+                    cellSize = cell,
+                    fillColor = fill,
+                    accentLight = palette.light,
+                    accentDark = palette.dark,
+                    isStarSafe = false,
+                    startColor = null,
+                    homeArrowColor = color,
+                    orientation = orientation,
+                    themeColors = themeColors,
+                    starPath = starPath,
+                    chevronPath = chevronPath
+                )
+            }
+        }
+
+        // Exact 4 corner home bases
+        drawHomeBase(origin, cell, orientation.topLeft, 0, 0, orientation, activeColors, themeColors)
+        drawHomeBase(origin, cell, orientation.topRight, 9, 0, orientation, activeColors, themeColors)
+        drawHomeBase(origin, cell, orientation.bottomRight, 9, 9, orientation, activeColors, themeColors)
+        drawHomeBase(origin, cell, orientation.bottomLeft, 0, 9, orientation, activeColors, themeColors)
+
+        // Exact faceted 3x3 center finishing pyramid
+        drawCenterHomeArea(origin, cell, orientation, activeColors, themeColors, triPath, starPath)
+
+        // Subtle showcase set of real glossy 3D Ludo pawns on their starting corner squares
+        val showcaseSpots = listOf(
+            PlayerColor.GREEN to Offset(origin.x + 2.0f * cell, origin.y + 2.0f * cell),
+            PlayerColor.YELLOW to Offset(origin.x + 13.0f * cell, origin.y + 2.0f * cell),
+            PlayerColor.RED to Offset(origin.x + 2.0f * cell, origin.y + 13.0f * cell),
+            PlayerColor.BLUE to Offset(origin.x + 13.0f * cell, origin.y + 13.0f * cell)
+        )
+        showcaseSpots.forEach { (playerColor, pos) ->
+            draw3dLocationPinToken(
+                center = pos,
+                baseRadius = cell * 0.62f,
+                color = playerColor,
+                reusablePinPath = pinPath
+            )
         }
     }
 }
@@ -332,8 +515,8 @@ private fun CompactIntegratedLogo(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val titleColor = if (themeColors.isDark) IvoryText else LightInkPrimary
-    val ruleColor = if (themeColors.isDark) GoldAccent.copy(alpha = 0.65f) else LightPrimaryGoldBorder.copy(alpha = 0.65f)
+    val titleColor = if (themeColors.isDark) IvoryText else BoardWoodMid
+    val ruleColor = if (themeColors.isDark) GoldAccent.copy(alpha = 0.65f) else LightPrimaryGoldBorder.copy(alpha = 0.72f)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -345,7 +528,7 @@ private fun CompactIntegratedLogo(
         ) {
             Box(
                 modifier = Modifier
-                    .width(20.dp)
+                    .width(22.dp)
                     .height(1.dp)
                     .background(ruleColor)
             )
@@ -354,7 +537,7 @@ private fun CompactIntegratedLogo(
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .width(20.dp)
+                    .width(22.dp)
                     .height(1.dp)
                     .background(ruleColor)
             )
@@ -387,7 +570,7 @@ private fun CompactIntegratedLogo(
                     .clip(RoundedCornerShape(6.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(LightPrimaryGold, LudoYellow)
+                            listOf(LudoYellowLight, LightPrimaryGold, LudoYellow)
                         )
                     )
                     .border(
@@ -403,7 +586,7 @@ private fun CompactIntegratedLogo(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 10.sp,
                     letterSpacing = 0.6.sp,
-                    color = LightInkPrimary
+                    color = BoardWoodMid
                 )
             }
         }
@@ -411,9 +594,9 @@ private fun CompactIntegratedLogo(
 }
 
 /**
- * Play Computer — Brand-new realistic 3D brushed-gold & midnight-navy gaming monitor
- * displaying a Cream/Navy/Crimson/Gold Ludo emblem with a sculpted brass pawn and ivory die
- * (`img_mode_pc_ludo_cutout.png`).
+ * Play Computer — Brand-new bright champagne-gold & pearl-cream modern desktop computer
+ * displaying a classic 4-color cream Ludo board with two ivory dice and a red Ludo pawn
+ * (`img_icon_pc_bright_cutout.png`). Zero black, zero dark screen, zero chess pieces!
  */
 @Composable
 internal fun PlayComputer3DIcon(
@@ -421,7 +604,7 @@ internal fun PlayComputer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_pc_ludo_cutout,
+        resId = R.drawable.img_icon_pc_bright_cutout,
         contentDescription = "Play Computer",
         framed = false,
         contentScale = ContentScale.Fit,
@@ -430,8 +613,9 @@ internal fun PlayComputer3DIcon(
 }
 
 /**
- * Local Multiplayer — Brand-new realistic 3D cluster of three heavyweight sculpted chess-grade
- * Ludo pawns in sapphire navy, burgundy crimson, and champagne gold (`img_mode_multi_pawns_cutout.png`).
+ * Local Multiplayer — Brand-new realistic 3D diamond cluster of four classic glossy
+ * rounded-conical Ludo player tokens (Red, Blue, Yellow, Green) with brushed champagne-gold
+ * rims (`img_icon_multi_bright_cutout.png`). Zero chess pieces, zero cartoon faces, zero black!
  */
 @Composable
 internal fun LocalMultiplayer3DIcon(
@@ -439,7 +623,7 @@ internal fun LocalMultiplayer3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_multi_pawns_cutout,
+        resId = R.drawable.img_icon_multi_bright_cutout,
         contentDescription = "Local Multiplayer",
         framed = false,
         contentScale = ContentScale.Fit,
@@ -448,8 +632,9 @@ internal fun LocalMultiplayer3DIcon(
 }
 
 /**
- * Snakes & Ladders — Brand-new realistic 3D dark-walnut ladder with antique-gold rungs
- * and sculpted metallic bronze-navy serpent figurine (`img_mode_snakes_royal_cutout.png`).
+ * Snakes & Ladders — Brand-new realistic 3D honey-oak wooden ladder with brushed gold rungs
+ * and a crimson-terracotta & cream-gold patterned snake (`img_icon_snakes_bright_cutout.png`).
+ * Zero cartoon eyes, zero black/dark bronze, zero pedestal tile!
  */
 @Composable
 internal fun SnakesAndLadders3DIcon(
@@ -457,7 +642,7 @@ internal fun SnakesAndLadders3DIcon(
     modifier: Modifier = Modifier
 ) {
     StudioAssetImage(
-        resId = R.drawable.img_mode_snakes_royal_cutout,
+        resId = R.drawable.img_icon_snakes_bright_cutout,
         contentDescription = "Snakes and Ladders",
         framed = false,
         contentScale = ContentScale.Fit,
@@ -481,8 +666,7 @@ internal fun GiftBox3DIcon(size: Dp = 26.dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Daily Challenge — Realistic 3D brushed warm-gold trophy cup on dark-navy marble
- * plinth (`img_icon_challenge_cutout.png`).
+ * Daily Challenge — Realistic 3D brushed warm-gold trophy cup (`img_icon_challenge_cutout.png`).
  */
 @Composable
 internal fun Trophy3DIcon(size: Dp = 26.dp, modifier: Modifier = Modifier) {
@@ -496,8 +680,7 @@ internal fun Trophy3DIcon(size: Dp = 26.dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Go Premium — Realistic 3D brushed-gold royal shield with deep sapphire-navy enamel
- * and embossed gold crown emblem (`img_icon_premium_cutout.png`).
+ * Go Premium — Realistic 3D brushed-gold royal crown shield (`img_icon_premium_cutout.png`).
  */
 @Composable
 internal fun VipShield3DIcon(size: Dp = 26.dp, modifier: Modifier = Modifier) {

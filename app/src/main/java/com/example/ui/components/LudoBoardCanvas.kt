@@ -729,7 +729,7 @@ private fun computeClusterOffset(index: Int, count: Int, cell: Float): Offset {
     )
 }
 
-private fun DrawScope.drawTrackCell(
+internal fun DrawScope.drawTrackCell(
     topLeft: Offset,
     cellSize: Float,
     fillColor: Color,
@@ -877,7 +877,7 @@ private fun DrawScope.drawDirectionalChevron(
     drawPath(path = reusablePath, color = color)
 }
 
-private fun DrawScope.drawHomeBase(
+internal fun DrawScope.drawHomeBase(
     origin: Offset,
     cell: Float,
     color: PlayerColor,
@@ -997,7 +997,7 @@ private fun DrawScope.drawHomeBase(
     }
 }
 
-private fun DrawScope.drawCenterHomeArea(
+internal fun DrawScope.drawCenterHomeArea(
     origin: Offset,
     cell: Float,
     orientation: BoardOrientation,

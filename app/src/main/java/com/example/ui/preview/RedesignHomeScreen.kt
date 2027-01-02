@@ -54,17 +54,15 @@ import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoGameState
 import com.example.game.SnakesGameState
+import com.example.ui.theme.BoardWoodMid
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.IvoryText
-import com.example.ui.theme.LightInkPrimary
+import com.example.ui.theme.LightAccentText
 import com.example.ui.theme.LightPrimaryGold
 import com.example.ui.theme.LightPrimaryGoldBorder
 import com.example.ui.theme.LudoRed
-import com.example.ui.theme.LudoRedDark
 import com.example.ui.theme.LudoTheme
-import com.example.ui.theme.LudoYellow
-import com.example.ui.theme.TabletopMidnight
-import com.example.ui.theme.TabletopSurfaceElevated
+import com.example.ui.theme.LudoYellowLight
 
 @Composable
 fun RedesignHomeScreen(
@@ -131,7 +129,7 @@ fun RedesignHomeScreen(
                             .padding(vertical = 2.dp, horizontal = 2.dp)
                             .testTag("redesign_profile_summary")
                     ) {
-                        PlayerAvatarBadge(size = 40.dp, initial = "P")
+                        PlayerAvatarBadge(size = 40.dp, initial = "P", useBrandGold = true)
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -141,7 +139,7 @@ fun RedesignHomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.2.sp
                                 ),
-                                color = themeColors.textPrimary,
+                                color = if (themeColors.isDark) IvoryText else BoardWoodMid,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -151,7 +149,7 @@ fun RedesignHomeScreen(
                                     fontFamily = PreviewFonts.Sans,
                                     fontSize = 10.sp
                                 ),
-                                color = themeColors.textSecondary,
+                                color = if (themeColors.isDark) themeColors.textSecondary else LightAccentText,
                                 maxLines = 1
                             )
                             Spacer(modifier = Modifier.height(3.dp))
@@ -211,7 +209,7 @@ fun RedesignHomeScreen(
                         Icon(
                             imageVector = Icons.Outlined.Settings,
                             contentDescription = "Open Settings",
-                            tint = themeColors.textPrimary,
+                            tint = if (themeColors.isDark) GoldAccent else BoardWoodMid,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -272,9 +270,8 @@ fun RedesignHomeScreen(
                     }
                 )
 
-                // 3. Reference Image 1 Button Arrangement (strictly Cream, Navy, Gold + refined Garnet):
-                //    Row 1: Play Computer (Gold) & Local Multiplayer (Royal Navy) side by side
-                //    Row 2: Snakes & Ladders (Garnet Crimson) centered underneath with identical height
+                // 3. Reference Image 1 Button Arrangement using ONLY the app's original Cream & Gold
+                //    brand palette — zero black, zero near-black, zero newly introduced theme colors:
                 Column(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -286,15 +283,15 @@ fun RedesignHomeScreen(
                     ) {
                         GameModeShowcaseCard(
                             label = "Play Computer",
-                            topColor = LightPrimaryGold,
-                            bottomColor = LudoYellow,
+                            topColor = LudoYellowLight,
+                            bottomColor = LightPrimaryGold,
                             borderColor = LightPrimaryGoldBorder,
-                            labelColor = LightInkPrimary,
+                            labelColor = BoardWoodMid,
                             onClick = {
                                 onButtonTapSound()
                                 onPlayGameClick()
                             },
-                            icon = { PlayComputer3DIcon(size = 80.dp) },
+                            icon = { PlayComputer3DIcon(size = 82.dp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("play_game_button")
@@ -302,15 +299,15 @@ fun RedesignHomeScreen(
 
                         GameModeShowcaseCard(
                             label = "Local Multiplayer",
-                            topColor = TabletopSurfaceElevated,
-                            bottomColor = TabletopMidnight,
-                            borderColor = GoldAccent,
-                            labelColor = IvoryText,
+                            topColor = LudoYellowLight,
+                            bottomColor = LightPrimaryGold,
+                            borderColor = LightPrimaryGoldBorder,
+                            labelColor = BoardWoodMid,
                             onClick = {
                                 onButtonTapSound()
                                 onLocalMultiplayerClick()
                             },
-                            icon = { LocalMultiplayer3DIcon(size = 80.dp) },
+                            icon = { LocalMultiplayer3DIcon(size = 82.dp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("local_multiplayer_button")
@@ -324,15 +321,15 @@ fun RedesignHomeScreen(
                         Spacer(modifier = Modifier.weight(0.22f))
                         GameModeShowcaseCard(
                             label = "Snakes & Ladders",
-                            topColor = LudoRed,
-                            bottomColor = LudoRedDark,
+                            topColor = LudoYellowLight,
+                            bottomColor = LightPrimaryGold,
                             borderColor = LightPrimaryGoldBorder,
-                            labelColor = IvoryText,
+                            labelColor = BoardWoodMid,
                             onClick = {
                                 onButtonTapSound()
                                 onSnakesAndLaddersClick()
                             },
-                            icon = { SnakesAndLadders3DIcon(size = 80.dp) },
+                            icon = { SnakesAndLadders3DIcon(size = 82.dp) },
                             modifier = Modifier
                                 .weight(0.56f)
                                 .testTag("snakes_ladders_button")
@@ -474,10 +471,10 @@ private fun IconOnlyShortcutMedallion(
             modifier = Modifier
                 .size(40.dp)
                 .shadow(
-                    elevation = 4.dp,
+                    elevation = 3.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.16f),
-                    spotColor = Color.Black.copy(alpha = 0.20f)
+                    ambientColor = BoardWoodMid.copy(alpha = 0.14f),
+                    spotColor = BoardWoodMid.copy(alpha = 0.18f)
                 )
                 .clip(CircleShape)
                 .background(
