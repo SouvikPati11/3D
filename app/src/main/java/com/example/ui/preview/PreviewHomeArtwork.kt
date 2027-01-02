@@ -27,8 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
@@ -47,129 +49,183 @@ import com.example.ui.theme.LightCardBorder
 import com.example.ui.theme.LightInkPrimary
 import com.example.ui.theme.LightPrimaryGold
 import com.example.ui.theme.LightPrimaryGoldBorder
+import com.example.ui.theme.LightTabletopBase
 import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellow
 import com.example.ui.theme.TabletopCardBorder
 import com.example.ui.theme.TabletopMidnight
-
-private data class DiceWatermarkSpec(
-    val xFraction: Float,
-    val yFraction: Float,
-    val sizeDp: Float,
-    val angleDeg: Float,
-    val pips: Int
-)
-
-private val WATERMARK_DICE_SPECS = listOf(
-    DiceWatermarkSpec(0.08f, 0.08f, 34f, -22f, 5),
-    DiceWatermarkSpec(0.46f, 0.06f, 26f, 16f, 2),
-    DiceWatermarkSpec(0.88f, 0.12f, 30f, 24f, 6),
-    DiceWatermarkSpec(0.24f, 0.20f, 24f, 12f, 3),
-    DiceWatermarkSpec(0.76f, 0.28f, 38f, -18f, 4),
-    DiceWatermarkSpec(0.06f, 0.36f, 40f, 19f, 6),
-    DiceWatermarkSpec(0.52f, 0.41f, 28f, -15f, 1),
-    DiceWatermarkSpec(0.92f, 0.48f, 34f, -24f, 5),
-    DiceWatermarkSpec(0.16f, 0.56f, 28f, -14f, 2),
-    DiceWatermarkSpec(0.68f, 0.60f, 26f, 22f, 3),
-    DiceWatermarkSpec(0.08f, 0.74f, 36f, 15f, 4),
-    DiceWatermarkSpec(0.46f, 0.72f, 30f, -20f, 6),
-    DiceWatermarkSpec(0.86f, 0.78f, 38f, 18f, 5),
-    DiceWatermarkSpec(0.24f, 0.88f, 30f, -17f, 1),
-    DiceWatermarkSpec(0.64f, 0.90f, 32f, 21f, 4)
-)
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Full-screen subtle embossed 3D dice watermark layered delicately across the
- * cream light background (or midnight dark background) using low-opacity original tokens.
+ * Full-screen diagonal tilted classic 15x15 Ludo board watermark texture directly inspired
+ * by the reference layout, seamlessly blended into the app's original Cream, Navy, and Gold
+ * palette (zero green!). Includes classic corner yards, home-stretch tracks, safe stars,
+ * entry arrows, and the central 4-triangle diamond.
  */
 @Composable
-internal fun SubtleDiceWatermarkBackground(modifier: Modifier = Modifier) {
+internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
     val isDark = LudoTheme.colors.isDark
-    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.18f) else BoardWoodMid.copy(alpha = 0.055f)
-    val faceTopColor = if (isDark) Color.White.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.36f)
-    val faceBottomColor = if (isDark) Color.Transparent else LightCardBorder.copy(alpha = 0.07f)
-    val rimColor = if (isDark) TabletopCardBorder.copy(alpha = 0.22f) else LightCardBorder.copy(alpha = 0.24f)
-    val pipColor = if (isDark) GoldAccent.copy(alpha = 0.08f) else BoardWoodMid.copy(alpha = 0.095f)
-    val pipHighlight = if (isDark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.30f)
+    val lineColor = if (isDark) GoldAccent.copy(alpha = 0.085f) else LightPrimaryGoldBorder.copy(alpha = 0.145f)
+    val yardFill = if (isDark) TabletopCardBorder.copy(alpha = 0.16f) else LightCardBorder.copy(alpha = 0.14f)
+    val laneTint = if (isDark) GoldAccent.copy(alpha = 0.065f) else BoardWoodMid.copy(alpha = 0.055f)
+    val detailColor = if (isDark) GoldAccent.copy(alpha = 0.13f) else LightInkPrimary.copy(alpha = 0.08f)
+    val vignetteColor = if (isDark) TabletopMidnight else LightTabletopBase
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        val boardSpan = (maxOf(w, h) * 0.72f).coerceAtLeast(320f)
+        val tileGap = boardSpan * 1.08f
+        val centerPivot = Offset(w * 0.5f, h * 0.46f)
 
-        WATERMARK_DICE_SPECS.forEach { spec ->
-            val d = spec.sizeDp.dp.toPx()
-            val cx = w * spec.xFraction
-            val cy = h * spec.yFraction
-            val r = CornerRadius(d * 0.22f, d * 0.22f)
-            val topLeft = Offset(cx - d / 2f, cy - d / 2f)
+        rotate(degrees = -24f, pivot = centerPivot) {
+            val cols = -1..1
+            val rows = -1..1
+            for (gy in rows) {
+                for (gx in cols) {
+                    val left = centerPivot.x - boardSpan / 2f + gx * tileGap
+                    val top = centerPivot.y - boardSpan / 2f + gy * tileGap
+                    val cell = boardSpan / 15f
+                    val strokeW = (cell * 0.055f).coerceAtLeast(0.8f)
 
-            rotate(degrees = spec.angleDeg, pivot = Offset(cx, cy)) {
-                // Soft lower-right ambient shadow for subtle embossed 3D lift
-                drawRoundRect(
-                    color = shadowColor,
-                    topLeft = Offset(topLeft.x + d * 0.09f, topLeft.y + d * 0.12f),
-                    size = Size(d, d),
-                    cornerRadius = r
-                )
-                // Raised embossed face gradient
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(faceTopColor, faceBottomColor),
-                        start = topLeft,
-                        end = Offset(topLeft.x + d, topLeft.y + d)
-                    ),
-                    topLeft = topLeft,
-                    size = Size(d, d),
-                    cornerRadius = r
-                )
-                // Delicate beveled edge outline
-                drawRoundRect(
-                    color = rimColor,
-                    topLeft = topLeft,
-                    size = Size(d, d),
-                    cornerRadius = r,
-                    style = Stroke(width = (d * 0.045f).coerceAtLeast(1f))
-                )
-                // Subtle upper-left specular bevel line
-                drawArc(
-                    color = pipHighlight,
-                    startAngle = 185f,
-                    sweepAngle = 78f,
-                    useCenter = false,
-                    topLeft = Offset(topLeft.x + d * 0.08f, topLeft.y + d * 0.08f),
-                    size = Size(d * 0.44f, d * 0.44f),
-                    style = Stroke(width = (d * 0.04f).coerceAtLeast(1f), cap = StrokeCap.Round)
-                )
+                    // Outer board frame
+                    drawRoundRect(
+                        color = lineColor,
+                        topLeft = Offset(left, top),
+                        size = Size(boardSpan, boardSpan),
+                        cornerRadius = CornerRadius(cell * 0.45f, cell * 0.45f),
+                        style = Stroke(width = strokeW * 1.7f)
+                    )
 
-                // Softly recessed pips
-                val p = d * 0.082f
-                val dx = d * 0.24f
-                val dy = d * 0.24f
-                val pipPositions = when (spec.pips) {
-                    1 -> listOf(Offset(cx, cy))
-                    2 -> listOf(Offset(cx - dx, cy - dy), Offset(cx + dx, cy + dy))
-                    3 -> listOf(Offset(cx - dx, cy - dy), Offset(cx, cy), Offset(cx + dx, cy + dy))
-                    4 -> listOf(
-                        Offset(cx - dx, cy - dy), Offset(cx + dx, cy - dy),
-                        Offset(cx - dx, cy + dy), Offset(cx + dx, cy + dy)
+                    // Four 6x6 corner yards + recessed slot ring
+                    val yardOffsets = listOf(
+                        Offset(0f, 0f),
+                        Offset(9f, 0f),
+                        Offset(0f, 9f),
+                        Offset(9f, 9f)
                     )
-                    5 -> listOf(
-                        Offset(cx - dx, cy - dy), Offset(cx + dx, cy - dy),
-                        Offset(cx, cy),
-                        Offset(cx - dx, cy + dy), Offset(cx + dx, cy + dy)
+                    yardOffsets.forEach { yo ->
+                        val yl = left + yo.x * cell
+                        val yt = top + yo.y * cell
+                        val ys = 6f * cell
+                        drawRoundRect(
+                            color = yardFill,
+                            topLeft = Offset(yl + cell * 0.15f, yt + cell * 0.15f),
+                            size = Size(ys - cell * 0.30f, ys - cell * 0.30f),
+                            cornerRadius = CornerRadius(cell * 0.5f, cell * 0.5f)
+                        )
+                        drawRoundRect(
+                            color = lineColor,
+                            topLeft = Offset(yl + cell * 0.9f, yt + cell * 0.9f),
+                            size = Size(4.2f * cell, 4.2f * cell),
+                            cornerRadius = CornerRadius(cell * 0.4f, cell * 0.4f),
+                            style = Stroke(width = strokeW * 1.2f)
+                        )
+                        listOf(
+                            Offset(1.9f, 1.9f), Offset(4.1f, 1.9f),
+                            Offset(1.9f, 4.1f), Offset(4.1f, 4.1f)
+                        ).forEach { slot ->
+                            drawCircle(
+                                color = lineColor,
+                                radius = cell * 0.44f,
+                                center = Offset(yl + slot.x * cell, yt + slot.y * cell),
+                                style = Stroke(width = strokeW * 1.1f)
+                            )
+                        }
+                    }
+
+                    // Four home-stretch tinted center lanes (5 cells each)
+                    drawRect(color = laneTint, topLeft = Offset(left + 7f * cell, top + 1f * cell), size = Size(cell, 5f * cell))
+                    drawRect(color = laneTint, topLeft = Offset(left + 7f * cell, top + 9f * cell), size = Size(cell, 5f * cell))
+                    drawRect(color = laneTint, topLeft = Offset(left + 1f * cell, top + 7f * cell), size = Size(5f * cell, cell))
+                    drawRect(color = laneTint, topLeft = Offset(left + 9f * cell, top + 7f * cell), size = Size(5f * cell, cell))
+
+                    // Vertical & horizontal cross track grid lines
+                    for (i in 0..3) {
+                        val vx = left + (6 + i) * cell
+                        drawLine(lineColor, Offset(vx, top), Offset(vx, top + 6 * cell), strokeWidth = strokeW)
+                        drawLine(lineColor, Offset(vx, top + 9 * cell), Offset(vx, top + 15 * cell), strokeWidth = strokeW)
+                        val hy = top + (6 + i) * cell
+                        drawLine(lineColor, Offset(left, hy), Offset(left + 6 * cell, hy), strokeWidth = strokeW)
+                        drawLine(lineColor, Offset(left + 9 * cell, hy), Offset(left + 15 * cell, hy), strokeWidth = strokeW)
+                    }
+                    for (i in 1..5) {
+                        val hyTop = top + i * cell
+                        val hyBot = top + (9 + i) * cell
+                        drawLine(lineColor, Offset(left + 6 * cell, hyTop), Offset(left + 9 * cell, hyTop), strokeWidth = strokeW)
+                        drawLine(lineColor, Offset(left + 6 * cell, hyBot), Offset(left + 9 * cell, hyBot), strokeWidth = strokeW)
+                        val vxLeft = left + i * cell
+                        val vxRight = left + (9 + i) * cell
+                        drawLine(lineColor, Offset(vxLeft, top + 6 * cell), Offset(vxLeft, top + 9 * cell), strokeWidth = strokeW)
+                        drawLine(lineColor, Offset(vxRight, top + 6 * cell), Offset(vxRight, top + 9 * cell), strokeWidth = strokeW)
+                    }
+
+                    // Center 3x3 home finish diamond (X diagonals)
+                    val cx = left + 7.5f * cell
+                    val cy = top + 7.5f * cell
+                    val cLeft = left + 6f * cell
+                    val cTop = top + 6f * cell
+                    val cSize = 3f * cell
+                    drawRect(color = laneTint, topLeft = Offset(cLeft, cTop), size = Size(cSize, cSize))
+                    drawRect(color = lineColor, topLeft = Offset(cLeft, cTop), size = Size(cSize, cSize), style = Stroke(width = strokeW * 1.4f))
+                    drawLine(detailColor, Offset(cLeft, cTop), Offset(cLeft + cSize, cTop + cSize), strokeWidth = strokeW * 1.1f)
+                    drawLine(detailColor, Offset(cLeft + cSize, cTop), Offset(cLeft, cTop + cSize), strokeWidth = strokeW * 1.1f)
+
+                    // Subtle safe-star emblems on classic safe squares
+                    val safeCells = listOf(
+                        Pair(2, 6), Pair(8, 2), Pair(12, 8), Pair(6, 12),
+                        Pair(1, 6), Pair(8, 1), Pair(13, 8), Pair(6, 13)
                     )
-                    else -> listOf(
-                        Offset(cx - dx, cy - dy), Offset(cx + dx, cy - dy),
-                        Offset(cx - dx, cy), Offset(cx + dx, cy),
-                        Offset(cx - dx, cy + dy), Offset(cx + dx, cy + dy)
-                    )
-                }
-                pipPositions.forEach { pos ->
-                    drawCircle(color = pipHighlight, radius = p * 1.15f, center = Offset(pos.x + p * 0.25f, pos.y + p * 0.28f))
-                    drawCircle(color = pipColor, radius = p, center = pos)
+                    safeCells.forEach { (sc, sr) ->
+                        val sx = left + (sc + 0.5f) * cell
+                        val sy = top + (sr + 0.5f) * cell
+                        val starPath = Path().apply {
+                            val outer = cell * 0.28f
+                            val inner = outer * 0.44f
+                            for (p in 0 until 10) {
+                                val r = if (p % 2 == 0) outer else inner
+                                val a = (-90.0 + p * 36.0) * PI / 180.0
+                                val px = sx + (r * cos(a)).toFloat()
+                                val py = sy + (r * sin(a)).toFloat()
+                                if (p == 0) moveTo(px, py) else lineTo(px, py)
+                            }
+                            close()
+                        }
+                        drawPath(starPath, color = detailColor, style = Stroke(width = strokeW * 0.95f, join = StrokeJoin.Round))
+                    }
+
+                    // Subtle directional chevrons pointing into the center home lane
+                    val arrowLen = cell * 0.22f
+                    // Top arrow pointing down
+                    drawLine(detailColor, Offset(cx - arrowLen, top + 0.42f * cell), Offset(cx, top + 0.68f * cell), strokeW * 1.1f, StrokeCap.Round)
+                    drawLine(detailColor, Offset(cx + arrowLen, top + 0.42f * cell), Offset(cx, top + 0.68f * cell), strokeW * 1.1f, StrokeCap.Round)
+                    // Bottom arrow pointing up
+                    drawLine(detailColor, Offset(cx - arrowLen, top + 14.58f * cell), Offset(cx, top + 14.32f * cell), strokeW * 1.1f, StrokeCap.Round)
+                    drawLine(detailColor, Offset(cx + arrowLen, top + 14.58f * cell), Offset(cx, top + 14.32f * cell), strokeW * 1.1f, StrokeCap.Round)
+                    // Left arrow pointing right
+                    drawLine(detailColor, Offset(left + 0.42f * cell, cy - arrowLen), Offset(left + 0.68f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
+                    drawLine(detailColor, Offset(left + 0.42f * cell, cy + arrowLen), Offset(left + 0.68f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
+                    // Right arrow pointing left
+                    drawLine(detailColor, Offset(left + 14.58f * cell, cy - arrowLen), Offset(left + 14.32f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
+                    drawLine(detailColor, Offset(left + 14.58f * cell, cy + arrowLen), Offset(left + 14.32f * cell, cy), strokeW * 1.1f, StrokeCap.Round)
                 }
             }
         }
+
+        // Soft radial vignette so central hero board, logo, and buttons stay super crisp
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    vignetteColor.copy(alpha = if (isDark) 0.38f else 0.44f),
+                    vignetteColor.copy(alpha = if (isDark) 0.10f else 0.12f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.5f, h * 0.34f),
+                radius = maxOf(w, h) * 0.56f
+            )
+        )
     }
 }
 
@@ -195,12 +251,12 @@ internal fun HomeCentralHeroArt(
             .fillMaxWidth()
             .testTag("redesign_hero_board")
     ) {
-        val artWidth = (maxWidth - 46.dp).coerceIn(250.dp, 330.dp)
-        val artShiftX = (-14).dp
+        val artWidth = (maxWidth - 36.dp).coerceIn(256.dp, 344.dp)
+        val artShiftX = (-10).dp
         val logoHaloColor = if (themeColors.isDark) {
-            TabletopMidnight.copy(alpha = 0.72f)
+            TabletopMidnight.copy(alpha = 0.78f)
         } else {
-            BoardCreamHighlight.copy(alpha = 0.80f)
+            BoardCreamHighlight.copy(alpha = 0.85f)
         }
 
         // Warm subtle radial glow & soft grounded shadow directly beneath the floating board
@@ -213,7 +269,7 @@ internal fun HomeCentralHeroArt(
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        GoldAccent.copy(alpha = if (themeColors.isDark) 0.14f else 0.20f),
+                        GoldAccent.copy(alpha = if (themeColors.isDark) 0.16f else 0.22f),
                         Color.Transparent
                     ),
                     center = Offset(size.width / 2f, size.height * 0.50f),
@@ -245,7 +301,7 @@ internal fun HomeCentralHeroArt(
         ) {
             CompactIntegratedLogo(
                 haloColor = logoHaloColor,
-                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
             )
 
             StudioAssetImage(

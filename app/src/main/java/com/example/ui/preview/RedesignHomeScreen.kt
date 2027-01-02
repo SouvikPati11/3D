@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,15 +54,17 @@ import com.example.game.AppThemeMode
 import com.example.game.GameSettings
 import com.example.game.LudoGameState
 import com.example.game.SnakesGameState
+import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.IvoryText
 import com.example.ui.theme.LightInkPrimary
 import com.example.ui.theme.LightPrimaryGold
 import com.example.ui.theme.LightPrimaryGoldBorder
-import com.example.ui.theme.LudoBlue
-import com.example.ui.theme.LudoBlueDark
 import com.example.ui.theme.LudoRed
 import com.example.ui.theme.LudoRedDark
 import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellow
+import com.example.ui.theme.TabletopMidnight
+import com.example.ui.theme.TabletopSurfaceElevated
 
 @Composable
 fun RedesignHomeScreen(
@@ -88,24 +91,33 @@ fun RedesignHomeScreen(
     val completedMatches = settings.processedMatchIds.size
     val xpFraction = ((completedMatches % 5) / 5f).coerceIn(0.12f, 1f)
 
+    val headerDivider = if (themeColors.isDark) {
+        GoldAccent.copy(alpha = 0.24f)
+    } else {
+        LightPrimaryGoldBorder.copy(alpha = 0.30f)
+    }
+    val headerBg = if (themeColors.isDark) {
+        themeColors.cardSurface.copy(alpha = 0.88f)
+    } else {
+        themeColors.cardSurface.copy(alpha = 0.82f)
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        // Subtle warm gold filigree watermark behind the frameless hero
-        SubtleDiceWatermarkBackground()
+        // Full-screen diagonal tilted classic Ludo board pattern in Cream, Navy & Gold (zero green)
+        SubtleLudoBoardBackground()
 
         Column(modifier = Modifier.fillMaxSize()) {
+            // 1. Docked full-width header ribbon echoing Reference Image 1 in Cream, Navy & Gold
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .background(headerBg)
             ) {
-                // 1. Top Bar: Monogram Crest + Coin Wallet + Theme toggle + Settings
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -119,7 +131,7 @@ fun RedesignHomeScreen(
                             .padding(vertical = 2.dp, horizontal = 2.dp)
                             .testTag("redesign_profile_summary")
                     ) {
-                        PlayerAvatarBadge(size = 42.dp, initial = "P")
+                        PlayerAvatarBadge(size = 40.dp, initial = "P")
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -148,7 +160,7 @@ fun RedesignHomeScreen(
                                 color = themeColors.accent,
                                 trackColor = themeColors.cardBorder.copy(alpha = 0.55f),
                                 modifier = Modifier
-                                    .width(68.dp)
+                                    .width(64.dp)
                                     .height(3.5.dp)
                                     .clip(RoundedCornerShape(50))
                             )
@@ -204,14 +216,25 @@ fun RedesignHomeScreen(
                         )
                     }
                 }
+                HorizontalDivider(thickness = 1.dp, color = headerDivider)
+            }
 
-                // 2. Combined Compact 3D Hero (Real Playable LudoBoardCanvas + Integrated Logo)
-                //    with Vertical Icon-Only Shortcut Stack (Rewards, Challenge, Premium) at upper-right
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // 2. Frameless Integrated 3D Hero Logo + Angled Ludo Board floating naturally over
+                //    the full-screen tilted Ludo board background, with top-right icon-only rail.
                 HomeCentralHeroArt(
                     sideActions = {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             IconOnlyShortcutMedallion(
                                 description = "Daily Rewards",
@@ -220,7 +243,7 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenRewards()
                                 },
-                                icon = { GiftBox3DIcon(size = 27.dp) },
+                                icon = { GiftBox3DIcon(size = 28.dp) },
                                 modifier = Modifier.testTag("rewards_shop_button")
                             )
 
@@ -231,7 +254,7 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenRewards()
                                 },
-                                icon = { Trophy3DIcon(size = 27.dp) },
+                                icon = { Trophy3DIcon(size = 28.dp) },
                                 modifier = Modifier.testTag("daily_challenge_card")
                             )
 
@@ -242,18 +265,18 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenPremium()
                                 },
-                                icon = { VipShield3DIcon(size = 27.dp) },
+                                icon = { VipShield3DIcon(size = 28.dp) },
                                 modifier = Modifier.testTag("go_premium_button")
                             )
                         }
                     }
                 )
 
-                // 3. Two-Row Unified Game Mode Layout:
-                //    Row 1: Play Computer & Local Multiplayer side by side
-                //    Row 2: Snakes & Ladders centered underneath with balanced dimensions
+                // 3. Reference Image 1 Button Arrangement (strictly Cream, Navy, Gold + refined Garnet):
+                //    Row 1: Play Computer (Gold) & Local Multiplayer (Royal Navy) side by side
+                //    Row 2: Snakes & Ladders (Garnet Crimson) centered underneath with identical height
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -271,7 +294,7 @@ fun RedesignHomeScreen(
                                 onButtonTapSound()
                                 onPlayGameClick()
                             },
-                            icon = { PlayComputer3DIcon(size = 72.dp) },
+                            icon = { PlayComputer3DIcon(size = 80.dp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("play_game_button")
@@ -279,15 +302,15 @@ fun RedesignHomeScreen(
 
                         GameModeShowcaseCard(
                             label = "Local Multiplayer",
-                            topColor = LudoBlue,
-                            bottomColor = LudoBlueDark,
-                            borderColor = LudoBlueDark,
-                            labelColor = Color.White,
+                            topColor = TabletopSurfaceElevated,
+                            bottomColor = TabletopMidnight,
+                            borderColor = GoldAccent,
+                            labelColor = IvoryText,
                             onClick = {
                                 onButtonTapSound()
                                 onLocalMultiplayerClick()
                             },
-                            icon = { LocalMultiplayer3DIcon(size = 72.dp) },
+                            icon = { LocalMultiplayer3DIcon(size = 80.dp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("local_multiplayer_button")
@@ -298,23 +321,23 @@ fun RedesignHomeScreen(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Spacer(modifier = Modifier.weight(0.24f))
+                        Spacer(modifier = Modifier.weight(0.22f))
                         GameModeShowcaseCard(
                             label = "Snakes & Ladders",
                             topColor = LudoRed,
                             bottomColor = LudoRedDark,
-                            borderColor = LudoRedDark,
-                            labelColor = Color.White,
+                            borderColor = LightPrimaryGoldBorder,
+                            labelColor = IvoryText,
                             onClick = {
                                 onButtonTapSound()
                                 onSnakesAndLaddersClick()
                             },
-                            icon = { SnakesAndLadders3DIcon(size = 72.dp) },
+                            icon = { SnakesAndLadders3DIcon(size = 80.dp) },
                             modifier = Modifier
-                                .weight(0.52f)
+                                .weight(0.56f)
                                 .testTag("snakes_ladders_button")
                         )
-                        Spacer(modifier = Modifier.weight(0.24f))
+                        Spacer(modifier = Modifier.weight(0.22f))
                     }
                 }
 
@@ -345,16 +368,21 @@ private fun GameModeShowcaseCard(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LudoTheme.colors
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(19.dp)
     val labelShape = RoundedCornerShape(12.dp)
+    val frameGold = if (themeColors.isDark) {
+        GoldAccent.copy(alpha = 0.58f)
+    } else {
+        LightPrimaryGoldBorder.copy(alpha = 0.58f)
+    }
 
     Card(
         shape = cardShape,
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, themeColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+        border = BorderStroke(1.3.dp, frameGold),
         colors = CardDefaults.cardColors(containerColor = themeColors.cardSurface),
         modifier = modifier
-            .height(132.dp)
+            .height(142.dp)
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -362,6 +390,11 @@ private fun GameModeShowcaseCard(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(themeColors.cardSurface, themeColors.cardElevated)
+                    )
+                )
                 .padding(top = 6.dp, bottom = 7.dp, start = 7.dp, end = 7.dp)
         ) {
             Box(
@@ -379,27 +412,27 @@ private fun GameModeShowcaseCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
+                    .height(39.dp)
                     .clip(labelShape)
                     .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-                    .border(0.9.dp, borderColor.copy(alpha = 0.85f), labelShape)
+                    .border(1.dp, borderColor.copy(alpha = 0.85f), labelShape)
             ) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(1.dp)
+                        .height(1.2.dp)
                         .padding(horizontal = 8.dp)
-                        .background(Color.White.copy(alpha = 0.28f))
+                        .background(Color.White.copy(alpha = 0.30f))
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = PreviewFonts.Sans,
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         lineHeight = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.1.sp
+                        letterSpacing = 0.2.sp
                     ),
                     color = labelColor,
                     maxLines = 1,
@@ -439,12 +472,12 @@ private fun IconOnlyShortcutMedallion(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(38.dp)
+                .size(40.dp)
                 .shadow(
-                    elevation = 3.dp,
+                    elevation = 4.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.18f)
+                    ambientColor = Color.Black.copy(alpha = 0.16f),
+                    spotColor = Color.Black.copy(alpha = 0.20f)
                 )
                 .clip(CircleShape)
                 .background(
@@ -453,8 +486,8 @@ private fun IconOnlyShortcutMedallion(
                     )
                 )
                 .border(
-                    width = 1.dp,
-                    color = themeColors.accentBorder.copy(alpha = if (themeColors.isDark) 0.55f else 0.45f),
+                    width = 1.2.dp,
+                    color = themeColors.accentBorder.copy(alpha = if (themeColors.isDark) 0.65f else 0.55f),
                     shape = CircleShape
                 )
         ) {
