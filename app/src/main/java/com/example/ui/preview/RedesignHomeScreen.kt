@@ -220,7 +220,7 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenRewards()
                                 },
-                                icon = { GiftBox3DIcon(size = 21.dp) },
+                                icon = { GiftBox3DIcon(size = 27.dp) },
                                 modifier = Modifier.testTag("rewards_shop_button")
                             )
 
@@ -231,7 +231,7 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenRewards()
                                 },
-                                icon = { Trophy3DIcon(size = 21.dp) },
+                                icon = { Trophy3DIcon(size = 27.dp) },
                                 modifier = Modifier.testTag("daily_challenge_card")
                             )
 
@@ -242,7 +242,7 @@ fun RedesignHomeScreen(
                                     onButtonTapSound()
                                     onOpenPremium()
                                 },
-                                icon = { VipShield3DIcon(size = 21.dp) },
+                                icon = { VipShield3DIcon(size = 27.dp) },
                                 modifier = Modifier.testTag("go_premium_button")
                             )
                         }
