@@ -62,6 +62,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.BoardCream
 import com.example.ui.theme.BoardTileAlt
+import com.example.ui.theme.BoardWoodLight
 import com.example.ui.theme.BoardWoodMid
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.GoldAccentDark
@@ -79,7 +80,6 @@ import com.example.ui.theme.LudoTheme
 import com.example.ui.theme.LudoYellow
 import com.example.ui.theme.LudoYellowLight
 import com.example.ui.theme.TabletopCardBorder
-import com.example.ui.theme.TabletopMidnight
 import com.example.ui.theme.TabletopSurfaceElevated
 
 /**
@@ -97,10 +97,10 @@ internal object PreviewFonts {
  * Royal Blue, and Traditional Red — zero newly introduced green chrome).
  */
 internal object PreviewPalette {
-    // Original Primary Navy / Ink (replaces newly introduced forest green chrome)
-    val ForestLight = TabletopSurfaceElevated
-    val Forest = LightInkPrimary
-    val ForestDark = TabletopMidnight
+    // Original Warm Walnut / Slate accent tokens (zero black / harsh near-black)
+    val ForestLight = BoardWoodLight
+    val Forest = BoardWoodMid
+    val ForestDark = BoardWoodMid
 
     // Original Gold Accent tokens
     val GoldHighlight = LudoYellowLight
@@ -116,7 +116,7 @@ internal object PreviewPalette {
     val GreenBottom = LudoBlueDark
     val GreenBorder = LudoBlueDark
 
-    // Original Third Mode Accent (Traditional Red — matches Color.kt LudoRed, zero green)
+    // Original Third Mode Accent (Traditional Red — matches Color.kt LudoRed)
     val BlueTop = LudoRed
     val BlueBottom = LudoRedDark
     val BlueBorder = LudoRedDark
@@ -273,7 +273,7 @@ internal fun CoinWalletPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .shadow(1.5.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(1.5.dp, RoundedCornerShape(50), ambientColor = BoardWoodMid.copy(alpha = 0.12f))
             .clip(RoundedCornerShape(50))
             .background(themeColors.cardSurface)
             .border(0.9.dp, hairline, RoundedCornerShape(50))
@@ -376,8 +376,8 @@ internal fun GlossyActionButton(
                 .shadow(
                     elevation = if (enabled) 2.5.dp else 0.dp,
                     shape = shape,
-                    ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.18f)
+                    ambientColor = BoardWoodMid.copy(alpha = 0.14f),
+                    spotColor = BoardWoodMid.copy(alpha = 0.18f)
                 )
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(effectiveTop, effectiveBottom)))
@@ -625,10 +625,10 @@ internal fun PlayerAvatarBadge(
                     style = Stroke(width = w * 0.032f)
                 )
             } else {
-                // Existing deep navy brushed medallion face (for Profile screen)
+                // Warm brushed walnut & gold medallion face (zero black/near-black)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(TabletopSurfaceElevated, LightInkPrimary, TabletopMidnight),
+                        colors = listOf(com.example.ui.theme.BoardWoodLight, BoardWoodMid, BoardWoodMid),
                         center = Offset(cx - outerR * 0.25f, cy - outerR * 0.28f),
                         radius = outerR * 1.4f
                     ),
@@ -694,7 +694,7 @@ internal fun DiceSkinIllustration(
 
         // Grounded ambient shadow
         drawOval(
-            color = Color.Black.copy(alpha = 0.16f),
+            color = BoardWoodMid.copy(alpha = 0.18f),
             topLeft = Offset(pad + d * 0.06f, pad + d * 0.88f),
             size = Size(d * 0.88f, d * 0.20f)
         )

@@ -237,9 +237,9 @@ fun Dice3DView(
             // Grounded 3D cast shadow strictly inside canvas bounds (no clipped black strip)
             drawRoundRect(
                 color = if (themeColors.isDark) {
-                    Color.Black.copy(alpha = 0.34f)
+                    themeColors.boardRimShadow.copy(alpha = 0.34f)
                 } else {
-                    Color(0xFF3A2D1F).copy(alpha = 0.16f)
+                    com.example.ui.theme.BoardWoodMid.copy(alpha = 0.18f)
                 },
                 topLeft = Offset(inset, inset + dieH * 0.08f),
                 size = Size(dieW, dieH * 0.92f),
@@ -293,7 +293,7 @@ fun Dice3DView(
             val pipColor = when (displayedFace) {
                 6 -> palette.dark
                 1 -> palette.base
-                else -> Color(0xFF1F2735)
+                else -> com.example.ui.theme.BoardWoodDark
             }
             val pipRadius = if (displayedFace == 1) dieW * 0.125f else dieW * 0.092f
             val leftX = inset + dieW * 0.27f

@@ -116,7 +116,7 @@ internal fun PreviewSetupPopupHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.52f))
+                    .background(com.example.ui.theme.BoardWoodMid.copy(alpha = 0.36f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null

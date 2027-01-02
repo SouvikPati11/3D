@@ -88,7 +88,7 @@ fun SnakesAndLaddersIcon(
         // Subtle shadow
         drawPath(
             path = snakePath,
-            color = Color.Black.copy(alpha = 0.20f),
+            color = com.example.ui.theme.BoardWoodMid.copy(alpha = 0.20f),
             style = Stroke(width = w * 0.19f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
         // Snake outer body
@@ -116,7 +116,7 @@ fun SnakesAndLaddersIcon(
         val rightEye = Offset(headCenter.x + headR * 0.35f, headCenter.y - headR * 0.18f)
         drawCircle(color = Color.White, radius = headR * 0.32f, center = leftEye)
         drawCircle(color = Color.White, radius = headR * 0.32f, center = rightEye)
-        drawCircle(color = Color(0xFF0F172A), radius = headR * 0.17f, center = leftEye)
-        drawCircle(color = Color(0xFF0F172A), radius = headR * 0.17f, center = rightEye)
+        drawCircle(color = com.example.ui.theme.BoardWoodDark, radius = headR * 0.17f, center = leftEye)
+        drawCircle(color = com.example.ui.theme.BoardWoodDark, radius = headR * 0.17f, center = rightEye)
     }
 }

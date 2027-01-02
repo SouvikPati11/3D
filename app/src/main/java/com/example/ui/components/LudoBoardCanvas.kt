@@ -678,11 +678,11 @@ fun LudoBoardCanvas(
 
             homeLabelSpecs.forEach { spec ->
                 val isYellow = spec.color == PlayerColor.YELLOW
-                val textColor = if (isYellow) Color(0xFF2B1A00) else Color.White
+                val textColor = if (isYellow) com.example.ui.theme.BoardWoodDark else Color.White
                 val textShadow = if (isYellow) {
                     Shadow(color = Color.White.copy(alpha = 0.50f), offset = Offset(0f, 1f), blurRadius = 1.5f)
                 } else {
-                    Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
+                    Shadow(color = com.example.ui.theme.BoardWoodDark.copy(alpha = 0.38f), offset = Offset(0f, 1.5f), blurRadius = 2.5f)
                 }
                 val bandTopOffset = if (spec.placeAtBottom) {
                     cellDp * (spec.startRow.toFloat() + 5.18f)
@@ -897,7 +897,7 @@ internal fun DrawScope.drawHomeBase(
 
     // Raised 3D base drop shadow
     drawRoundRect(
-        color = Color.Black.copy(alpha = 0.24f),
+        color = themeColors.boardRimShadow.copy(alpha = 0.24f),
         topLeft = Offset(baseLeft + cell * 0.05f, baseTop + cell * 0.11f),
         size = Size(baseSize - cell * 0.05f, baseSize - cell * 0.04f),
         cornerRadius = CornerRadius(cell * 0.46f)
@@ -934,7 +934,7 @@ internal fun DrawScope.drawHomeBase(
     val inset = cell * 0.88f
     val innerFill = if (isActive) themeColors.boardSurfaceHighlight else inactiveInner
     drawRoundRect(
-        color = Color.Black.copy(alpha = 0.18f),
+        color = themeColors.boardRimShadow.copy(alpha = 0.18f),
         topLeft = Offset(baseLeft + inset + cell * 0.04f, baseTop + inset + cell * 0.06f),
         size = Size(baseSize - inset * 2f, baseSize - inset * 2f),
         cornerRadius = CornerRadius(cell * 0.56f)
@@ -950,7 +950,7 @@ internal fun DrawScope.drawHomeBase(
         cornerRadius = CornerRadius(cell * 0.56f)
     )
     drawRoundRect(
-        color = if (isActive) palette.dark.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.10f),
+        color = if (isActive) palette.dark.copy(alpha = 0.34f) else themeColors.boardRimShadow.copy(alpha = 0.12f),
         topLeft = Offset(baseLeft + inset, baseTop + inset),
         size = Size(baseSize - inset * 2f, baseSize - inset * 2f),
         cornerRadius = CornerRadius(cell * 0.56f),
@@ -969,7 +969,7 @@ internal fun DrawScope.drawHomeBase(
                 colors = if (isActive) {
                     listOf(palette.dark.copy(alpha = 0.24f), palette.base.copy(alpha = 0.14f), Color.Transparent)
                 } else {
-                    listOf(Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.05f))
+                    listOf(themeColors.boardRimShadow.copy(alpha = 0.14f), themeColors.boardRimShadow.copy(alpha = 0.05f))
                 },
                 center = Offset(slotCenter.x + socketRadius * 0.12f, slotCenter.y + socketRadius * 0.16f),
                 radius = socketRadius * 1.1f
@@ -990,7 +990,7 @@ internal fun DrawScope.drawHomeBase(
             style = Stroke(width = cell * 0.032f)
         )
         drawCircle(
-            color = if (isActive) palette.base.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f),
+            color = if (isActive) palette.base.copy(alpha = 0.35f) else themeColors.boardRimShadow.copy(alpha = 0.10f),
             radius = socketRadius * 0.20f,
             center = slotCenter
         )
@@ -1056,7 +1056,7 @@ internal fun DrawScope.drawCenterHomeArea(
 
     // Layered 3D Crown Medallion matching active board theme
     drawCircle(
-        color = Color.Black.copy(alpha = 0.38f),
+        color = themeColors.boardRimShadow.copy(alpha = 0.34f),
         radius = cell * 0.44f,
         center = Offset(cx, cy + cell * 0.05f)
     )

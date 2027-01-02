@@ -201,20 +201,20 @@ internal fun DrawScope.draw3dLocationPinToken(
     val outerShadowW = baseRx * (2.34f - hop * 0.22f)
     val outerShadowH = baseRy * (2.28f - hop * 0.18f)
     drawOval(
-        color = Color.Black.copy(alpha = (0.24f - hop * 0.07f).coerceAtLeast(0.06f)),
+        color = com.example.ui.theme.BoardWoodMid.copy(alpha = (0.22f - hop * 0.06f).coerceAtLeast(0.06f)),
         topLeft = Offset(baseCenter.x - outerShadowW / 2f + r * 0.07f, baseCenter.y + shadowShiftY - outerShadowH / 2f),
         size = Size(outerShadowW, outerShadowH)
     )
     val coreShadowW = baseRx * (2.02f - hop * 0.26f)
     val coreShadowH = baseRy * (1.88f - hop * 0.22f)
     drawOval(
-        color = Color.Black.copy(alpha = (0.40f - hop * 0.12f).coerceAtLeast(0.11f)),
+        color = com.example.ui.theme.BoardWoodDark.copy(alpha = (0.34f - hop * 0.10f).coerceAtLeast(0.10f)),
         topLeft = Offset(baseCenter.x - coreShadowW / 2f + r * 0.04f, baseCenter.y + shadowShiftY * 0.86f - coreShadowH / 2f),
         size = Size(coreShadowW, coreShadowH)
     )
 
     // 3. Player-colored 3D circular pedestal base
-    val darkOutline = Color(0xFF0F172A)
+    val darkOutline = palette.dark
     val vibrantBase = boostTokenTone(palette.base, 0.14f)
     val brightBase = boostTokenTone(palette.light, 0.36f)
     val deepBase = palette.dark
@@ -283,7 +283,7 @@ internal fun DrawScope.draw3dLocationPinToken(
 
     // Subtle grounded contact shadow right beneath the pin tip on the colored base
     drawOval(
-        color = Color.Black.copy(alpha = 0.36f),
+        color = com.example.ui.theme.BoardWoodDark.copy(alpha = 0.28f),
         topLeft = Offset(baseCenter.x - baseRx * 0.38f, tipY - baseRy * 0.26f),
         size = Size(baseRx * 0.76f, baseRy * 0.56f)
     )

@@ -366,15 +366,15 @@ internal fun BeveledDiceDisplayBox(
     val themeColors = LudoTheme.colors
     val shape = RoundedCornerShape(12.dp)
     val bgTop = when {
-        isActive && themeColors.isDark -> Color(0xFF3A3226)
+        isActive && themeColors.isDark -> Color(0xFF564833)
         isActive -> Color(0xFFFFFCF6)
-        themeColors.isDark -> Color(0xFF283344)
+        themeColors.isDark -> com.example.ui.theme.TabletopSurfaceElevated
         else -> Color(0xFFF6F2F2)
     }
     val bgBottom = when {
-        isActive && themeColors.isDark -> Color(0xFF2A241C)
+        isActive && themeColors.isDark -> Color(0xFF473A28)
         isActive -> Color(0xFFFFF3DC)
-        themeColors.isDark -> Color(0xFF1F2937)
+        themeColors.isDark -> com.example.ui.theme.TabletopSurface
         else -> Color(0xFFECE5E5)
     }
     val outerBorder = when {

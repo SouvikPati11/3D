@@ -72,8 +72,8 @@ private data class CosmeticBoardThemeItem(
 
 private val BOARD_COSMETICS = listOf(
     CosmeticBoardThemeItem("classic_wood", "Classic Oak", "Warm polished walnut & gold inlay", 0, Color(0xFF7D4E26), Color(0xFFF5B700)),
-    CosmeticBoardThemeItem("royal_emerald", "Royal Emerald", "Lush emerald tournament crest", 100, Color(0xFF1A4F32), Color(0xFF47DF84)),
-    CosmeticBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight royal crown finish", 200, Color(0xFF22376E), Color(0xFF69B2FF)),
+    CosmeticBoardThemeItem("royal_emerald", "Royal Emerald", "Lush emerald tournament crest", 100, Color(0xFF2F6E4A), Color(0xFF5BE493)),
+    CosmeticBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight royal crown finish", 200, Color(0xFF35518E), Color(0xFF7CBDFC)),
     CosmeticBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded board badge", 300, Color(0xFF835B14), Color(0xFFFFCF4D))
 )
 

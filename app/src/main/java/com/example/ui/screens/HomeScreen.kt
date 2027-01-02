@@ -176,7 +176,7 @@ fun HomeScreen(
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.56f))
+                                .background(com.example.ui.theme.BoardWoodMid.copy(alpha = 0.68f))
                                 .border(1.dp, GoldAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
                                 .clickable {
                                     onButtonTapSound()
@@ -206,7 +206,7 @@ fun HomeScreen(
                                 .align(Alignment.TopEnd)
                                 .padding(12.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.56f))
+                                .background(com.example.ui.theme.BoardWoodMid.copy(alpha = 0.68f))
                                 .border(1.dp, GoldAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
                                 .clickable {
                                     onButtonTapSound()

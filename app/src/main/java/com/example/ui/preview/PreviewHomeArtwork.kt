@@ -207,16 +207,17 @@ internal fun SubtleLudoBoardBackground(modifier: Modifier = Modifier) {
             }
         }
 
-        // Soft radial cream/warm vignette behind central hero & logo for crisp readability
+        // Soft radial cream vignette seamlessly melting the watermark behind the hero board & logo
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    vignetteColor.copy(alpha = if (isDark) 0.40f else 0.46f),
-                    vignetteColor.copy(alpha = if (isDark) 0.12f else 0.14f),
+                    vignetteColor.copy(alpha = if (isDark) 0.56f else 0.72f),
+                    vignetteColor.copy(alpha = if (isDark) 0.24f else 0.34f),
+                    vignetteColor.copy(alpha = if (isDark) 0.08f else 0.10f),
                     Color.Transparent
                 ),
-                center = Offset(w * 0.5f, h * 0.34f),
-                radius = maxOf(w, h) * 0.58f
+                center = Offset(w * 0.46f, h * 0.31f),
+                radius = maxOf(w, h) * 0.48f
             )
         )
     }
@@ -252,39 +253,27 @@ internal fun HomeCentralHeroArt(
             BoardCreamHighlight.copy(alpha = 0.90f)
         }
 
-        // Soft warm gold glow & gentle tabletop contact shadow directly on the background
+        // Soft warm ambient pool that unites the inlaid board with the cream background lighting
         Canvas(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .offset(x = artShiftX, y = (-6).dp)
-                .size(width = boardDim + 64.dp, height = boardDim * 0.62f)
+                .offset(x = artShiftX, y = 4.dp)
+                .size(width = boardDim + 96.dp, height = boardDim * 0.86f)
         ) {
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        GoldAccent.copy(alpha = if (themeColors.isDark) 0.16f else 0.24f),
+                        themeColors.backgroundTop.copy(alpha = if (themeColors.isDark) 0.42f else 0.84f),
+                        themeColors.accent.copy(alpha = if (themeColors.isDark) 0.12f else 0.14f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width / 2f, size.height * 0.48f),
-                    radius = size.width * 0.50f
+                    center = Offset(size.width / 2f, size.height * 0.52f),
+                    radius = size.width * 0.48f
                 )
-            )
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        BoardWoodMid.copy(alpha = if (themeColors.isDark) 0.48f else 0.20f),
-                        BoardWoodMid.copy(alpha = 0.06f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width / 2f, size.height * 0.66f),
-                    radius = size.width * 0.44f
-                ),
-                topLeft = Offset(size.width * 0.10f, size.height * 0.40f),
-                size = Size(size.width * 0.80f, size.height * 0.52f)
             )
         }
 
-        // Unified Hero: Compact LUDO MASTER 3D Logo + Actual Existing Ludo Board in 3D angle
+        // Unified Hero: Compact LUDO MASTER 3D Logo + Actual Existing Ludo Board inlaid naturally
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -301,15 +290,41 @@ internal fun HomeCentralHeroArt(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(boardDim * 0.84f)
+                    .height(boardDim * 0.82f)
             ) {
+                // Perspective-matched soft ambient shadow sharing the exact 3D board transform
+                Canvas(
+                    modifier = Modifier
+                        .size(boardDim + 18.dp)
+                        .graphicsLayer {
+                            rotationX = 38f
+                            rotationZ = -18f
+                            translationY = 10f * density
+                            cameraDistance = 16f * density
+                        }
+                ) {
+                    val pad = size.width * 0.01f
+                    drawRoundRect(
+                        color = themeColors.boardRimShadow.copy(alpha = if (themeColors.isDark) 0.24f else 0.11f),
+                        topLeft = Offset(pad, pad + size.height * 0.025f),
+                        size = Size(size.width - pad * 2f, size.height - pad * 2f),
+                        cornerRadius = CornerRadius(size.width * 0.09f)
+                    )
+                    drawRoundRect(
+                        color = themeColors.boardRimShadow.copy(alpha = if (themeColors.isDark) 0.20f else 0.09f),
+                        topLeft = Offset(pad + size.width * 0.02f, pad + size.height * 0.042f),
+                        size = Size(size.width - pad * 2f - size.width * 0.04f, size.height - pad * 2f - size.height * 0.02f),
+                        cornerRadius = CornerRadius(size.width * 0.08f)
+                    )
+                }
+
                 ActualExistingLudoBoard3D(
                     modifier = Modifier
                         .size(boardDim)
                         .graphicsLayer {
-                            rotationX = 44f
-                            rotationZ = -22f
-                            cameraDistance = 14f * density
+                            rotationX = 38f
+                            rotationZ = -18f
+                            cameraDistance = 16f * density
                         }
                 )
             }
@@ -327,9 +342,10 @@ internal fun HomeCentralHeroArt(
 }
 
 /**
- * Renders the app's exact real Ludo gameplay board (identical oak wood frame, gold inlay,
- * brass corner studs, 52 outer ceramic tiles, safe stars, 4 corner bases, 4 home-stretch
- * lanes, faceted 3x3 center home area, and real 3D glossy Ludo pawns from `Token3DRenderer`).
+ * Renders the app's exact real Ludo gameplay board (52 outer ceramic tiles, safe stars,
+ * 4 corner bases, 4 home-stretch lanes, faceted 3x3 center home area, and real 3D glossy
+ * Ludo pawns from `Token3DRenderer`) nestled seamlessly inside a sunlit cream-and-gold
+ * recessed inlay rim matching the Home Screen background lighting and shadows.
  */
 @Composable
 private fun ActualExistingLudoBoard3D(
@@ -347,80 +363,73 @@ private fun ActualExistingLudoBoard3D(
         val boardSize = minOf(size.width, size.height)
         val boardLeft = (size.width - boardSize) / 2f
         val boardTop = (size.height - boardSize) / 2f
-        val framePad = boardSize * 0.036f
+        val framePad = boardSize * 0.028f
         val innerSize = boardSize - framePad * 2f
         val origin = Offset(boardLeft + framePad, boardTop + framePad)
         val cell = innerSize / LudoBoardGeometry.GRID_SIZE
 
-        // Layered physical board thickness along bottom rim
+        // Integrated satin cream & antique-gold recessed bevel (blends organically with tabletop!)
+        val outerFrameTop = if (themeColors.isDark) themeColors.cardElevated else themeColors.boardSurfaceHighlight
+        val outerFrameBottom = if (themeColors.isDark) themeColors.cardSurface else themeColors.backgroundMiddle
+        val outerBorderTint = if (themeColors.isDark) {
+            themeColors.accentBorder.copy(alpha = 0.55f)
+        } else {
+            LightPrimaryGoldBorder.copy(alpha = 0.52f)
+        }
+
         drawRoundRect(
-            color = themeColors.boardFrameMid.copy(alpha = 0.85f),
-            topLeft = Offset(boardLeft, boardTop + boardSize * 0.032f),
-            size = Size(boardSize, boardSize * 0.992f),
-            cornerRadius = CornerRadius(boardSize * 0.060f)
+            color = outerBorderTint.copy(alpha = if (themeColors.isDark) 0.42f else 0.28f),
+            topLeft = Offset(boardLeft, boardTop + boardSize * 0.020f),
+            size = Size(boardSize, boardSize * 0.990f),
+            cornerRadius = CornerRadius(boardSize * 0.058f)
         )
         drawRoundRect(
             brush = Brush.linearGradient(
-                colors = listOf(
-                    themeColors.boardFrameLight,
-                    themeColors.boardFrameMid,
-                    themeColors.boardFrameLight
-                ),
+                colors = listOf(outerFrameTop, outerFrameBottom, outerFrameTop),
                 start = Offset(boardLeft, boardTop),
                 end = Offset(boardLeft + boardSize, boardTop + boardSize)
             ),
             topLeft = Offset(boardLeft, boardTop),
-            size = Size(boardSize, boardSize * 0.986f),
+            size = Size(boardSize, boardSize * 0.992f),
             cornerRadius = CornerRadius(boardSize * 0.056f)
         )
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    themeColors.boardInlayAccent,
-                    themeColors.boardInlayAccentDark,
-                    themeColors.boardInlayAccent
+                    themeColors.boardInlayAccent.copy(alpha = 0.85f),
+                    themeColors.boardInlayAccentDark.copy(alpha = 0.65f),
+                    themeColors.boardInlayAccent.copy(alpha = 0.85f)
                 ),
                 start = Offset(boardLeft, boardTop),
                 end = Offset(boardLeft + boardSize, boardTop + boardSize)
             ),
-            topLeft = Offset(boardLeft + framePad * 0.42f, boardTop + framePad * 0.42f),
-            size = Size(boardSize - framePad * 0.84f, boardSize * 0.986f - framePad * 0.84f),
+            topLeft = Offset(boardLeft + framePad * 0.36f, boardTop + framePad * 0.36f),
+            size = Size(boardSize - framePad * 0.72f, boardSize * 0.992f - framePad * 0.72f),
             cornerRadius = CornerRadius(boardSize * 0.044f),
-            style = Stroke(width = cell * 0.08f)
+            style = Stroke(width = cell * 0.065f)
         )
 
-        val rivetOffset = framePad * 0.56f
-        val rivetRadius = cell * 0.14f
-        listOf(
-            Offset(boardLeft + rivetOffset, boardTop + rivetOffset),
-            Offset(boardLeft + boardSize - rivetOffset, boardTop + rivetOffset),
-            Offset(boardLeft + rivetOffset, boardTop + boardSize * 0.986f - rivetOffset),
-            Offset(boardLeft + boardSize - rivetOffset, boardTop + boardSize * 0.986f - rivetOffset)
-        ).forEach { center ->
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White, themeColors.boardInlayAccent, themeColors.boardInlayAccentDark),
-                    center = Offset(center.x - rivetRadius * 0.25f, center.y - rivetRadius * 0.25f),
-                    radius = rivetRadius * 1.4f
-                ),
-                radius = rivetRadius,
-                center = center
-            )
-        }
-
-        // Cream playing surface
+        // Cream playing surface unified with Home Screen sunlit tone
         drawRoundRect(
-            color = themeColors.boardSurface,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    themeColors.boardSurfaceHighlight,
+                    themeColors.boardSurface,
+                    themeColors.boardTileAlt
+                ),
+                start = origin,
+                end = Offset(origin.x + innerSize, origin.y + innerSize)
+            ),
             topLeft = origin,
             size = Size(innerSize, innerSize),
             cornerRadius = CornerRadius(boardSize * 0.025f)
         )
         drawRoundRect(
-            color = themeColors.boardTileBorder.copy(alpha = 0.55f),
+            color = themeColors.boardTileBorder.copy(alpha = 0.45f),
             topLeft = origin,
             size = Size(innerSize, innerSize),
             cornerRadius = CornerRadius(boardSize * 0.025f),
-            style = Stroke(width = cell * 0.06f)
+            style = Stroke(width = cell * 0.05f)
         )
 
         // Exact 52 outer ceramic tiles
@@ -506,6 +515,21 @@ private fun ActualExistingLudoBoard3D(
                 reusablePinPath = pinPath
             )
         }
+
+        // Subtle sunlit ambient wash matching Home Screen top-left illumination
+        drawRoundRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (themeColors.isDark) 0.06f else 0.16f),
+                    Color.Transparent
+                ),
+                center = Offset(origin.x + innerSize * 0.24f, origin.y + innerSize * 0.18f),
+                radius = innerSize * 0.92f
+            ),
+            topLeft = origin,
+            size = Size(innerSize, innerSize),
+            cornerRadius = CornerRadius(boardSize * 0.025f)
+        )
     }
 }
 

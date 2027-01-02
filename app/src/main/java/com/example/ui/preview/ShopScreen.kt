@@ -98,18 +98,18 @@ private val COIN_PACK_PREVIEWS = listOf(
 )
 
 private val DICE_SKIN_PREVIEWS = listOf(
-    DiceSkinPreviewItem("classic_ivory", "Classic Ivory", "Included default 3D die", Color(0xFFFAF7EF), Color(0xFFE7DEC9), Color(0xFF1F2420), Color(0xFFAFA287), isDefault = true),
-    DiceSkinPreviewItem("golden_royal", "Golden Royal", "Brushed antique gold finish", Color(0xFFEBD38C), Color(0xFFC29530), Color(0xFF3E2A06), Color(0xFF8C6615)),
-    DiceSkinPreviewItem("emerald_gem", "Emerald Crystal", "Deep forest satin resin", Color(0xFF3E7B5B), Color(0xFF184A32), Color(0xFFF3E2AB), Color(0xFF0E2F1F)),
-    DiceSkinPreviewItem("ocean_blue", "Ocean Sapphire", "Muted slate-sapphire resin", Color(0xFF4B6D87), Color(0xFF233B4E), Color(0xFFEBE4D3), Color(0xFF172736))
+    DiceSkinPreviewItem("classic_ivory", "Classic Ivory", "Included default 3D die", Color(0xFFFAF7EF), Color(0xFFE7DEC9), Color(0xFF5A3721), Color(0xFFAFA287), isDefault = true),
+    DiceSkinPreviewItem("golden_royal", "Golden Royal", "Brushed antique gold finish", Color(0xFFEBD38C), Color(0xFFC29530), Color(0xFF5A3721), Color(0xFF8C6615)),
+    DiceSkinPreviewItem("emerald_gem", "Emerald Crystal", "Deep forest satin resin", Color(0xFF4F8E6B), Color(0xFF2D6A4A), Color(0xFFF3E2AB), Color(0xFF24543A)),
+    DiceSkinPreviewItem("ocean_blue", "Ocean Sapphire", "Muted slate-sapphire resin", Color(0xFF5A7E9B), Color(0xFF35536E), Color(0xFFEBE4D3), Color(0xFF2B445C))
 )
 
 // Mirrors the existing Board Theme IDs and costs used by GameDataStore
 private val SHOP_BOARD_THEMES = listOf(
-    ShopBoardThemeItem("classic_wood", "Classic Oak", "Warm walnut & gold inlay", 0, Color(0xFF623D22), Color(0xFFD5AF4E)),
-    ShopBoardThemeItem("royal_emerald", "Royal Emerald", "Deep forest baize & brass", 100, Color(0xFF16472F), Color(0xFFC59B38)),
-    ShopBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight slate & satin gold", 200, Color(0xFF1D2E49), Color(0xFFD8BC73)),
-    ShopBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded walnut", 300, Color(0xFF6B4C16), Color(0xFFEBD38C))
+    ShopBoardThemeItem("classic_wood", "Classic Oak", "Warm walnut & gold inlay", 0, Color(0xFF72482B), Color(0xFFD5AF4E)),
+    ShopBoardThemeItem("royal_emerald", "Royal Emerald", "Deep forest baize & brass", 100, Color(0xFF2E6A4A), Color(0xFFC59B38)),
+    ShopBoardThemeItem("celestial_navy", "Celestial Navy", "Midnight slate & satin gold", 200, Color(0xFF355084), Color(0xFFD8BC73)),
+    ShopBoardThemeItem("golden_crown", "Golden Crown", "Championship gilded walnut", 300, Color(0xFF7A5618), Color(0xFFEBD38C))
 )
 
 @Composable

@@ -291,14 +291,14 @@ fun SnakesBoardCanvas(
 
                             val shadowOffset = Offset(cell * 0.04f, cell * 0.05f)
                             drawLine(
-                                color = Color.Black.copy(alpha = 0.20f),
+                                color = com.example.ui.theme.BoardWoodMid.copy(alpha = 0.20f),
                                 start = leftRailStart + shadowOffset,
                                 end = leftRailEnd + shadowOffset,
                                 strokeWidth = cell * 0.09f,
                                 cap = StrokeCap.Round
                             )
                             drawLine(
-                                color = Color.Black.copy(alpha = 0.20f),
+                                color = com.example.ui.theme.BoardWoodMid.copy(alpha = 0.20f),
                                 start = rightRailStart + shadowOffset,
                                 end = rightRailEnd + shadowOffset,
                                 strokeWidth = cell * 0.09f,
@@ -355,7 +355,7 @@ fun SnakesBoardCanvas(
                             val headR = cell * 0.21f
                             drawPath(
                                 path = snake.path,
-                                color = Color.Black.copy(alpha = 0.22f),
+                                color = com.example.ui.theme.BoardWoodMid.copy(alpha = 0.22f),
                                 style = Stroke(width = cell * 0.26f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                             drawPath(
@@ -384,12 +384,12 @@ fun SnakesBoardCanvas(
                                 center = Offset(head.x + headR * 0.34f, head.y - headR * 0.24f)
                             )
                             drawCircle(
-                                color = Color(0xFF1A202C),
+                                color = com.example.ui.theme.BoardWoodDark,
                                 radius = headR * 0.16f,
                                 center = Offset(head.x - headR * 0.34f, head.y - headR * 0.24f)
                             )
                             drawCircle(
-                                color = Color(0xFF1A202C),
+                                color = com.example.ui.theme.BoardWoodDark,
                                 radius = headR * 0.16f,
                                 center = Offset(head.x + headR * 0.34f, head.y - headR * 0.24f)
                             )
